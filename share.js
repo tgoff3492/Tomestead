@@ -176,7 +176,17 @@
     }
     vignette(x);
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    if (o.kind === 'book') {
+    if (o.kind === 'shelfie') {
+      // the shelf itself, close up, with a small brass-coloured line of what's on it at the foot
+      shade(x, 1420, PH, 0, 0.88);
+      x.fillStyle = '#e6c27a'; x.font = `600 30px ${SANS}`;
+      if ('letterSpacing' in x) x.letterSpacing = '6px';
+      x.fillText((o.eyebrow || 'My shelf').toUpperCase(), PW / 2, 1640);
+      if ('letterSpacing' in x) x.letterSpacing = '0px';
+      x.fillStyle = '#f4e7c8'; x.font = `italic 50px ${SERIF}`;
+      const ls = clampLines(x, wrapText(x, o.line || '', 940), 2, 940);
+      let y = 1660; for (const l of ls) { y += 64; x.fillText(l, PW / 2, y); }
+    } else if (o.kind === 'book') {
       shade(x, 0, 380, 0.75, 0);
       shade(x, 1180, PH, 0, 0.9);
       x.fillStyle = '#e6c27a'; x.font = `600 30px ${SANS}`;

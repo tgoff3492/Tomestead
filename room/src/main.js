@@ -14,6 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
+import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, christmasTree, stocking } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
 // through window.TomesteadRoomHost; on its own (the lab page) it reads the browser's saved library.
@@ -113,9 +114,18 @@ function sampleLibrary() {
 }
 function fromHost() {
   const d = HOST.data();
-  return { books: (d.books || []).filter((b) => b && b.id && b.title), theme: d.theme || {}, trophies: d.trophies || {}, earned: d.earned || {}, showcase: Array.isArray(d.showcase) ? d.showcase : null, showcaseChosen: !!d.showcaseChosen, sample: false };
+  return { books: (d.books || []).filter((b) => b && b.id && b.title), theme: d.theme || {}, trophies: d.trophies || {}, earned: d.earned || {}, keeps: d.keeps || {}, showcase: Array.isArray(d.showcase) ? d.showcase : null, showcaseChosen: !!d.showcaseChosen, sample: false };
 }
 let lib = HOST ? fromHost() : (() => { const l = loadLibrary(); return l.books.length && params.get('sample') !== '1' ? l : Object.assign(sampleLibrary(), { theme: l.theme }); })();
+// (the test page works out its own keepsakes; ?keeps=all shows every one, ?season=winter|spring|summer|autumn|halloween|holiday a season)
+if (!HOST) {
+  const KS = window.TomesteadKeepsakes;
+  if (params.get('keeps') === 'all' && KS) lib.keeps = Object.fromEntries([...KS.LIST.filter((k) => !k.december).map((k) => k.key), 'ornament-2026'].map((k) => [k, { at: '2026-11-28', line: 'for the test page' }]));
+  else if (KS) lib.keeps = Object.fromEntries(Object.entries(KS.earnedBy(lib.books, {})).map(([k, line]) => [k, { at: '2026-11-28', line }]));
+  else lib.keeps = {};
+  for (const k of ['walls', 'rug', 'chair', 'throw', 'curtains', 'seasons', 'bookmark']) if (params.get(k)) lib.theme[k] = params.get(k);
+  if (params.get('ereader')) lib.theme.ereader = { show: 'always', case: params.get('ereader'), stickers: params.get('stickers') || 'stars', charm: params.get('charm') || 'moon' };
+}
 const wood = WOODS[lib.theme.wood] || WOODS.oak;
 const pagesOf = (b) => (b.format === 'audio' && b.hours ? b.hours * 30 : Number(b.pages) || 0);
 const colorOf = (b) => PALETTE[(((Number.isInteger(b.color) ? b.color : hash(b.id + b.title) % 12) % 12) + 12) % 12];
@@ -314,6 +324,28 @@ function loadPiece(path, spec = {}) {
   return pieceCache.get(key);
 }
 const trinketModel = (k) => loadPiece(`trinkets/${k}`, TRINKET3D[k]);
+// the keepsakes your reading has earned (keepsakes.js): out on the shelves with the trinkets, newest
+// first, unless you've put one away (Customize → Trinkets). Book nooks stand among the books instead.
+const KS = () => window.TomesteadKeepsakes || null;
+const keepsOff = () => new Set(Array.isArray(lib.theme.keepsOff) ? lib.theme.keepsOff : []);
+function keepPicks() {
+  const K = KS(); if (!K) return [];
+  const off = keepsOff();
+  return Object.entries(lib.keeps || {}).filter(([k]) => K.kindOf(k) === 'keep' && !off.has(k) && KEEP3D[K.modelOf(k)])
+    .sort((a, b) => String((b[1] && b[1].at) || '').localeCompare(String((a[1] && a[1].at) || '')) || a[0].localeCompare(b[0])).map(([k]) => k);
+}
+function nookPicks() {
+  const K = KS(); if (!K) return [];
+  const off = keepsOff();
+  return K.LIST.filter((x) => x.kind === 'nook' && lib.keeps && lib.keeps[x.key] && !off.has(x.key)).map((x) => x.key);
+}
+const keepSpec = (k) => KEEP3D[KS().modelOf(k)];
+async function keepModel(k) {
+  const m = KS().modelOf(k), spec = KEEP3D[m];
+  if (spec.made) return madePiece(m, m === 'ornament' ? k.slice(9) : undefined);
+  const p = await loadPiece(spec.file, spec);
+  return spec.plinth ? (p.plinthed || (p.plinthed = onPlinth(p))) : p;
+}
 // the things on the desk, picked in Customize → Reading table (the same Poly Haven pieces as the
 // Classic reading table). slots: where a person would keep it, in order of preference (see buildDesk)
 const DESK3D = {
@@ -628,7 +660,7 @@ async function build() {
     for (const t of [d, n]) if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
     if (d) skyCanvases.day = d;
     if (n) skyCanvases.night = n;
-    skyMat.map = skyCanvases[LOOK[mode].sky]; skyMat.needsUpdate = true; kick();
+    skyMat.map = (seasonNow().season === 'winter' && winterView(skyCanvases[LOOK[mode].sky], LOOK[mode].sky)) || skyCanvases[LOOK[mode].sky]; skyMat.needsUpdate = true; kick();
   });
   function applyLook() {
     const L = LOOK[mode];
@@ -650,8 +682,11 @@ async function build() {
     beam.material.uniforms.uColor.value.set(...L.beam); beam.material.uniforms.uA.value = L.beamA;
     motes.material.uniforms.uColor.value.set(...L.mote); motes.material.uniforms.uA.value = L.moteA;
     const stars = mode === 'night' && lib.theme.nightWall === 'stars';
-    wallMat.map = stars ? wallNight : L.wall; wallMat.color.set(stars ? '#ffffff' : L.wallC); wallMat.needsUpdate = true;
-    skyMat.map = skyCanvases[L.sky]; skyMat.needsUpdate = true;
+    const WL = wallLook(wallDay);
+    wallMat.map = stars ? wallNight : WL.map || L.wall; wallMat.color.set(stars ? '#ffffff' : WL[mode] || L.wallC); wallMat.needsUpdate = true;
+    setNookLight(mode === 'night');
+    if (world && world.drift) world.drift.night(mode === 'night');
+    skyMat.map = (seasonNow().season === 'winter' && winterView(skyCanvases[L.sky], L.sky)) || skyCanvases[L.sky]; skyMat.needsUpdate = true;
     scene.background = HAZE[mode] || stageBg[mode] || stageBg.day; scene.fog.color.copy(HAZE[mode] || HAZE.day);
     if (world && world.yard) world.yard.setLook(mode);
     if ($('light')) { $('light').textContent = mode === 'day' ? '☾' : '☀'; $('light').setAttribute('aria-label', mode === 'day' ? 'Switch to night' : 'Switch to day'); }
@@ -667,7 +702,225 @@ async function build() {
   mergeStatics();
   scene.traverse((o) => { if (o.isMesh && !o.userData.dyn) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   renderer.shadowMap.needsUpdate = true;
-  return { books, desk, cart, tome, beam, motes, applyLook, furniture, setWood, shell, K, rug, rugMaps, display: null, fam: null, portraits: null };
+  return { books, desk, cart, tome, beam, motes, applyLook, furniture, setWood, shell, K, rug, rugMaps, display: null, fam: null, portraits: null, MOD, WIN, M };
+}
+
+// ---------------------------------------------------------------- the room's big surfaces (Customize → Room)
+// walls, the rug, the armchair's velvet, the curtains, a throw on the ottoman. The defaults are the room
+// as it was: warm plaster, the claret damask rug and chair, green velvet curtains, no throw.
+const WALLS = {
+  plaster: { name: 'Warm plaster', day: '#ecc995', night: '#5d7055' },
+  sage: { name: 'Sage', day: '#b9c7a3', night: '#55654d' },
+  green: { name: 'Library green', day: '#86a07e', night: '#40553d' },
+  oxblood: { name: 'Oxblood', day: '#bd7466', night: '#5a2a28' },
+  navy: { name: 'Ink blue', day: '#8c9ab8', night: '#2f3a56' },
+  damask: { name: 'Damask paper', day: '#eed9b6', night: '#5d6a52', paper: true },
+};
+let damaskMap = null;
+function wallLook(base) {
+  const W = WALLS[lib.theme.walls] || WALLS.plaster;
+  if (!W.paper) return W;
+  if (!damaskMap && base && base.image) {
+    // the plaster's own texture with a two-tone damask printed over it
+    const img = base.image, S = Math.min(1024, img.width || 1024), [c, x] = mkCanvas(S, S);
+    x.drawImage(img, 0, 0, S, S);
+    x.fillStyle = 'rgba(150,110,70,.32)';
+    const n = 4, u = S / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const cx = (i + (j % 2) * 0.5) * u + u / 2, cy = j * u + u / 2;
+      x.save(); x.translate(cx % S, cy);
+      for (const sx of [-1, 1]) {
+        x.save(); x.scale(sx, 1);
+        x.beginPath(); x.moveTo(0, -u * 0.42); x.bezierCurveTo(u * 0.22, -u * 0.3, u * 0.08, -u * 0.12, u * 0.26, 0); x.bezierCurveTo(u * 0.08, u * 0.12, u * 0.22, u * 0.3, 0, u * 0.42); x.closePath(); x.fill();
+        x.beginPath(); x.ellipse(u * 0.32, -u * 0.2, u * 0.06, u * 0.12, 0.6, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.ellipse(u * 0.32, u * 0.2, u * 0.06, u * 0.12, -0.6, 0, Math.PI * 2); x.fill();
+        x.restore();
+      }
+      x.restore();
+    }
+    damaskMap = canvasTex(c); damaskMap.repeat.copy(base.repeat); damaskMap.offset.copy(base.offset);
+  }
+  return Object.assign({ map: damaskMap }, W);
+}
+// recolouring a texture: pixels of one family of hues (the claret) become another colour, keeping their
+// light and shade; another family (the rug's navy medallion) can become a second colour
+function rgb2hsl(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s2 = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s2, l]; }
+function hsl2rgb(h, s2, l) { const k = (n) => (n + h / 30) % 12, a = s2 * Math.min(l, 1 - l), f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)]; }
+const recolorCache = new Map();
+function recolor(tex, key, { main, accent, lift = 0 }) {
+  if (!tex || !tex.image) return null;
+  const id = tex.uuid + key;
+  if (recolorCache.has(id)) return recolorCache.get(id);
+  const img = tex.image, W = img.width, H = img.height, [c, x] = mkCanvas(W, H);
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, W, H), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const [h, s2, l] = rgb2hsl(p[i] / 255, p[i + 1] / 255, p[i + 2] / 255);
+    const red = (h > 320 || h < 18) && s2 > 0.18, blue = h > 190 && h < 260 && s2 > 0.15;
+    const to = red ? main : blue && accent ? accent : null;
+    if (!to) continue;
+    const [r, g, b] = hsl2rgb(to[0], Math.min(1, s2 * to[1]), Math.min(0.92, l * (to[2] || 1) + lift));
+    p[i] = r * 255; p[i + 1] = g * 255; p[i + 2] = b * 255;
+  }
+  x.putImageData(d, 0, 0);
+  const t = canvasTex(c, { repeat: false });
+  t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.flipY = tex.flipY; t.repeat.copy(tex.repeat); t.offset.copy(tex.offset);
+  recolorCache.set(id, t);
+  return t;
+}
+// [hue, saturation ×, lightness ×]
+const RUGS = {
+  claret: { name: 'Claret damask' },
+  navy: { name: 'Midnight damask', main: [222, 0.9, 1.05], accent: [352, 1, 1.1] },
+  forest: { name: 'Forest damask', main: [138, 0.75, 1.1], accent: [40, 1.1, 1.5] },
+  gold: { name: 'Saffron damask', main: [38, 1.1, 1.55], accent: [222, 0.9, 1] },
+  dove: { name: 'Dove grey', main: [30, 0.12, 1.7], accent: [352, 0.9, 1.1] },
+};
+const CHAIRS = {
+  claret: { name: 'Claret velvet' },
+  forest: { name: 'Forest velvet', main: [140, 0.7, 1.15] },
+  navy: { name: 'Ink velvet', main: [222, 0.85, 1.1] },
+  mustard: { name: 'Mustard velvet', main: [40, 1.1, 1.7] },
+  blush: { name: 'Blush velvet', main: [352, 0.55, 1.9] },
+  charcoal: { name: 'Charcoal wool', main: [20, 0.08, 1.1] },
+};
+const CURTAINS = { green: { name: 'Green velvet', c: '#2f4a33' }, claret: { name: 'Claret velvet', c: '#5a1622' }, navy: { name: 'Ink velvet', c: '#1f2a4a' }, mustard: { name: 'Mustard', c: '#8a6a22' }, linen: { name: 'Linen', c: '#cfc2a8' } };
+const THROWS = { none: { name: 'No throw' }, plaid: { name: 'Wool plaid' }, cream: { name: 'Cream knit' }, sage: { name: 'Sage knit' }, claret: { name: 'Claret plaid' } };
+function throwTex(kind) {
+  const [c, x] = mkCanvas(256, 256);
+  if (kind === 'plaid' || kind === 'claret') {
+    const [ground, a, b] = kind === 'plaid' ? ['#2f4a3a', 'rgba(150,30,40,.55)', 'rgba(230,200,120,.5)'] : ['#6e1f28', 'rgba(20,30,50,.5)', 'rgba(230,200,120,.45)'];
+    x.fillStyle = ground; x.fillRect(0, 0, 256, 256);
+    for (const [col, w, off] of [[a, 40, 20], [b, 6, 70], [a, 14, 150], ['rgba(0,0,0,.25)', 4, 200]]) { x.fillStyle = col; x.fillRect(off, 0, w, 256); x.fillRect(0, off, 256, w); }
+    for (let i = 0; i < 256; i += 2) { x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(i, 0, 1, 256); }
+  } else {
+    x.fillStyle = kind === 'sage' ? '#a7b796' : '#ece2cf'; x.fillRect(0, 0, 256, 256);
+    // cable knit: braided columns
+    x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 5;
+    for (let cx = 32; cx < 256; cx += 64) for (let y = 0; y < 256; y += 32) { x.beginPath(); x.moveTo(cx - 12, y); x.bezierCurveTo(cx + 12, y + 10, cx + 12, y + 22, cx - 12, y + 32); x.stroke(); x.beginPath(); x.moveTo(cx + 12, y); x.bezierCurveTo(cx - 12, y + 10, cx - 12, y + 22, cx + 12, y + 32); x.stroke(); }
+    x.fillStyle = 'rgba(0,0,0,.08)'; for (let cx = 0; cx < 256; cx += 64) x.fillRect(cx, 0, 4, 256);
+  }
+  const t = canvasTex(c); t.repeat.set(2, 2); return t;
+}
+const looksSig = () => JSON.stringify([lib.theme.walls, lib.theme.rug, lib.theme.chair, lib.theme.curtains, lib.theme.throw, seasonNow().season]);
+let lastLooks = '', lastSeason = '';
+let chairMap0 = null, rugMap0 = null;
+function applySurfaces() {
+  if (!world) return;
+  const th = lib.theme, F = world.furniture;
+  world.applyLook();
+  // the rug
+  const rugDef = RUGS[th.rug] || RUGS.claret;
+  if (!rugMap0) rugMap0 = world.rugMaps.damask;
+  const rm = rugDef.main && extra.rug ? recolor(rugMap0, 'rug-' + th.rug, rugDef) : rugMap0;
+  if (rm && world.rug.material.map !== rm) { world.rug.material.map = rm; world.rugMaps.damask = rm; world.rug.material.needsUpdate = true; }
+  // the armchair
+  const ch = CHAIRS[th.chair] || CHAIRS.claret;
+  world.MOD.armchair && world.MOD.armchair.traverse((o) => {
+    if (!o.isMesh || !o.material.map) return;
+    if (!chairMap0) chairMap0 = o.material.map;
+    const t = ch.main ? recolor(chairMap0, 'chair-' + th.chair, ch) : chairMap0;
+    if (t && o.material.map !== t) { o.material.map = t; o.material.needsUpdate = true; }
+  });
+  // the curtains
+  const cu = CURTAINS[th.curtains] || CURTAINS.green;
+  world.M.velvet.color.set(cu.c); world.M.velvet.roughness = th.curtains === 'linen' ? 0.85 : 0.92;
+  // a throw folded on the ottoman (a plaid one comes out by itself in autumn and winter)
+  if (world.throwG) { scene.remove(world.throwG); world.throwG.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); world.throwG = null; }
+  const season = seasonNow().season;
+  const auto = !th.throw || th.throw === 'auto', kind = !auto && th.throw !== 'none' ? th.throw : (auto && (season === 'autumn' || season === 'winter') ? 'plaid' : null);
+  const ot = world.MOD.ottoman;
+  if (kind && THROWS[kind] && ot) {
+    ot.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(ot), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
+    const G = new THREE.Group(); G.userData.dyn = true; G.position.set(c.x + sz.x * 0.08, b.max.y, c.z - sz.z * 0.05); G.rotation.y = 0.5; scene.add(G);
+    const mat = std({ map: throwTex(kind), roughness: 0.95, normalMap: extra.wool ? tile(extra.wool, 0.12, 0.12) : null });
+    const W = Math.min(0.42, sz.x * 0.8), D = Math.min(0.3, sz.z * 0.6), T = 0.03;
+    const fold = mesh(new RoundedBoxGeometry(W, T, D, 3, 0.012), mat, G); fold.position.y = T / 2;
+    // the loose end falls over the ottoman's side
+    const flap = new THREE.PlaneGeometry(W * 0.9, 0.24, 1, 12), fp = flap.attributes.position;
+    for (let i = 0; i < fp.count; i++) { const v = (fp.getY(i) + 0.12) / 0.24, a = (1 - v) * Math.PI * 0.5; fp.setXYZ(i, fp.getX(i), -Math.sin(a) * 0.2 * (1 - v * 0.3) + 0.003, D / 2 + Math.cos(a) * 0.02 - (1 - v) * 0.0 + (v < 1 ? (1 - Math.cos(a)) * 0.015 : 0)); }
+    flap.computeVertexNormals();
+    const fl = mesh(flap, Object.assign(mat.clone(), { side: THREE.DoubleSide }), G); fl.position.z = 0;
+    // fringe along the end
+    const fr = std({ color: kind === 'cream' ? '#e0d4bc' : kind === 'sage' ? '#8a9a7a' : '#3a2a22', roughness: 1 });
+    for (let k = 0; k < 18; k++) { const f = mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.025, 4), fr, G, { cast: false }); f.position.set(-W * 0.43 + (k / 17) * W * 0.86, -0.21, D / 2 + 0.02); }
+    G.visible = !!(F.ottoman && F.ottoman.visible !== false && shown('ottoman'));
+    world.throwG = G;
+  }
+  renderer.shadowMap.needsUpdate = true; kick();
+}
+
+// ---------------------------------------------------------------- the seasons (seasons.js)
+const seasonNow = () => {
+  const S = window.TomesteadSeasons, q = !HOST && params.get('season');
+  if (q) return { season: q === 'halloween' ? 'autumn' : q === 'holiday' ? 'winter' : q, holiday: q === 'halloween' || q === 'holiday' ? q : null };
+  return S ? S.now(lib.theme) : { season: null, holiday: null };
+};
+const seasonSig = () => JSON.stringify([seasonNow(), world && world.shell && world.shell.tier]);
+// the view from the window under snow: the grass and leaves go white, the colours cool and pale
+const winterViews = {};
+function winterView(t, key) {
+  if (!t || !t.image || !t.image.width) return null;
+  if (winterViews[key] && winterViews[key].src === t) return winterViews[key].tex;
+  const img = t.image, W = img.width, H = img.height, [c, x] = mkCanvas(W, H);
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, W, H), p = d.data, night = key === 'night';
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i], g = p[i + 1], b = p[i + 2], row = Math.floor(i / 4 / W) / H;
+    const l = 0.3 * r + 0.59 * g + 0.11 * b;
+    // how green a pixel is (leaves, grass), smoothly, so the snow has no hard edges
+    const gn = Math.max(0, Math.min(1, (g - Math.max(r, b)) / 28));
+    const ground = Math.max(0, Math.min(1, (row - 0.5) / 0.2));
+    // everything: a little paler and cooler, as on a bright winter's day
+    let R = l * 0.55 + r * 0.45, G = l * 0.55 + g * 0.45, B = l * 0.5 + b * 0.5 + 10;
+    // the leaves: frosted and pale; the grass: under snow
+    const k = gn * (0.45 + 0.4 * ground) + ground * 0.18;
+    const sn = night ? [92, 104, 138] : [238, 241, 246], lift = night ? 1 : 0.75 + 0.25 * Math.min(1, l / 140);
+    R = R * (1 - k) + sn[0] * lift * k; G = G * (1 - k) + sn[1] * lift * k; B = B * (1 - k) + sn[2] * lift * k;
+    p[i] = R; p[i + 1] = G; p[i + 2] = Math.min(255, B);
+  }
+  x.putImageData(d, 0, 0);
+  const tex = canvasTex(c, { repeat: false }); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  winterViews[key] = { src: t, tex };
+  return tex;
+}
+function applySeason() {
+  if (!world) return;
+  const { season, holiday } = seasonNow();
+  if (world.seasonG) { scene.remove(world.seasonG); world.seasonG = null; }
+  const G = new THREE.Group(); G.userData.dyn = true; scene.add(G); world.seasonG = G;
+  const X = -3.0, Z = 1.68, MH = 1.06;
+  // Christmas (Dec 1 – Jan 6): garland along the mantel, two stockings over the stone (well clear of the
+  // fire), and a trimmed tree in the corner where the big plant stands the rest of the year
+  const xmas = holiday === 'holiday';
+  if (xmas) {
+    G.add(garland({ x: X + 0.44, y: MH + 0.06, z0: Z - 0.84, z1: Z + 0.84, swags: 3, drop: 0.1 }));
+    [[Z - 0.63, '#9e1b24', '#f2ece0', false], [Z + 0.63, '#2f5a3a', '#f2ece0', true]].forEach(([z, c, cf, pat]) => { const st = stocking(c, cf, pat); st.position.set(X + 0.43, MH + 0.02, z); st.rotation.z = 0.03; G.add(st); });
+    const tree = christmasTree(1.45); tree.position.set(-2.42, 0, -2.2); tree.rotation.y = 0.4; G.add(tree);
+  }
+  if (world.MOD.plant) world.MOD.plant.visible = !xmas;
+  if (season === 'autumn') {
+    const carved = holiday === 'halloween';
+    for (const [x, z, sc] of [[-2.56, 0.95, 1], [-2.42, 1.07, 0.6], [-2.86, 2.52, 0.7]]) { const p = pumpkin(sc, carved); p.position.set(x, 0.04, z); p.rotation.y = carved ? 0 : sc * 3; G.add(p); }
+  }
+  if (season === 'spring' || season === 'summer') { const p = sillPiece(season); p.position.set(-2.6, 0.04, 0.95); p.rotation.y = 0.4; G.add(p); }
+  if (season === 'winter') {
+    const W = world.WIN, fm = new THREE.Mesh(new THREE.PlaneGeometry(W.z1 - W.z0, W.y1 - W.y0).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map: frostTex(), transparent: true, depthWrite: false, opacity: 0.9 }));
+    fm.position.set(-3.02, (W.y0 + W.y1) / 2, (W.z0 + W.z1) / 2); fm.userData.sky = true; fm.visible = !isOut; G.add(fm);
+  }
+  G.traverse((o) => { o.userData.dyn = true; if (o.isMesh) { o.castShadow = o.castShadow !== false; o.receiveShadow = true; } });
+  // snow, petals, leaves or fireflies drifting past outside (and all round the house from the dollhouse)
+  const kind = { winter: 'snow', spring: 'petals', autumn: 'leaves', summer: 'fireflies' }[season];
+  if (world.drift) { scene.remove(world.drift.pts); world.drift = null; }
+  if (kind) {
+    const d = world.shell.dims;
+    world.drift = drift({ box: [-30, 30, d.zB - 25, d.zF + 25, 10], keepOut: [-Math.abs(d.x) - 0.05, Math.abs(d.x) + 0.05, d.zB - 0.05, d.zF + 0.05, (d.top || d.H) + 0.6] });
+    world.drift.set(kind); world.drift.night(mode === 'night'); scene.add(world.drift.pts);
+  }
+  if (world.yard && world.yard.setSeason) world.yard.setSeason(season);
+  world.applyLook();
+  renderer.shadowMap.needsUpdate = true; kick();
 }
 
 function mergeStatics() {
@@ -913,6 +1166,67 @@ function plateTex(text, w = 512, h = 96) {
   x.fillText(text, w / 2, h / 2 + 3);
   return c;
 }
+// ---- special editions (editions.js): sprayed page edges, foil, a ribbon bookmark
+// the page block's edges, sprayed: a colour deepening toward the boards, speckled, with a stencilled
+// pattern (one material for each colour and pattern, shared by every book that has it)
+const edgeMats = new Map();
+function edgeMat(E) {
+  const ED = window.TomesteadEditions, key = E.edge + '|' + E.stencil;
+  if (edgeMats.has(key)) return edgeMats.get(key);
+  const e = ED.EDGES[E.edge], [c, x] = mkCanvas(64, 256), r = rng(hash(key));
+  const g = x.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, e.c2); g.addColorStop(0.18, e.c); g.addColorStop(0.82, e.c); g.addColorStop(1, e.c2);
+  x.fillStyle = g; x.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.12})`; x.fillRect(r() * 64, r() * 256, 1.5, 1.5); }
+  // fine page lines
+  x.fillStyle = 'rgba(0,0,0,.12)'; for (let px = 3; px < 64; px += 3) x.fillRect(px, 0, 1, 256);
+  // the stencil, in a contrasting shade
+  const ink = E.edge === 'gold' || E.edge === 'rose' || E.edge === 'lavender' || E.edge === 'ember' ? 'rgba(60,30,10,.55)' : 'rgba(240,220,170,.8)';
+  x.fillStyle = ink; x.strokeStyle = ink; x.lineWidth = 2;
+  const motif = (cx, cy, k) => {
+    x.save(); x.translate(cx, cy);
+    switch (E.stencil) {
+      case 'stars': x.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 3 : 8; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); break;
+      case 'moons': { const ph = k % 5; x.beginPath(); x.arc(0, 0, 8, 0, Math.PI * 2); x.fill(); if (ph !== 2) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc((ph - 2) * 5, 0, 8, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; } break; }
+      case 'roses': for (let i = 0; i < 5; i++) { x.rotate((Math.PI * 2) / 5); x.beginPath(); x.ellipse(0, -5, 3.5, 5.5, 0, 0, Math.PI * 2); x.fill(); } break;
+      case 'vines': x.beginPath(); x.moveTo(-14, -14); x.bezierCurveTo(10, -6, -10, 6, 14, 14); x.stroke(); x.beginPath(); x.ellipse(-4, -6, 3, 6, 0.8, 0, Math.PI * 2); x.fill(); x.beginPath(); x.ellipse(5, 6, 3, 6, -0.8, 0, Math.PI * 2); x.fill(); break;
+      case 'daggers': x.beginPath(); x.moveTo(0, -12); x.lineTo(3, 6); x.lineTo(-3, 6); x.closePath(); x.fill(); x.fillRect(-6, 6, 12, 2); x.fillRect(-1.5, 8, 3, 6); break;
+      case 'waves': x.beginPath(); for (let px = -16; px <= 16; px++) x.lineTo(px, Math.sin(px / 3) * 4); x.stroke(); break;
+      default: break;
+    }
+    x.restore();
+  };
+  if (E.stencil && E.stencil !== 'none') for (let k = 0; k < 7; k++) motif(32, 18 + k * 37, k);
+  const t = canvasTex(c, { repeat: false });
+  const mat = std({ map: t, roughness: e.metal ? 0.28 : 0.75, metalness: e.metal ? 0.85 : 0 });
+  edgeMats.set(key, mat);
+  return mat;
+}
+// a ribbon bookmark slipping out from the foot of the book and over the edge of the shelf
+const ribbonGeo = (() => {
+  const g = new THREE.PlaneGeometry(0.007, 0.07, 1, 10), p = g.attributes.position;
+  // runs forward along the shelf for the first part, then hangs down over its edge; a V cut at the end
+  for (let i = 0; i < p.count; i++) {
+    const k = (p.getY(i) + 0.035) / 0.07, along = 1 - k, x0 = p.getX(i);
+    const run = 0.03, L = along * 0.07;
+    let y = 0, z = 0;
+    if (L < run) { z = L; y = 0.0006; } else { z = run + Math.sin(Math.min(1, (L - run) / 0.012) * Math.PI / 2) * 0.004; y = -(L - run); }
+    if (along === 1) y += Math.abs(x0) > 0.001 ? 0 : 0.004;
+    p.setXYZ(i, x0, y, z);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+const ribbonMats = new Map();
+function addRibbon(m, it) {
+  const ED = window.TomesteadEditions, E = ED ? ED.of(it.b) : null;
+  if (!E || !E.ribbon) return;
+  const col = ED.RIBBONS[E.ribbon].c;
+  if (!ribbonMats.has(col)) ribbonMats.set(col, std({ color: col, roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide }));
+  const rb = new THREE.Mesh(ribbonGeo, ribbonMats.get(col));
+  rb.position.set((hash(it.b.id) % 5 - 2) * it.t * 0.08, -it.h / 2, it.d / 2 - 0.004);
+  rb.castShadow = false; rb.userData.dyn = true; rb.userData.ribbon = true;
+  m.add(rb);
+}
 function buildBookcase(M, { cloth, leather }) {
   const g = new THREE.Group(); scene.add(g);
   const W = 1.65, D = 0.4, P = 0.055, PL = 0.12, ROWH = 0.43, PLK = 0.035, ROWS = 3, HS = 0.16, RISE = 0.3;
@@ -955,7 +1269,7 @@ function buildBookcase(M, { cloth, leather }) {
   // as one batch of plain spines, and as real books with lettered spines on the bay you're looking at
   const wallGroup = new THREE.Group(); wallGroup.userData.dyn = true; scene.add(wallGroup);
   const api = {
-    meshes: [], meshes0: [], hidden: 0, count: 0, order: null, page: 0, pages: 1, all: [], paint() {},
+    meshes: [], meshes0: [], hidden: 0, count: 0, order: null, page: 0, pages: 1, all: [], paint() {}, group: g, keepsOut: new Set(), dressed: null,
     refill() { fill(api.page); api.paint(); showCase(Math.min(api.page, api.pages - 1)); },
     showPage(p) { showCase(p); },
   };
@@ -973,23 +1287,51 @@ function buildBookcase(M, { cloth, leather }) {
   async function dress(page, placed, { endW, innerL, innerR }) {
     const token = ++dressToken;
     decoGroup.clear();
-    const picks = trinketPicks();
+    const keeps = keepPicks(), picks = [...keeps, ...trinketPicks()], isKeep = new Set(keeps);
+    api.keepsOut = new Set();
     if (!picks.length) return;
-    const models = await Promise.all(picks.map((k) => trinketModel(k).catch(() => null)));
+    const models = await Promise.all(picks.map((k) => (isKeep.has(k) ? keepModel(k) : trinketModel(k)).catch(() => null)));
     if (token !== dressToken) return;           // (the shelf was re-made meanwhile)
-    const pieces = picks.map((k, i) => models[i] && { k, ...models[i], spec: TRINKET3D[k] }).filter(Boolean);
+    const pieces = picks.map((k, i) => models[i] && { k, ...models[i], spec: isKeep.has(k) ? keepSpec(k) : TRINKET3D[k], keep: isKeep.has(k) }).filter(Boolean);
     if (!pieces.length) return;
     const rnd = rng(hash(picks.join('|')));
     const turn = (p, side = 0) => (p.spec.turn || 0) * (side || 1) + (rnd() - 0.5) * 0.2;
     // how wide a piece stands once turned
     const foot = (p, yaw) => Math.abs(p.w * Math.cos(yaw)) + Math.abs(p.d * Math.sin(yaw));
     const put = (p, x, y, z, yaw) => {
-      const o = p.obj.clone(true); o.position.set(x, y, z); o.rotation.y = yaw; decoGroup.add(o); return o;
+      const o = p.obj.clone(true); o.position.set(x, y, z); o.rotation.y = yaw; decoGroup.add(o);
+      o.userData.piece = p.k;
+      // (tap a keepsake for its little brass plaque)
+      if (p.keep) { o.userData.keep = p.k; o.traverse((m) => { if (m.isMesh) m.userData.keep = p.k; }); api.keepsOut.add(p.k); }
+      return o;
     };
     // where it stands front to back: lined up with the books' spines, a little back from the edge
     const zFor = (p, yaw) => { const dd = Math.abs(p.d * Math.cos(yaw)) + Math.abs(p.w * Math.sin(yaw)); return Math.max(ZB + 0.03 + dd / 2, ZF - 0.05 - dd / 2); };
     let left = [...pieces];
     const take = (p) => { left = left.filter((q) => q !== p); return p; };
+    // where each shelf's books end (the open part of every row), worked out first so pieces you placed
+    // yourself (Arrange) can be checked against it
+    const nRows0 = (caseOfAbs(placed) + 1) * ROWS;
+    const rowInfo = [];
+    for (let abs = 0; abs < nRows0; abs++) {
+      const used = placed.filter((i) => i.abs === abs);
+      const end = used.length ? Math.max(...used.map((i) => i.x + (i.kind === 'book' ? i.t + i.lean : i.kind === 'nook' ? i.w : endW(i.sec)) + (i.kind === 'end' && i.flip ? 0.006 : 0))) : null;
+      rowInfo.push({ abs, page: Math.floor(abs / ROWS), row: ROWS - 1 - (abs % ROWS), books: end !== null, from: end === null ? innerL + 0.03 : end + 0.05, to: innerR - 0.03 });
+    }
+    // pieces you arranged yourself (lib.theme.arrange: key → { row: 'arch' | 0–2, x }), where they still fit
+    const arr = (lib.theme && lib.theme.arrange) || {}, mine = [], blockedRows = new Set();
+    let archMine = false;
+    api.geom = { innerL, innerR, ZB, ZF, AT, rowsY, ROWS };
+    api.layout = { rows: rowInfo.filter((r) => r.page === page), sizes: Object.fromEntries(pieces.map((p) => [p.k, { w: p.w, h: p.h, d: p.d }])), archRoom, RI, AT, plankTop, arr };
+    for (const p of pieces) {
+      const a = arr[p.k];
+      if (!a || page !== 0 || !api.canPlace(p.k, a.row, a.x, mine)) continue;
+      const yaw = (p.spec.turn || 0) * 0.5;
+      if (a.row === 'arch') { put(p, a.x, AT, AZ, yaw); archMine = true; }
+      else { put(p, a.x, plankTop(a.row), zFor(p, yaw), yaw); blockedRows.add(a.row); }
+      mine.push({ k: p.k, row: a.row, x0: a.x - p.w / 2, x1: a.x + p.w / 2 });
+      take(p);
+    }
     // the stack of books carries one small piece on top
     const stack = left.find((p) => p.k === 'bookstack');
     let topper = null;
@@ -998,7 +1340,7 @@ function buildBookcase(M, { cloth, leather }) {
 
     // 1. the arch (first bookcase): a centrepiece, then a smaller piece either side, mirrored
     const arches = [];
-    const centre = left.find((p) => p.spec.centre && p.h <= archRoom(0)) || left.find((p) => p.h >= 0.16 && p.h <= archRoom(0) && p !== stack);
+    const centre = archMine ? null : left.find((p) => p.spec.centre && p.h <= archRoom(0)) || left.find((p) => p.h >= 0.16 && p.h <= archRoom(0) && p !== stack);
     if (centre) {
       take(centre);
       const a = [{ pile: pileOf(centre), x: 0 }];
@@ -1009,17 +1351,24 @@ function buildBookcase(M, { cloth, leather }) {
     }
 
     // 2. the shelves: every row of every bookcase, with the space after its last book and bookend
-    const nRows = (caseOfAbs(placed) + 1) * ROWS;
-    const rows = [];
-    for (let abs = 0; abs < nRows; abs++) {
-      const used = placed.filter((i) => i.abs === abs);
-      const end = used.length ? Math.max(...used.map((i) => i.x + (i.kind === 'book' ? i.t + i.lean : endW(i.sec)) + (i.kind === 'end' && i.flip ? 0.006 : 0))) : null;
-      const from = end === null ? innerL + 0.03 : end + 0.05;
-      rows.push({ abs, page: Math.floor(abs / ROWS), row: ROWS - 1 - (abs % ROWS), books: end !== null, from, to: innerR - 0.03, piles: [] });
-    }
+    // (a shelf holding a piece you placed yourself is left as you arranged it)
+    const rows = rowInfo.map((r) => {
+      const out = { ...r, piles: [] };
+      if (r.page !== 0 || !blockedRows.has(r.row)) return out;
+      // the widest stretch left open around the pieces you placed on this shelf
+      const spans = mine.filter((q) => q.row === r.row).sort((a, b) => a.x0 - b.x0);
+      let best = null, at = r.from;
+      for (const q of [...spans, { x0: r.to + 0.05, x1: r.to + 0.05 }]) {
+        const gap = [at, q.x0 - 0.05];
+        if (!best || gap[1] - gap[0] > best[1] - best[0]) best = gap;
+        at = Math.max(at, q.x1 + 0.05);
+      }
+      out.from = best[0]; out.to = best[1]; out.books = true;      // (spaced like a shelf with books on it)
+      return out;
+    });
     const piles = left.map(pileOf).filter((pl) => pl.p !== topper);
-    // big pieces first, so they get the open shelves
-    piles.sort((a, b) => b.w * b.h - a.w * a.h);
+    // keepsakes first (they're earned), then big pieces, so they get the open shelves
+    piles.sort((a, b) => (b.p.keep ? 1 : 0) - (a.p.keep ? 1 : 0) || b.w * b.h - a.w * a.h);
     for (const pl of piles) {
       if (pl.h > CLEAR) continue;
       let best = null, bestScore = Infinity;
@@ -1106,6 +1455,12 @@ function buildBookcase(M, { cloth, leather }) {
     const rows = Math.max(1, Math.ceil(n / cols));
     const [c, x] = mkCanvas(A, Math.min(A, THREE.MathUtils.ceilPowerOfTwo(rows * rh)));
     const AH = c.height;
+    // a second sheet says how shiny each part is (green: roughness, blue: metal): gilt lettering has a
+    // soft sheen, a special edition's foil really catches the light
+    const [mc, mx] = mkCanvas(A, AH);
+    mx.fillStyle = 'rgb(0,184,0)'; mx.fillRect(0, 0, A, AH);
+    const ED = window.TomesteadEditions;
+    const edged = [];
     const pat = (img) => (img ? x.createPattern(img, 'repeat') : null);
     const clothP = pat(cloth), leatherP = pat(leather);
     bookMeshes.forEach((m, i) => {
@@ -1122,35 +1477,56 @@ function buildBookcase(M, { cloth, leather }) {
       const sh = x.createLinearGradient(cx, 0, cx + rw, 0);
       sh.addColorStop(0, 'rgba(0,0,0,.42)'); sh.addColorStop(0.22, 'rgba(255,255,255,.12)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.45)');
       x.fillStyle = sh; x.fillRect(cx, cy, rw, art);
-      const gold = '#e6c886';
-      x.fillStyle = gold; x.strokeStyle = gold;
-      // bands
-      const u = rw / 64;
-      if (it.variant !== 2) { x.fillRect(cx, cy + 22 * u, rw, 3 * u); x.fillRect(cx, cy + art - 26 * u, rw, 3 * u); }
-      if (it.variant === 1) { x.fillRect(cx, cy + 28 * u, rw, 1.5 * u); x.fillRect(cx, cy + art - 32 * u, rw, 1.5 * u); }
-      // stars at the top for rated books
-      const stars = Math.max(0, Math.min(5, Math.floor(b.rating || 0)));
-      x.font = `${Math.round(13 * u)}px serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      for (let k = 0; k < stars; k++) x.fillText('★', cx + rw / 2, cy + 38 * u + k * 13 * u);
-      // title down the spine, surname at the foot
-      const top = cy + (stars ? 38 * u + stars * 13 * u + 6 * u : 40 * u), bottom = cy + art - 64 * u;
-      const len = bottom - top;
-      x.save(); x.translate(cx + rw / 2, top + len / 2); x.rotate(Math.PI / 2);
-      let fs = Math.min(26 * u, rw * 0.5);
-      x.font = `${fs}px "IM Fell English", Georgia, serif`;
-      let title = String(b.title);
-      while (x.measureText(title).width > len && fs > 14 * u) { fs -= 1; x.font = `${fs}px "IM Fell English", Georgia, serif`; }
-      while (x.measureText(title).width > len && title.length > 3) title = title.slice(0, -2).trimEnd() + '…';
-      x.fillStyle = ink === '#2B1C0E' || ink === '#24170C' || ink === '#3A2614' ? '#2a1a0c' : '#ead19a';
-      x.fillText(title, 0, 1);
+      const E = ED ? ED.of(b) : null, foil = E && E.foil ? ED.FOILS[E.foil].c : null;
+      m.userData.edition = E;
+      const darkInk = ink === '#2B1C0E' || ink === '#24170C' || ink === '#3A2614';
+      // everything in gold (or foil) is drawn twice: in colour, and on the shine sheet
+      const gild = (g, col, shine) => {
+        g.save();
+        g.beginPath(); g.rect(cx, cy, rw, rh); g.clip();
+        g.fillStyle = col; g.strokeStyle = col;
+        const u = rw / 64;
+        if (it.variant !== 2 || foil) { g.fillRect(cx, cy + 22 * u, rw, 3 * u); g.fillRect(cx, cy + art - 26 * u, rw, 3 * u); }
+        if (it.variant === 1 || foil) { g.fillRect(cx, cy + 28 * u, rw, 1.5 * u); g.fillRect(cx, cy + art - 32 * u, rw, 1.5 * u); }
+        // a special edition: a fine double rule down both edges and a lozenge above the author's name
+        if (foil) {
+          g.lineWidth = 1.2 * u;
+          for (const ox of [4 * u, rw - 4 * u]) { g.beginPath(); g.moveTo(cx + ox, cy + 32 * u); g.lineTo(cx + ox, cy + art - 34 * u); g.stroke(); }
+          const ly = cy + art - 66 * u; g.beginPath(); g.moveTo(cx + rw / 2, ly - 7 * u); g.lineTo(cx + rw / 2 + 6 * u, ly); g.lineTo(cx + rw / 2, ly + 7 * u); g.lineTo(cx + rw / 2 - 6 * u, ly); g.closePath(); g.fill();
+          for (const dy of [12 * u, 18 * u]) { g.beginPath(); g.arc(cx + rw / 2, cy + dy, 1.6 * u, 0, Math.PI * 2); g.fill(); }
+        }
+        // stars at the top for rated books
+        const stars = Math.max(0, Math.min(5, Math.floor(b.rating || 0)));
+        g.font = `${Math.round(13 * u)}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (let k = 0; k < stars; k++) g.fillText('★', cx + rw / 2, cy + 38 * u + k * 13 * u);
+        // title down the spine, surname at the foot
+        const top = cy + (stars ? 38 * u + stars * 13 * u + 6 * u : 40 * u), bottom = cy + art - (foil ? 76 : 64) * u;
+        const len = bottom - top;
+        g.save(); g.translate(cx + rw / 2, top + len / 2); g.rotate(Math.PI / 2);
+        let fs = Math.min(26 * u, rw * 0.5);
+        g.font = `${fs}px "IM Fell English", Georgia, serif`;
+        let title = String(b.title);
+        while (g.measureText(title).width > len && fs > 14 * u) { fs -= 1; g.font = `${fs}px "IM Fell English", Georgia, serif`; }
+        while (g.measureText(title).width > len && title.length > 3) title = title.slice(0, -2).trimEnd() + '…';
+        // (dark lettering on a pale cloth is ink, not gilt, unless it's foil-stamped)
+        if (!(darkInk && !foil && shine)) {
+          g.fillStyle = shine ? col : foil || (darkInk ? '#2a1a0c' : '#ead19a');
+          g.fillText(title, 0, 1);
+        }
+        g.restore();
+        const surname = String(b.author || '').trim().split(/\s+/).pop() || '';
+        if (surname) {
+          g.save(); g.translate(cx + rw / 2, cy + art - 44 * u); g.rotate(Math.PI / 2);
+          let fs2 = 15 * u; g.font = `${fs2}px "IM Fell English", Georgia, serif`;
+          while (g.measureText(surname).width > 34 * u && fs2 > 9 * u) { fs2 -= 1; g.font = `${fs2}px "IM Fell English", Georgia, serif`; }
+          g.fillStyle = col; g.fillText(surname, 0, 1); g.restore();
+        }
+        g.restore();
+      };
       x.restore();
-      const surname = String(b.author || '').trim().split(/\s+/).pop() || '';
-      if (surname) {
-        x.save(); x.translate(cx + rw / 2, cy + art - 44 * u); x.rotate(Math.PI / 2);
-        let fs2 = 15 * u; x.font = `${fs2}px "IM Fell English", Georgia, serif`;
-        while (x.measureText(surname).width > 34 * u && fs2 > 9 * u) { fs2 -= 1; x.font = `${fs2}px "IM Fell English", Georgia, serif`; }
-        x.fillText(surname, 0, 1); x.restore();
-      }
+      gild(x, foil || '#e6c886', false);
+      gild(mx, foil ? 'rgb(0,56,255)' : 'rgb(0,120,140)', true);
+      x.save(); x.beginPath(); x.rect(cx, cy, rw, rh); x.clip();
       // swatches for the other faces: cover cloth, then page edges
       x.fillStyle = bg; x.fillRect(cx, cy + art, rw, 7);
       x.fillStyle = '#e9dcbc'; x.fillRect(cx, cy + art + 7, rw, 7);
@@ -1162,7 +1538,10 @@ function buildBookcase(M, { cloth, leather }) {
       const uv = m.geometry.attributes.uv;
       // (painting again, when the font arrives: start from the box's own mapping)
       if (!m.geometry.userData.uv0) m.geometry.userData.uv0 = uv.array.slice(); else uv.array.set(m.geometry.userData.uv0);
+      const sprayed = E && E.edge;
+      if (sprayed) edged.push(m);
       for (let f = 0; f < 6; f++) {
+        if (sprayed && (f === 2 || f === 3 || f === 5)) continue;
         for (let k = 0; k < 4; k++) {
           const i2 = f * 4 + k;
           if (f === 4) { const u0 = uv.getX(i2), v0 = uv.getY(i2); uv.setXY(i2, U0 + u0 * (U1 - U0), VB + v0 * (VT - VB)); }
@@ -1173,14 +1552,16 @@ function buildBookcase(M, { cloth, leather }) {
       uv.needsUpdate = true;
     });
     const tex = canvasTex(c, { repeat: false });
-    const mat = std({ map: tex, roughness: 0.72 });
-    const old = bookMeshes[0] && bookMeshes[0].material;
+    const shine = canvasTex(mc, { repeat: false, srgb: false });
+    const mat = std({ map: tex, roughness: 1, metalness: 1, roughnessMap: shine, metalnessMap: shine });
+    const old0 = bookMeshes[0] && bookMeshes[0].material, old = Array.isArray(old0) ? old0[4] : old0;
     bookMeshes.forEach((m) => { m.material = mat; });
-    if (old && old !== mat && old.map) { old.map.dispose(); old.dispose(); }
+    for (const m of edged) { const em = edgeMat(m.userData.edition); m.material = [mat, mat, em, em, mat, em]; }
+    if (old && old !== mat && old.map) { old.map.dispose(); if (old.roughnessMap) old.roughnessMap.dispose(); old.dispose(); }
     return mat;
   }
   function fill(want = 0) {
-  shelfGroup.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== api.mat) o.material.map.dispose(); } });
+  shelfGroup.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && !Array.isArray(o.material) && o.material.map && o.material !== api.mat && !o.userData.nook) o.material.map.dispose(); } });
   shelfGroup.clear();
   if (api.mat) { api.mat.map.dispose(); api.mat.dispose(); api.mat = null; }
   for (const m of caseMeshes) { wallGroup.remove(m); m.geometry.dispose(); } caseMeshes = [];
@@ -1215,6 +1596,14 @@ function buildBookcase(M, { cloth, leather }) {
     seq.push({ kind: 'book', w: t + (S ? S.GAP : 0.0025), b, t, h, d, lean: 0, st: 'read', sec: k2, variant: (h0 >>> 9) % 4 });
   }
   seq.push({ kind: 'end', sec: 'read', w: endW(), flip: true });
+  // the book nooks you've earned stand among the books on the first bookcase, spread through its run
+  const nooks = nookPicks();
+  if (nooks.length) {
+    const bookIdx = seq.map((e, i) => (e.kind === 'book' ? i : -1)).filter((i) => i >= 0);
+    const span = Math.min(bookIdx.length, 90);
+    const at = nooks.map((k, j) => ({ k, i: span ? bookIdx[Math.min(span - 1, Math.floor(((j + 1) * span) / (nooks.length + 1)))] : seq.length - 1 }));
+    for (const a of at.reverse()) seq.splice(a.i, 0, { kind: 'nook', key: a.k, w: NOOK_SIZE.w + 0.01, sec: seq[a.i] && seq[a.i].sec });
+  }
   // a small library is spread over the first bookcase's shelves, with room for trinkets; past that,
   // its shelves fill and the books carry on to the room's other bookcases
   const total = seq.reduce((s2, e) => s2 + e.w, 0);
@@ -1267,6 +1656,16 @@ function buildBookcase(M, { cloth, leather }) {
       }
       continue;
     }
+    if (it.kind === 'nook') {
+      const p = nookPiece(it.key);
+      if (p) {
+        const o = p.obj.clone(true); o.position.set(it.x + it.w / 2, y, Math.max(ZB + 0.02 + p.d / 2, ZF - 0.02 - p.d / 2));
+        o.rotation.y = (hash(it.key) % 7 - 3) * 0.004;
+        o.userData.nookRoot = it.key;
+        o.traverse((m2) => { if (m2.isMesh) m2.userData.nook = it.key; }); g.add(o);
+      }
+      continue;
+    }
     if (it.kind === 'end') {
       const kind = endFor();
       if (kind !== 'none') { const e = bookendMesh(kind, M, !!it.flip); g.add(e); e.position.set(it.x + (it.flip ? 0.006 : 0), y, ZF - 0.1); }
@@ -1276,10 +1675,11 @@ function buildBookcase(M, { cloth, leather }) {
     const m = mesh(geo, undefined, g);
     m.position.set(it.x + it.t / 2, y + it.h / 2, ZF - 0.025 - it.d / 2);
     m.userData = { book: it.b, home: m.position.clone(), homeRot: m.rotation.clone(), dyn: true, it, out: new V3(0, 0, 1), page: 0 };
+    addRibbon(m, it);
     bookMeshes.push(m);
   }
   // the trinkets picked in Customize, set out in the arch and in the open spots on the shelves
-  dress(0, placed, { endW, innerL, innerR });
+  api.dressed = dress(0, placed, { endW, innerL, innerR });
 
   // the books further along the walls: one batch, each a plain cloth spine in its own colour
   if (far.length) {
@@ -1328,6 +1728,7 @@ function buildBookcase(M, { cloth, leather }) {
         const m = mesh(new THREE.BoxGeometry(it.t, it.h, it.d), undefined, wallGroup);
         m.position.copy(pos); m.rotation.y = ry;
         m.userData = { book: it.b, home: pos.clone(), homeRot: m.rotation.clone(), dyn: true, it, out, page: it.page };
+        addRibbon(m, it);
         caseMeshes.push(m);
         farMesh.setMatrixAt(it.fi, zero);
       }
@@ -1349,6 +1750,18 @@ function buildBookcase(M, { cloth, leather }) {
     return Math.min(1, used / ((s2.a1 - s2.a0) * s2.ys.length));
   };
   api.hitPage = (instanceId) => (far[instanceId] ? far[instanceId].page : -1);
+  // Arrange: can a piece stand at x on a row of the first bookcase ('arch' or 0–2, bottom up)?
+  api.canPlace = (k, row, x, others) => {
+    const L = api.layout; if (!L) return false;
+    const sz = L.sizes[k]; if (!sz || !Number.isFinite(x)) return false;
+    const x0 = x - sz.w / 2, x1 = x + sz.w / 2;
+    const placedNow = others || Object.entries(L.arr || {}).filter(([k2]) => k2 !== k && L.sizes[k2]).map(([k2, a]) => ({ k: k2, row: a.row, x0: a.x - L.sizes[k2].w / 2, x1: a.x + L.sizes[k2].w / 2 }));
+    if (placedNow.some((q) => q.k !== k && q.row === row && x1 > q.x0 - 0.01 && x0 < q.x1 + 0.01)) return false;
+    if (row === 'arch') return Math.abs(x) + sz.w / 2 <= L.RI - 0.02 && sz.h <= L.archRoom(Math.abs(x) + sz.w / 2 * 0.6);
+    const r = L.rows.find((q) => q.row === row);
+    return !!r && sz.h <= CLEAR && x0 >= r.from - 0.01 && x1 <= r.to + 0.025;
+  };
+  api.decoGroup = decoGroup;
   api.farMesh = () => farMesh;
   // (the books are shelved once the room's other bookcases are known: see build())
 
@@ -1789,6 +2202,110 @@ function inlayTex() {
   x.lineWidth = 2; x.strokeRect(28, 28, 456, 968);
   return c;
 }
+// a flat strip of ribbon or leather following a path (points in the parent's frame), a little above it
+function stripGeo(pts, w) {
+  const pos = [], idx = [];
+  pts.forEach((p, i) => {
+    const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)];
+    const dx = q.x - o.x, dz = q.z - o.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L * w / 2, nz = dx / L * w / 2;
+    pos.push(p.x + nx, p.y, p.z + nz, p.x - nx, p.y, p.z - nz);
+    if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+const BOOKMARKS = { ribbon: 'Red ribbon', tassel: 'Leather tassel', flower: 'Pressed flower', charm: 'Brass charm', none: 'No bookmark' };
+function buildBookmark(G, kind) {
+  if (kind === 'none') return;
+  // (the open book's frame: x across the spread, z down the page, y up; the gutter at x = 0)
+  const V = THREE.Vector3;
+  const path = [new V(0.012, 0.036, -0.13), new V(0.016, 0.038, -0.1), new V(0.03, 0.04, 0), new V(0.042, 0.036, 0.1), new V(0.046, 0.028, 0.118), new V(0.047, 0.004, 0.126), new V(0.047, -0.016, 0.128)];
+  if (kind === 'flower') {
+    // a pressed pansy lying on the right-hand page, its stem toward the gutter
+    const petals = [['#5a3a8a', 0.012], ['#7a5ab0', 0.011], ['#e8c94a', 0.009], ['#6a4a9a', 0.011], ['#7a5ab0', 0.01]];
+    const fl = new THREE.Group(); fl.position.set(0.085, 0.034, 0.02); fl.rotation.y = 0.4; G.add(fl);
+    petals.forEach(([c, r], i) => { const a = (i / petals.length) * Math.PI * 2; const pm = mesh(new THREE.CircleGeometry(r, 16).rotateX(-Math.PI / 2), std({ color: c, roughness: 0.8, side: THREE.DoubleSide }), fl, { cast: false }); pm.position.set(Math.cos(a) * 0.009, 0.0005 * i, Math.sin(a) * 0.009); });
+    mesh(new THREE.CircleGeometry(0.004, 10).rotateX(-Math.PI / 2), std({ color: '#f2d27a' }), fl, { cast: false }).position.y = 0.004;
+    const st = mesh(stripGeo([new V(0, 0, 0), new V(-0.03, 0, 0.004), new V(-0.06, 0, 0.012)], 0.0016), std({ color: '#6a7a3a', side: THREE.DoubleSide }), fl, { cast: false }); st.position.y = 0.001;
+    return;
+  }
+  const col = kind === 'tassel' ? '#6b3a1e' : kind === 'charm' ? '#1d2a55' : '#9e1b24';
+  const strip = mesh(stripGeo(path, kind === 'tassel' ? 0.011 : 0.008), std({ color: col, roughness: kind === 'tassel' ? 0.7 : 0.4, side: THREE.DoubleSide }), G, { cast: true });
+  const end = path[path.length - 1];
+  if (kind === 'tassel') {
+    const t = mesh(new THREE.CylinderGeometry(0.004, 0.007, 0.03, 10), std({ color: '#7a4422', roughness: 0.85 }), G); t.position.set(end.x, end.y - 0.016, end.z);
+    mesh(new THREE.TorusGeometry(0.0042, 0.0012, 6, 14).rotateX(Math.PI / 2), std({ color: '#c9a15b', metalness: 1, roughness: 0.3 }), G).position.set(end.x, end.y - 0.004, end.z);
+  } else if (kind === 'charm') {
+    const c = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.002, 20).rotateX(Math.PI / 2), std({ color: '#c9a15b', metalness: 1, roughness: 0.25 }), G); c.position.set(end.x, end.y - 0.01, end.z + 0.002);
+    mesh(new THREE.TorusGeometry(0.0025, 0.0007, 6, 12), std({ color: '#c9a15b', metalness: 1, roughness: 0.25 }), G).position.set(end.x, end.y - 0.001, end.z + 0.002);
+  } else {
+    // a V cut at the ribbon's end
+    strip.geometry.attributes.position.setY(strip.geometry.attributes.position.count - 2, end.y - 0.006); strip.geometry.attributes.position.needsUpdate = true;
+  }
+}
+// an e-reader in its case, lying on the desk with the page you're on: the case's colour, the stickers on
+// its frame and a dangle charm from Customize → Desk (lib.theme.ereader)
+const EREADER = {
+  cases: { clear: { name: 'Clear', c: '#e8eef2', o: 0.35 }, sage: { name: 'Sage', c: '#9caf8f' }, blush: { name: 'Blush', c: '#e3b5b5' }, lilac: { name: 'Lilac', c: '#b7a6d6' }, black: { name: 'Black', c: '#222124' }, cream: { name: 'Cream', c: '#ece2cf' } },
+  stickers: { none: 'None', stars: 'Moons and stars', florals: 'Wildflowers', gothic: 'Gothic', cottage: 'Cottage', bookish: 'Book stack' },
+  charms: { none: 'None', moon: 'Crescent moon', star: 'Star', book: 'Tiny book', heart: 'Heart', bow: 'Bow' },
+};
+function stickerTex(set) {
+  const [c, x] = mkCanvas(512, 512); x.clearRect(0, 0, 512, 512);
+  const r = rng(hash(set));
+  const draw = {
+    stars: (cx, cy, s) => { x.fillStyle = '#f2d27a'; x.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? s * 0.4 : s; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.fill(); },
+    moon: (cx, cy, s) => { x.fillStyle = '#f5e6b8'; x.beginPath(); x.arc(cx, cy, s, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(cx + s * 0.45, cy - s * 0.2, s * 0.85, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; },
+    flower: (cx, cy, s, col) => { x.fillStyle = col; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; x.beginPath(); x.ellipse(cx + Math.cos(a) * s * 0.55, cy + Math.sin(a) * s * 0.55, s * 0.45, s * 0.3, a, 0, Math.PI * 2); x.fill(); } x.fillStyle = '#f2d27a'; x.beginPath(); x.arc(cx, cy, s * 0.25, 0, Math.PI * 2); x.fill(); },
+    bat: (cx, cy, s) => { x.fillStyle = '#1b1a1d'; x.beginPath(); x.moveTo(cx - s, cy); x.quadraticCurveTo(cx - s * 0.5, cy - s * 0.6, cx, cy - s * 0.1); x.quadraticCurveTo(cx + s * 0.5, cy - s * 0.6, cx + s, cy); x.quadraticCurveTo(cx + s * 0.4, cy - s * 0.1, cx, cy + s * 0.3); x.quadraticCurveTo(cx - s * 0.4, cy - s * 0.1, cx - s, cy); x.fill(); },
+    rose: (cx, cy, s) => { x.fillStyle = '#7b1e2b'; x.beginPath(); x.arc(cx, cy, s * 0.7, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#4a0f19'; x.lineWidth = s * 0.12; for (let k = 1; k < 4; k++) { x.beginPath(); x.arc(cx, cy, s * 0.18 * k, k, k + 4); x.stroke(); } },
+    mushroom: (cx, cy, s) => { x.fillStyle = '#efe4c9'; x.fillRect(cx - s * 0.2, cy, s * 0.4, s * 0.6); x.fillStyle = '#b02a1f'; x.beginPath(); x.ellipse(cx, cy, s * 0.7, s * 0.45, 0, Math.PI, 0); x.fill(); x.fillStyle = '#fff'; for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(cx - s * 0.35 + k * s * 0.35, cy - s * 0.22, s * 0.08, 0, Math.PI * 2); x.fill(); } },
+    books: (cx, cy, s) => { const cols = ['#7b1e2b', '#2f5a3a', '#1f2a52', '#c99a3c']; cols.forEach((cl, k) => { x.fillStyle = cl; x.fillRect(cx - s + k * s * 0.5, cy - s * (0.5 + (k % 2) * 0.2), s * 0.45, s * (1.3 + (k % 2) * 0.2)); }); },
+  };
+  const sets = { stars: ['stars', 'moon', 'stars', 'moon', 'stars'], florals: ['flower', 'flower', 'flower', 'flower'], gothic: ['bat', 'rose', 'moon', 'bat', 'rose'], cottage: ['mushroom', 'flower', 'mushroom', 'flower'], bookish: ['books', 'stars', 'books', 'flower'] }[set] || [];
+  const fcol = ['#e8a0b4', '#9c8cc9', '#f2f2f2', '#e8c94a', '#a8c6e8'];
+  // stickers sit around the frame: the bottom bar and the corners (the screen stays clear)
+  const spots = [[90, 470], [200, 478], [330, 472], [440, 466], [60, 60], [460, 40], [470, 300], [40, 280]];
+  sets.forEach((k, i) => { const [sx, sy] = spots[i % spots.length]; x.save(); x.translate(sx, sy); x.rotate((r() - 0.5) * 0.6); x.translate(-sx, -sy); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 3; draw[k](sx, sy, 22 + r() * 10, fcol[i % fcol.length]); x.restore(); });
+  return canvasTex(c, { repeat: false });
+}
+function buildEreader(G, er, cur) {
+  const W = 0.118, L = 0.165, T = 0.009;
+  const cs = EREADER.cases[er.case] || EREADER.cases.clear;
+  // the device: a dark slab with its screen showing the page you're on
+  const body = mesh(new RoundedBoxGeometry(W, T * 0.8, L, 3, 0.004), std({ color: '#1c1c1f', roughness: 0.5 }), G); body.position.y = T * 0.4;
+  const [pc, px] = mkCanvas(256, 360);
+  px.fillStyle = '#e7e4dc'; px.fillRect(0, 0, 256, 360);
+  px.fillStyle = '#3a3a3a'; px.font = '15px Georgia, serif';
+  px.fillText(String(cur ? cur.title : 'Your library').slice(0, 26), 20, 34);
+  for (let ln = 0; ln < 15; ln++) px.fillRect(20, 56 + ln * 19, 216 - ((ln * 37) % 50), 3);
+  if (cur) { px.font = '11px Georgia, serif'; px.fillText(`${Math.min(100, Math.round(Number(cur.progress) || 0))}%`, 20, 348); }
+  const screen = mesh(new THREE.PlaneGeometry(W - 0.02, L - 0.035).rotateX(-Math.PI / 2), std({ map: canvasTex(pc, { repeat: false }), roughness: 0.85, emissive: '#ffffff', emissiveMap: canvasTex(pc, { repeat: false }), emissiveIntensity: 0.08 }), G, { cast: false });
+  screen.position.set(0, T * 0.8 + 0.0004, -0.006);
+  // the case: a thin shell around it (clear, or a colour), its stickers on the frame
+  const shell = mesh(new RoundedBoxGeometry(W + 0.016, T, L + 0.016, 3, 0.007), std({ color: cs.c, roughness: cs.o ? 0.1 : 0.55, transparent: !!cs.o, opacity: cs.o || 1, depthWrite: !cs.o }), G, { cast: true });
+  shell.position.y = T / 2 - 0.0006; shell.scale.y = 0.75;
+  if (er.stickers && er.stickers !== 'none') {
+    const st = mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), std({ map: stickerTex(er.stickers), transparent: true, alphaTest: 0.2, roughness: 0.5 }), G, { cast: false });
+    st.position.y = T * 0.8 + 0.0008;
+  }
+  // a dangle charm from the top corner: a short beaded strand and the charm itself
+  if (er.charm && er.charm !== 'none') {
+    const gold = std({ color: '#d9b25c', metalness: 1, roughness: 0.25 }), V = THREE.Vector3;
+    const beads = [new V(W / 2 - 0.004, 0.006, -L / 2 + 0.006), new V(W / 2 + 0.012, 0.004, -L / 2 + 0.002), new V(W / 2 + 0.024, 0.002, -L / 2 + 0.012), new V(W / 2 + 0.03, 0.002, -L / 2 + 0.026)];
+    const cols = ['#e8a0b4', '#f2f2f2', '#9c8cc9', '#f2d27a'];
+    beads.forEach((b, i) => mesh(new THREE.SphereGeometry(0.0022, 10, 8), std({ color: cols[i % cols.length], roughness: 0.2 }), G, { cast: false }).position.copy(b));
+    const end = beads[beads.length - 1].clone().add(new V(0.004, 0, 0.012));
+    let charm;
+    if (er.charm === 'moon') { const sh = new THREE.Shape(); sh.absarc(0, 0, 0.008, 0.6, Math.PI * 2 - 0.6, false); sh.absarc(0.004, 0, 0.006, Math.PI * 2 - 0.9, 0.9, true); charm = new THREE.ExtrudeGeometry(sh, { depth: 0.0015, bevelEnabled: false }); }
+    else if (er.charm === 'star') { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 0.0035 : 0.008; i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } charm = new THREE.ExtrudeGeometry(sh, { depth: 0.0015, bevelEnabled: false }); }
+    else if (er.charm === 'heart') { const sh = new THREE.Shape(); sh.moveTo(0, -0.007); sh.bezierCurveTo(-0.012, 0.0, -0.005, 0.009, 0, 0.004); sh.bezierCurveTo(0.005, 0.009, 0.012, 0.0, 0, -0.007); charm = new THREE.ExtrudeGeometry(sh, { depth: 0.0015, bevelEnabled: false }); }
+    else if (er.charm === 'bow') { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.009, 0.006); sh.lineTo(-0.009, -0.006); sh.lineTo(0, 0); sh.lineTo(0.009, 0.006); sh.lineTo(0.009, -0.006); sh.lineTo(0, 0); charm = new THREE.ExtrudeGeometry(sh, { depth: 0.002, bevelEnabled: false }); }
+    else charm = new THREE.BoxGeometry(0.011, 0.003, 0.014);
+    const cm = mesh(charm, er.charm === 'bow' ? std({ color: '#d77f98', roughness: 0.4 }) : gold, G);
+    cm.position.copy(end); if (er.charm !== 'book') cm.rotation.x = -Math.PI / 2;
+  }
+}
 function buildDesk(M, woodH, MOD) {
   const g = new THREE.Group(); scene.add(g);
   // a pedestal writing desk with a tooled leather top
@@ -1840,7 +2357,26 @@ function buildDesk(M, woodH, MOD) {
     renderer.shadowMap.needsUpdate = true;
     kick();
   }
+  // ---- an e-reader on the desk while you read an ebook (Customize → Desk): in its case, with stickers
+  // and a dangle charm; and a bookmark in the paper book (a ribbon, a leather tassel, a pressed flower or
+  // a brass charm)
+  const ereader = new THREE.Group(); ereader.userData.dyn = true; ereader.position.set(0.07, TOP + 0.022, 0.02); ereader.rotation.y = -Math.PI / 2 - 0.12; g.add(ereader);
+  const mark = new THREE.Group(); mark.userData.dyn = true; open.add(mark);
+  let eSig = '';
+  function dressReader() {
+    const cur = lib.books.find((b) => b.status === 'reading') || null, th = lib.theme || {}, er = th.ereader || {};
+    const show = er.show === 'always' || (er.show !== 'never' && cur && cur.format === 'ebook');
+    const sig = JSON.stringify([show, er, cur && cur.id, cur && cur.title, th.bookmark || 'ribbon']);
+    if (sig === eSig) return;
+    eSig = sig;
+    ereader.clear(); mark.clear();
+    ereader.visible = !!show; open.visible = !show;
+    if (show) buildEreader(ereader, er, cur);
+    else buildBookmark(mark, th.bookmark || 'ribbon');
+    renderer.shadowMap.needsUpdate = true; kick();
+  }
   dressDesk();
+  dressReader();
   // a green upholstered desk chair (Poly Haven) tucked up to the desk, or a simple Windsor chair
   if (MOD.deskchair) placeModel(MOD.deskchair, -1.98, 0, -0.6, -Math.PI / 2, 1);
   const chair = new THREE.Group(); if (!MOD.deskchair) g.add(chair); chair.position.set(0.68, 0, 0); chair.rotation.y = Math.PI / 2;
@@ -1855,7 +2391,7 @@ function buildDesk(M, woodH, MOD) {
   const hit = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.set(0, 0.7, 0); hit.userData.station = 'desk'; g.add(hit);
   return {
-    reading, openBook: open, dress: dressDesk,
+    reading, openBook: open, dress() { dressDesk(); dressReader(); }, sync: dressReader, restore() { eSig = ''; dressReader(); }, ereader,
     setLight(l) { lampBase = l; lampLight.intensity = hasLamp ? l : 0; },
     tick() {},
   };
@@ -2599,6 +3135,7 @@ canvas.addEventListener('pointercancel', () => { drag = null; canvas.classList.r
 function tap(px, py) {
   if (customizing) return;
   if (!world) return;
+  if (arranging) return arrangeTap(px, py);
   if (outBook) {
     const ph = outBook.phase;
     if (ph === 'out' || ph === 'open') skipAhead();
@@ -2610,6 +3147,9 @@ function tap(px, py) {
   if (station === 'shelf') {
     if (searching) return closeSearch();
     if (turning) return;
+    // a keepsake or a book nook right under your finger: its little brass plaque
+    const kh = keepHit(px, py);
+    if (kh) { if (pulled) putBack(); return keepCard(kh); }
     // like the classic bookcase: the first tap slides a spine out a little, the second takes it down
     const m = nearestBook(px, py);
     if (m && m === pulled) return openOnDesk(m.userData.book.id);
@@ -2619,7 +3159,7 @@ function tap(px, py) {
   ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const hits = ray.intersectObjects(scene.children, true);
-  const kindOf = (u) => (u.book ? 'shelf' : u.tome ? 'tome' : u.deskBook ? 'desk' : u.trophy ? 'hearth' : u.fav ? 'display' : u.author ? 'authors' : u.cart ? 'cart' : u.station || null);
+  const kindOf = (u) => (u.book || u.keep || u.nook ? 'shelf' : u.tome ? 'tome' : u.deskBook ? 'desk' : u.trophy ? 'hearth' : u.fav ? 'display' : u.author ? 'authors' : u.cart ? 'cart' : u.station || null);
   const first = hits.find((h) => kindOf(h.object.userData));
   if (first && first.object.userData.cart) { if (pulled) putBack(); return cartCard(); }
   if (first) {
@@ -2648,6 +3188,87 @@ function tap(px, py) {
   closeCard();
 }
 
+// ---------------------------------------------------------------- keepsakes and book nooks: their plaques
+// ---------------------------------------------------------------- Arrange: setting out the trinkets yourself
+// Tap a trinket or keepsake to pick it up (it lifts a little), then tap an open spot on a shelf or in the
+// arch. Where it goes is kept in lib.theme.arrange; a spot that books later fill hands it back to the room.
+let arranging = null;
+function arrange(on) {
+  if (!world) return;
+  if (!on) { closeCard(); arranging = null; shelfTools(); kick(); return; }
+  if (world.books.page !== 0) world.books.showPage(0);
+  arranging = { lifted: null, key: null };
+  go('case', 1.2, { arrive: false });
+  arrangeCard('Tap a trinket or keepsake to pick it up, then tap where it should stand: an open spot on a shelf, or in the arch.');
+}
+function arrangeCard(msg) {
+  openCard(`<div class="eyebrow">Arrange your shelves</div><div class="meta">${esc(msg)}</div>
+    <div class="acts"><button type="button" data-act="arrange-done">Done</button><button type="button" class="quiet" data-act="arrange-reset">Let the room arrange them</button></div>`, 'arrange');
+}
+function pieceAt(px, py) {
+  ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  for (const h of ray.intersectObjects(world.books.decoGroup.children, true)) {
+    for (let o = h.object; o; o = o.parent) if (o.userData.piece) return o;
+  }
+  return null;
+}
+function spotAt(px, py) {
+  const G = world.books.geom; if (!G) return null;
+  ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const o = ray.ray.origin, d = ray.ray.direction;
+  let best = null;
+  const planes = [...G.rowsY.map((y, row) => ({ row, y })), { row: 'arch', y: G.AT }];
+  for (const pl of planes) {
+    if (Math.abs(d.y) < 1e-4) continue;
+    const t = (pl.y - o.y) / d.y; if (t <= 0) continue;
+    const x = o.x + d.x * t, z = o.z + d.z * t;
+    if (x < G.innerL - 0.05 || x > G.innerR + 0.05 || z < G.ZB - 0.02 || z > G.ZF + 0.08) continue;
+    if (!best || t < best.t) best = { t, row: pl.row, x };
+  }
+  return best;
+}
+function arrangeTap(px, py) {
+  const A = arranging;
+  const hit = pieceAt(px, py);
+  if (!A.key || (hit && hit !== A.lifted)) {
+    if (!hit) return arrangeCard('Tap a trinket or keepsake to pick it up first.');
+    if (A.lifted) A.lifted.position.y -= 0.03;
+    A.lifted = hit; A.key = hit.userData.piece; hit.position.y += 0.03; kick(600);
+    const K = KS(), it = K && K.item(A.key), name = it ? it.name : (A.key.charAt(0).toUpperCase() + A.key.slice(1)).replace(/([a-z])([A-Z])/g, '$1 $2');
+    return arrangeCard(`Picked up: ${name}. Now tap where it should stand.`);
+  }
+  if (hit === A.lifted) { A.lifted.position.y -= 0.03; A.lifted = null; A.key = null; kick(300); return arrangeCard('Put back. Tap another piece to pick it up.'); }
+  const sp = spotAt(px, py);
+  if (!sp) return arrangeCard('Tap a spot on one of the shelves or in the arch.');
+  const x = Math.round(sp.x * 1000) / 1000;
+  if (!world.books.canPlace(A.key, sp.row, x)) return arrangeCard('There isn’t room for it there. Try an open part of a shelf, away from the books.');
+  const next = { ...((lib.theme && lib.theme.arrange) || {}), [A.key]: { row: sp.row, x } };
+  A.lifted = null; A.key = null;
+  setArrange(next);
+  arrangeCard('Placed. Pick up another, or tap Done.');
+}
+function setArrange(map) {
+  lib.theme.arrange = map;
+  if (HOST && HOST.setArrange) HOST.setArrange(map);
+  else { world.books.refill(); kick(); }
+}
+function keepHit(px, py) {
+  ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const first = ray.intersectObjects(scene.children, true).find((h) => h.object.visible && !h.object.userData.sky && (h.object.material ? (Array.isArray(h.object.material) ? true : h.object.material.visible !== false) : true));
+  if (!first) return null;
+  const u = first.object.userData;
+  return u.keep || u.nook || null;
+}
+function keepCard(key) {
+  const K = KS(), it = K && K.item(key), rec = (lib.keeps || {})[key] || {};
+  if (!it) return;
+  openCard(`<div class="eyebrow">${it.kind === 'nook' ? 'Book nook' : 'Keepsake'}</div><h2>${esc(it.name.replace(/^Book nook: /, ''))}</h2>
+    <div class="plaque"><span>Earned ${rec.at ? esc(fmtDate(rec.at)) : ''}</span><span>${esc(rec.line || it.plaque || '')}</span></div>
+    <div class="acts">${HOST ? '<button type="button" data-act="keeps">All keepsakes</button>' : ''}${HOST ? `<button type="button" class="quiet" data-act="keep-away" data-k="${esc(key)}">Put it away</button>` : ''}</div>`, 'keep');
+}
 // ---------------------------------------------------------------- browsing the bookcase
 // It works like the classic bookcase: drag to slide along the shelves, tap a spine to slide it out
 // a little, tap it again to carry it to the desk and open it. A small bar holds search and, for a
@@ -2909,6 +3530,11 @@ $('card-body').addEventListener('click', (e) => {
     if (a === 'open-fav') { openOnDesk(act.dataset.id); return; }
     if (a === 'fam-go') { go('fam' + act.dataset.i); return; }
     if (a === 'author' && world.portraits) { const m = world.portraits.items[Number(act.dataset.i)]; if (m) authorCard(m.userData.author); return; }
+    if (a === 'arrange-done') { arrange(false); return; }
+    if (a === 'arrange-reset') { setArrange({}); arrangeCard('The room has set them out again. Pick one up to move it, or tap Done.'); return; }
+    if (a === 'arrange') { closeCard(); arrange(true); return; }
+    if (a === 'keeps' && HOST) { closeCard(); if (HOST.openCustomize) HOST.openCustomize('trinkets'); return; }
+    if (a === 'keep-away' && HOST && HOST.keepAway) { closeCard(); HOST.keepAway(act.dataset.k); return; }
     if (a === 'fam-page') { const n = world.fam ? world.fam.pages : 1; famPage = (famPage + Number(act.dataset.d) + n) % n; closeCard(); crossTo('family', true); return; }
   }
   if (act && HOST) {
@@ -3024,7 +3650,9 @@ function buildCarry(b, m) {
   const bd = Math.min(0.0035, t * 0.14), ph = h - 0.006, pd = d - 0.005;
   const [bg, ink] = colorOf(b);
   const cloth = std({ color: bg, roughness: 0.7 });
-  const edge = std({ color: '#e7dabb', roughness: 0.95 });
+  const EDn = window.TomesteadEditions, E = EDn ? EDn.of(b) : null, ec = E && E.edge ? EDn.EDGES[E.edge] : null;
+  const edge = ec ? std({ color: ec.c, roughness: ec.metal ? 0.3 : 0.8, metalness: ec.metal ? 0.8 : 0 }) : std({ color: '#e7dabb', roughness: 0.95 });
+  const spineM = m ? (Array.isArray(m.material) ? m.material[4] : m.material) : null;
   const coverMat = std({ map: canvasTex(plainCover(b, d / h), { repeat: false }), roughness: 0.55 });
   const pageMat = (side) => { const tx = canvasTex(pageCanvas(b, side, pd / ph), { repeat: false }); return std({ map: tx, roughness: 0.95, emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: 0.3 }); };
   const root = new THREE.Group(); root.userData.dyn = true; scene.add(root);
@@ -3038,11 +3666,11 @@ function buildCarry(b, m) {
   const spineHalf = (upper) => {
     const g = new THREE.PlaneGeometry(t / 2, h);
     let mat = cloth;
-    if (m && m.material && m.geometry.attributes.uv) {
+    if (spineM && m.geometry.attributes.uv) {
       const uv = m.geometry.attributes.uv, u0 = uv.getX(16), u1 = uv.getX(17), vT = uv.getY(16), vB = uv.getY(18), um = (u0 + u1) / 2;
       const [a, c] = upper ? [um, u1] : [u0, um];
       g.attributes.uv.array.set([a, vT, c, vT, a, vB, c, vB]); g.attributes.uv.needsUpdate = true;
-      mat = m.material;
+      mat = spineM;
     }
     return { g, mat };
   };
@@ -3066,7 +3694,7 @@ function buildCarry(b, m) {
     setOpen(k) { pivot.rotation.y = -Math.PI * k; },
     dispose() {
       live = false;
-      root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (o.material !== (m && m.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (o.material !== spineM) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
       scene.remove(root);
     },
   };
@@ -3459,7 +4087,7 @@ function dropOutBook() {
   const o = outBook; if (!o) return;
   outBook = null;
   o.carry.dispose();
-  if (world) world.desk.openBook.visible = true;
+  if (world) world.desk.restore();
   if (o.m) { o.m.visible = true; o.m.position.copy(o.m.userData.home); o.m.rotation.copy(o.m.userData.homeRot); }
 }
 
@@ -3565,7 +4193,7 @@ function openCard(html, kind = '') {
     tickClock(); clockTimer = setInterval(tickClock, 1000);
   }
 }
-function closeCard() { $('card').hidden = true; setPeek(false); cardKind = ''; searching = false; clearInterval(clockTimer); clockTimer = null; shelfTools(); }
+function closeCard() { if (arranging && cardKind === 'arrange') { const A = arranging; arranging = null; if (A.lifted) A.lifted.position.y -= 0.03; kick(); } $('card').hidden = true; setPeek(false); cardKind = ''; searching = false; clearInterval(clockTimer); clockTimer = null; shelfTools(); }
 const cardOpenBtn = document.createElement('button');
 cardOpenBtn.type = 'button'; cardOpenBtn.className = 'card-open';
 cardOpenBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -3677,6 +4305,7 @@ function applyEarned() {
   F.hearth.cat.visible = shown('cat');
   if (F.nookPainting) F.nookPainting.visible = shown('nook');
   for (const o of [F.ottoman, F.teacup, F.steam]) if (o) o.visible = shown('ottoman');
+  if (world.throwG) world.throwG.visible = shown('ottoman');
   world.books.setVine(shown('vine') ? (lib.theme.vine || 'roses') : 'none');
   buildDisplayNow();
   buildPortraitsNow();
@@ -3760,7 +4389,8 @@ function fadeThrough(mid, ms = 380) {
 let arriving = null;
 function queueArrivals() {
   if (!HOST || !HOST.arrivals) return;
-  const q = HOST.arrivals().filter((k) => earnedNow()[k] && !pendingArrive.includes(k) && (!Grow || Grow.step(k)));
+  const isKeepArrival = (k) => k === 'keeps:intro' || (k.startsWith('keep:') && lib.keeps && lib.keeps[k.slice(5)]);
+  const q = HOST.arrivals().filter((k) => !pendingArrive.includes(k) && (isKeepArrival(k) || (earnedNow()[k] && (!Grow || Grow.step(k)))));
   if (q.length) { pendingArrive.push(...q); syncShown(); }
   playArrival();
 }
@@ -3769,6 +4399,7 @@ function idle() { return world && !arriving && !outBook && !tween && !customizin
 function playArrival() {
   if (!pendingArrive.length || !idle()) return;
   const key = pendingArrive[0], step = Grow ? Grow.step(key) : null;
+  if (key === 'keeps:intro' || key.startsWith('keep:')) return keepArrival(key);
   if (Grow && !step) { pendingArrive.shift(); if (HOST && HOST.arrived) HOST.arrived(key); return playArrival(); }   // (something no longer earned, like the old rugs)
   arriving = key;
   const finish = () => { pendingArrive = pendingArrive.filter((k) => k !== key); if (HOST && HOST.arrived) HOST.arrived(key); arriving = null; };
@@ -3799,6 +4430,43 @@ function playArrival() {
       if (key === 'tome') world.tome.wake();
       if (obj) growIn(obj, s0);
       setTimeout(() => card(), 650);
+    }, calm.matches ? 400 : 1700);
+  });
+}
+// a keepsake arrives: the camera goes to the bookcase, the piece swells into its place, and its plaque
+// says what earned it. (The first time, a card names the ones your reading had already earned.)
+function keepArrival(key) {
+  if (HOST) lib = fromHost();     // (the keepsakes may have been earned since the room last looked)
+  arriving = key;
+  const done = () => { pendingArrive = pendingArrive.filter((k) => k !== key); if (HOST && HOST.arrived) HOST.arrived(key); arriving = null; };
+  const K = KS();
+  if (key === 'keeps:intro') {
+    done();
+    const got = Object.keys(lib.keeps || {}).map((k) => K && K.item(k)).filter(Boolean);
+    if (!got.length) return playArrival();
+    glide(STATIONS.case ? 'case' : 'shelf', 1.6, false);
+    setTimeout(() => openCard(`<div class="eyebrow">New</div><h2>Keepsakes</h2>
+      <div class="meta">Your reading earns little things for the room now: a dragon egg for fantasy, a rose under glass for romance, a clock at 25 books, a glass ornament for every book you finish in December, and book nooks that stand among your books.</div>
+      <div class="meta">The books you’d already read earned ${got.length === 1 ? 'one' : got.length}: ${got.map((x) => `<em>${esc(x.name.replace(/^Book nook: /, 'a book nook, '))}</em>`).join(', ')}. They’re on your shelves.</div>
+      <div class="acts"><button type="button" data-act="arrived">Lovely</button><button type="button" class="quiet" data-act="keeps">All keepsakes</button></div>`, 'arrival'), calm.matches ? 300 : 1700);
+    return;
+  }
+  const k = key.slice(5), it = K && K.item(k), rec = (lib.keeps || {})[k] || {};
+  done();
+  if (!it || !world) return playArrival();
+  if (world.books.page !== 0) world.books.showPage(0);
+  Promise.resolve(world.books.dressed).then(() => {
+    let obj = null;
+    world.books.group.traverse((o) => { if (!obj && (o.userData.keep === k || o.userData.nookRoot === k)) obj = o; });
+    const s0 = obj ? obj.scale.clone() : null;
+    if (obj) { obj.scale.multiplyScalar(0.01); obj.updateMatrix(); }
+    glide(STATIONS.case ? 'case' : 'shelf', 1.6, false);
+    setTimeout(() => {
+      if (obj) growIn(obj, s0);
+      setTimeout(() => openCard(`<div class="eyebrow">Your reading earned</div><h2>${esc(it.name.replace(/^Book nook: /, 'A book nook: '))}</h2>
+        <div class="plaque"><span>Earned ${esc(fmtDate(rec.at || ''))}</span><span>${esc(rec.line || '')}</span></div>
+        ${obj ? '' : '<div class="note">There’s no room for it on your shelves just now: put a trinket away in Customize → Trinkets and it will come out.</div>'}
+        <div class="acts"><button type="button" data-act="arrived">Lovely</button><button type="button" class="quiet" data-act="keeps">All keepsakes</button></div>`, 'arrival'), 650);
     }, calm.matches ? 400 : 1700);
   });
 }
@@ -4061,6 +4729,8 @@ function overlays() {
 const POSTCARD = {
   shelf: { p: [0, 1.16, 0.78], t: [0, 1.1, -2.45], fov: 48 },
   desk: { p: [-1.05, 1.62, 0.95], t: [-2.6, 0.86, -0.62], fov: 52 },
+  // a close-up of the first bookcase: the arch and the shelves below it, keepsakes, nooks and all
+  shelfie: { p: [0.12, 1.22, -1.02], t: [0, 1.02, -2.5], fov: 44 },
 };
 function snapshot({ kind = 'shelf', look = mode, w = 1080, h = 1920 } = {}) {
   if (!world) return null;
@@ -4145,6 +4815,7 @@ function frame(now) {
   if (world.paper && world.paper.tick(dt)) { kick(300); renderer.shadowMap.needsUpdate = true; }
   world.beam.material.uniforms.uTime.value = t;
   world.motes.material.uniforms.uTime.value = t;
+  if (world.drift && world.drift.pts.visible) world.drift.tick(t);
   const r0 = performance.now();
   renderer.render(where === 'family' && world.fam ? world.fam.scene : scene, camera);
   lastRender = now;
@@ -4198,8 +4869,8 @@ function frameShelf() {
   shelfSpan = bxs.length ? [Math.min(...bxs) - 0.07, Math.max(...bxs) + 0.07] : null;   // a little room for the bookends
 }
 // what the room shows from the library; when this changes, the books are shelved again
-const libSig = () => JSON.stringify([lib.books.map((b) => [b.id, b.title, b.author, b.status, b.rating, b.pages, b.hours, b.format, b.color, b.addedAt, b.upNext, b.ddc, b.shelf, b.genre, b.series, b.seriesNo]),
-  lib.theme.bookend, lib.theme.bookends, lib.theme.trinkets]);
+const libSig = () => JSON.stringify([lib.books.map((b) => [b.id, b.title, b.author, b.status, b.rating, b.pages, b.hours, b.format, b.color, b.addedAt, b.upNext, b.ddc, b.shelf, b.genre, b.series, b.seriesNo, b.edition]),
+  lib.theme.bookend, lib.theme.bookends, lib.theme.trinkets, lib.theme.keepsOff, lib.theme.arrange, Object.keys(lib.keeps || {}).sort()]);
 const cupSig = () => JSON.stringify(lib.trophies || {});
 const deskSig = () => JSON.stringify(lib.theme.tableItems || null);
 let lastSig = '', lastPaint = '', lastCups = '', lastDesk = '', lastWood = '', lastVine = '';
@@ -4225,6 +4896,9 @@ function refresh() {
   }
   if (cupSig() !== lastCups) { lastCups = cupSig(); world.furniture.hearth.setTrophies(lib.trophies); }
   if (deskSig() !== lastDesk) { lastDesk = deskSig(); world.desk.dress(); }
+  world.desk.sync();
+  if (looksSig() !== lastLooks) { lastLooks = looksSig(); applySurfaces(); }
+  if (seasonSig() !== lastSeason) { lastSeason = seasonSig(); applySeason(); }
   if (paintSig() !== lastPaint) { lastPaint = paintSig(); hangPaintings(); }
   if ((lib.theme.wood || 'oak') !== lastWood) { lastWood = lib.theme.wood || 'oak'; world.setWood(lastWood); }
   if ((lib.theme.vine || 'roses') !== lastVine) { lastVine = lib.theme.vine || 'roses'; world.books.setVine(shown('vine') ? lastVine : 'none'); kick(); }
@@ -4291,8 +4965,10 @@ function setActive(on) {
   lastTier = world.shell.tier; lastFav = favSig();
   world.paper = buildPaper(world.K); paperNow(true);
   buildYardNow();
+  lastLooks = looksSig(); applySurfaces();
+  lastSeason = seasonSig(); applySeason();
   if (Trivia) { Trivia.onAnswer(() => paperNow()); setInterval(() => { if (Trivia.dayKey() !== paperDay) paperNow(); }, 60000); }
-  if (HOST && HOST.arrivals) pendingArrive = HOST.arrivals().filter((k) => earnedNow()[k]);
+  if (HOST && HOST.arrivals) pendingArrive = HOST.arrivals().filter((k) => earnedNow()[k] || k === 'keeps:intro' || (k.startsWith('keep:') && lib.keeps && lib.keeps[k.slice(5)]));
   lastEarned = ''; syncShown();
   if (world.shell.tier !== tierNow()) rebuildShell(tierNow());
   familyButton();
@@ -4330,7 +5006,7 @@ function setActive(on) {
     resize(); shelfTools();
   };
   const show = (st) => { if (!STATIONS[st]) return; if (customizing) { glide(st, 1.1, false); kick(); } else go(st); };
-  window.TomesteadRoom = { snapshot, coverFor, mode: () => mode, state: () => ({ station, where, tier: world && world.shell.tier, stations: Object.keys(STATIONS), cam: cam.pos.toArray().map((v) => +v.toFixed(2)), display: !!(world && world.display), pending: pendingArrive.slice() }), refresh, setActive, customize, show, settle, arrive: () => { if (HOST) lib = fromHost(); queueArrivals(); }, go: (st) => go(st), openBook: (id) => openOnDesk(id), tour: () => { go(home(), 1.5, { arrive: false }); tourCard(0); kick(); }, home: () => home(), setHome: (v) => { setHome(v); go(home()); kick(); } };
+  window.TomesteadRoom = { arrange: (on = true) => arrange(on), snapshot, coverFor, mode: () => mode, state: () => ({ station, where, tier: world && world.shell.tier, stations: Object.keys(STATIONS), cam: cam.pos.toArray().map((v) => +v.toFixed(2)), display: !!(world && world.display), pending: pendingArrive.slice() }), refresh, setActive, customize, show, settle, arrive: () => { if (HOST) lib = fromHost(); queueArrivals(); }, go: (st) => go(st), openBook: (id) => openOnDesk(id), tour: () => { go(home(), 1.5, { arrive: false }); tourCard(0); kick(); }, home: () => home(), setHome: (v) => { setHome(v); go(home()); kick(); } };
   if (HOST && HOST.ready) HOST.ready(window.TomesteadRoom);
   // something earned while a dialog was open (or the room was busy) arrives once things are quiet
   setInterval(() => { if (pendingArrive.length) playArrival(); }, 2500);

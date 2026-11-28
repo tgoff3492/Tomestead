@@ -1,5 +1,5 @@
 /* Tomestead service worker: always fresh when online, still works offline */
-const VERSION = 'tomestead-v64';
+const VERSION = 'tomestead-v65';
 const SHELL = [
   './',
   'index.html',
@@ -15,6 +15,9 @@ const SHELL = [
   'reader.js',
   'shelving.js',
   'growth.js',
+  'keepsakes.js',
+  'editions.js',
+  'seasons.js',
   'authors.js',
   'recommend.js',
   'importer.js',

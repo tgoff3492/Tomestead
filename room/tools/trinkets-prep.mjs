@@ -24,6 +24,16 @@ const PICKS = {
   seashell:      { id: 'lambis_shell', ratio: 0.6, tex: 256 },
   brassvase:  { id: 'brass_vase_03', tex: 256 },
   chinavase:  { id: 'antique_ceramic_vase_01', tex: 256 },
+  // keepsakes (keepsakes.js): earned by reading, shown with the shelf trinkets
+  goblets:    { id: 'brass_goblets', ratio: 0.35, tex: 256 },
+  moonrock:   { id: 'moon_rock_01', ratio: 0.2, tex: 256 },
+  statue:     { id: 'gothic_statue', ratio: 0.1, err: 0.01, tex: 256 },
+  suitcase:   { id: 'vintage_suitcase', keep: ['01_bottom', '01_clasp', '01_handle', '01_top'], ratio: 0.4, tex: 512 },
+  spinningwheel: { id: 'spinning_wheel_01', ratio: 0.2, err: 0.01, tex: 256 },
+  chess:      { id: 'chess_set', ratio: 0.12, err: 0.01, tex: 256 },
+  whale:      { id: 'bronze_whale_statue', ratio: 0.25, tex: 256 },
+  clock:      { id: 'mantel_clock_01', ratio: 0.4, tex: 256 },
+  chest:      { id: 'treasure_chest', ratio: 0.12, err: 0.01, tex: 256 },
   // the reading desk (models/desk/)
   desklamp:   { id: 'industrial_pipe_lamp', ratio: 0.5, tex: 256, dir: 'desk' },
   teapot:     { id: 'tea_set_01', keep: ['teapot_01', 'teapot_01_lid'], ratio: 0.6, tex: 256, dir: 'desk' },
@@ -39,7 +49,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const tris = (doc) => doc.getRoot().listMeshes().reduce((t, m) => t + m.listPrimitives().reduce((s, p) => s + (p.getIndices() ? p.getIndices().getCount() : p.getAttribute('POSITION').getCount()) / 3, 0), 0);
 for (const [key, o] of Object.entries(PICKS)) {
   if (only.length && !only.includes(key)) continue;
-  const doc = await io.read(`/tmp/ph/${o.id}/${o.id}.gltf`);
+  const doc = await io.read(`${process.env.PH || '/tmp/ph'}/${o.id}/${o.id}.gltf`);
   const root = doc.getRoot(), scene = root.getDefaultScene() || root.listScenes()[0];
   if (o.keep) scene.listChildren().filter((n) => !o.keep.some((k) => n.getName().endsWith(k))).forEach((n) => n.dispose());
   if (o.glass) for (const m of root.listMaterials()) if (/glass|lense/.test(m.getName())) m.setBaseColorTexture(null).setBaseColorFactor([0.94, 0.96, 1, 0.14]).setAlphaMode('BLEND').setMetallicFactor(0).setRoughnessFactor(0.05);

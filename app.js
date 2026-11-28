@@ -345,6 +345,29 @@
       if (window.TomesteadRoom && window.TomesteadRoom.arrive) window.TomesteadRoom.arrive();
     }
   }
+  // keepsakes (keepsakes.js): what your reading has earned for the shelves, kept forever (prefs.keeps:
+  // key → { at, line }). The first time, everything already earned is taken in at once with one card;
+  // after that each new one arrives in the room with its own small moment.
+  const Keeps = window.TomesteadKeepsakes;
+  function keepCtx() {
+    let longest = 0; try { longest = calendar ? (calendar.streaks().best || 0) : 0; } catch {}
+    const room = Grow ? Grow.tierOf(prefs.earned || {}, null, books) : 'study';
+    return { longestStreak: longest, room };
+  }
+  function syncKeeps() {
+    if (!Keeps || Sync.gated) return;
+    if (Sync.enabled && !Sync.isReady()) return;
+    const r = Keeps.update(books, prefs.keeps, today(), keepCtx());
+    if (!r.adopted && !r.fresh.length) return;
+    prefs.keeps = r.keeps;
+    savePrefs();
+    const add = r.adopted ? (Object.keys(r.keeps).length ? ['keeps:intro'] : []) : r.fresh.map(k => 'keep:' + k);
+    if (add.length) {
+      const q = loadJSON(ARRIVE_KEY, []);
+      try { localStorage.setItem(ARRIVE_KEY, JSON.stringify([...new Set([...(Array.isArray(q) ? q : []), ...add])])); } catch {}
+      if (window.TomesteadRoom && window.TomesteadRoom.arrive) window.TomesteadRoom.arrive();
+    }
+  }
   function cleanFamily(f) {
     return { share: f && f.share === false ? false : true, name: String((f && f.name) || '').trim().slice(0, 40) };
   }
@@ -1128,7 +1151,7 @@
   function render() {
     adoptOldGoals();
     syncTrophies();
-    syncEarned();
+    syncEarned(); syncKeeps();
     syncGoalMarks();
     const cz = onCustomize(), yr = onYear();
     // Customize works on the live reading room (a panel over it); without 3D it's a plain page
@@ -1228,6 +1251,31 @@
   // ---------- Customize: the reading room, changed live (the room shows beside or above the panel) ----------
   // one tab at a time; each tab glides the room's camera to what it changes
   let czTab = 'room';
+  // Customize's swatches for the room's big surfaces and the rest (the room draws them: room/src/main.js)
+  const LOOKS = {
+    walls: { plaster: { name: 'Warm plaster', sw: 'linear-gradient(135deg,#ecc995,#d9b07a)' }, sage: { name: 'Sage', sw: '#b9c7a3' }, green: { name: 'Library green', sw: '#6f8a68' }, oxblood: { name: 'Oxblood', sw: '#9c5448' }, navy: { name: 'Ink blue', sw: '#6f7e9c' }, damask: { name: 'Damask paper', sw: 'radial-gradient(circle at 50% 40%,#c9a77a 18%,transparent 19%),#eed9b6' } },
+    rug: { claret: { name: 'Claret damask', sw: 'radial-gradient(circle,#2a3a6a 22%,#7b1e2b 23%)' }, navy: { name: 'Midnight', sw: 'radial-gradient(circle,#8a1f2b 22%,#1f2f5a 23%)' }, forest: { name: 'Forest', sw: 'radial-gradient(circle,#c9a04a 22%,#2f5a3a 23%)' }, gold: { name: 'Saffron', sw: 'radial-gradient(circle,#1f2f5a 22%,#c9963a 23%)' }, dove: { name: 'Dove grey', sw: 'radial-gradient(circle,#8a1f2b 22%,#b7aea2 23%)' } },
+    chair: { claret: { name: 'Claret velvet', sw: '#7b1e2b' }, forest: { name: 'Forest velvet', sw: '#2f5a3a' }, navy: { name: 'Ink velvet', sw: '#26365e' }, mustard: { name: 'Mustard', sw: '#c9962e' }, blush: { name: 'Blush', sw: '#d9a2a6' }, charcoal: { name: 'Charcoal wool', sw: '#4a4644' } },
+    curtains: { green: { name: 'Green velvet', sw: '#2f4a33' }, claret: { name: 'Claret velvet', sw: '#5a1622' }, navy: { name: 'Ink velvet', sw: '#1f2a4a' }, mustard: { name: 'Mustard', sw: '#8a6a22' }, linen: { name: 'Linen', sw: '#cfc2a8' } },
+    throw: { auto: { name: 'With the seasons', short: '❄' }, none: { name: 'None', short: 'None' }, plaid: { name: 'Wool plaid', sw: 'repeating-linear-gradient(90deg,transparent 0 10px,rgba(150,30,40,.6) 10px 18px),repeating-linear-gradient(0deg,#2f4a3a 0 10px,rgba(150,30,40,.6) 10px 18px)' }, claret: { name: 'Claret plaid', sw: 'repeating-linear-gradient(90deg,transparent 0 10px,rgba(20,30,50,.5) 10px 18px),repeating-linear-gradient(0deg,#6e1f28 0 10px,rgba(20,30,50,.5) 10px 18px)' }, cream: { name: 'Cream knit', sw: '#ece2cf' }, sage: { name: 'Sage knit', sw: '#a7b796' } },
+    bookmark: { ribbon: { name: 'Red ribbon', sw: 'linear-gradient(90deg,transparent 44%,#9e1b24 44% 56%,transparent 56%),#efe3c8' }, tassel: { name: 'Leather tassel', sw: 'linear-gradient(90deg,transparent 42%,#6b3a1e 42% 58%,transparent 58%),#efe3c8' }, flower: { name: 'Pressed flower', sw: 'radial-gradient(circle,#e8c94a 12%,#7a5ab0 13% 30%,#efe3c8 31%)' }, charm: { name: 'Brass charm', sw: 'radial-gradient(circle at 50% 75%,#c9a15b 14%,transparent 15%),linear-gradient(90deg,transparent 45%,#1d2a55 45% 55%,transparent 55%),#efe3c8' }, none: { name: 'None', short: 'None' } },
+    'er-show': { auto: { name: 'When I read an ebook', short: 'Ebooks' }, always: { name: 'Always', short: 'Always' }, never: { name: 'Never', short: 'Never' } },
+    'er-case': { clear: { name: 'Clear', sw: 'linear-gradient(135deg,rgba(232,238,242,.5),rgba(255,255,255,.2)),#1c1c1f' }, sage: { name: 'Sage', sw: '#9caf8f' }, blush: { name: 'Blush', sw: '#e3b5b5' }, lilac: { name: 'Lilac', sw: '#b7a6d6' }, cream: { name: 'Cream', sw: '#ece2cf' }, black: { name: 'Black', sw: '#222124' } },
+    'er-stickers': { none: { name: 'None', short: 'None' }, stars: { name: 'Moons and stars', short: '☾ ★' }, florals: { name: 'Wildflowers', short: '✿ ❀' }, gothic: { name: 'Gothic', short: '🦇 🥀' }, cottage: { name: 'Cottage', short: '🍄 ✿' }, bookish: { name: 'Book stack', short: '📚 ★' } },
+    'er-charm': { none: { name: 'None', short: 'None' }, moon: { name: 'Crescent moon', short: '☾' }, star: { name: 'Star', short: '★' }, book: { name: 'Tiny book', short: '📖' }, heart: { name: 'Heart', short: '♥' }, bow: { name: 'Bow', short: '🎀' } },
+    seasons: { auto: { name: 'Follow the seasons', short: '❄ 🎄' }, off: { name: 'The same all year', short: 'Off' } },
+  };
+  const LOOK_DEFAULT = { walls: 'plaster', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', 'er-show': 'auto', 'er-case': 'clear', 'er-stickers': 'stars', 'er-charm': 'moon', seasons: 'auto' };
+  function lookNow(key) {
+    const t = prefs.theme;
+    if (key.startsWith('er-')) { const e = t.ereader || {}; return e[key.slice(3)] || LOOK_DEFAULT[key]; }
+    return t[key] || LOOK_DEFAULT[key];
+  }
+  function setLook(key, v) {
+    if (key.startsWith('er-')) setTheme({ ereader: { ...LOOK_DEFAULT_ER(), ...(prefs.theme.ereader || {}), [key.slice(3)]: v } });
+    else setTheme({ [key]: v });
+  }
+  const LOOK_DEFAULT_ER = () => ({ show: 'auto', case: 'clear', stickers: 'stars', charm: 'moon' });
   const CZ_VIEW = { room: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room'), paint: () => (paintFor === 'nook' ? 'nook' : 'hearth'), case: () => 'case', trinkets: () => 'case', desk: () => 'desk', light: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room') };
   function czShow() { if (window.TomesteadRoom && document.documentElement.classList.contains('cz-on')) window.TomesteadRoom.show(CZ_VIEW[czTab]()); }
   function czLayout() {
@@ -1365,6 +1413,43 @@
       ? `${n} picked. Each one appears once: a centrepiece or two in the arch at the top of the bookcase, the rest in open spots on the shelves, and a small piece on the stack of books.`
       : 'No trinkets on display. Pick a few to fill the empty spots on your shelves.';
 
+
+    // keepsakes and book nooks: the ones you've earned (tap to put one away or bring it out), and
+    // the rest as shadows with what earns them
+    if (Keeps) {
+      const got = prefs.keeps || {}, off = new Set(t.keepsOff || []), st = Keeps.stats(books, keepCtx());
+      const tile = (k, it) => {
+        const have = !!got[k], p = Keeps.progressOf(Keeps.item(it.key) || it, st);
+        const img = `tex/keeps/${k.startsWith('ornament') ? 'ornament' : k}.webp`;
+        return `<button type="button" class="tile keep-tile${have ? '' : ' locked'}" aria-pressed="${have && !off.has(k)}" data-keep="${esc(k)}" ${have ? '' : 'aria-disabled="true"'} title="${esc(have ? (got[k].line ? 'Earned ' + got[k].line : 'Earned') : it.hint)}">
+          <span class="tile-art"><img src="${img}" alt="" loading="lazy"></span>
+          <span class="tile-label">${esc(it.name.replace(/^Book nook: /, ''))}<small>${have ? (off.has(k) ? 'Put away' : 'On the shelf') : esc(it.hint) + (p.need > 1 && !it.room ? ` · ${Math.min(p.have, p.need)} of ${p.need}` : '')}</small></span>
+          <span class="check" aria-hidden="true">✓</span></button>`;
+      };
+      const keeps = Keeps.LIST.filter(x => !x.kind && !x.december);
+      const orns = Object.keys(got).filter(k => /^ornament-/.test(k)).sort();
+      $('#czKeeps').innerHTML = keeps.map(x => tile(x.key, x)).join('') + (orns.length ? orns.map(k => tile(k, Keeps.item(k))).join('') : tile('ornament', Keeps.LIST.find(x => x.december)));
+      $('#czNooks').innerHTML = Keeps.LIST.filter(x => x.kind === 'nook').map(x => tile(x.key, x)).join('');
+      const nGot = Object.keys(got).filter(k => Keeps.kindOf(k) === 'keep').length;
+      $('#czKeepsHint').textContent = nGot ? `Your reading has earned ${nGot} so far. They stand on the shelves with your trinkets, newest first; tap one to put it away or bring it back out.` : 'Little things your reading earns for the shelves: a dragon egg for fantasy books, a rose under glass for romance, a clock at 25 books. The shadows say what earns each one.';
+    }
+    // the room's big surfaces, the bookmark, the e-reader, the seasons: simple swatch tiles
+    document.querySelectorAll('#customizePage [data-looks]').forEach(el => {
+      const key = el.dataset.looks, opts = LOOKS[key]; if (!opts) return;
+      const cur = lookNow(key);
+      el.innerHTML = Object.entries(opts).map(([k, o]) => `<button type="button" class="tile" role="radio" aria-checked="${cur === k}" data-look="${key}" data-v="${k}">
+        <span class="tile-art look-art" style="${o.sw ? `background:${o.sw}` : ''}">${o.sw ? '' : `<span style="align-self:center;color:#cdbf9f;font-size:.82rem;text-align:center">${esc(o.short || o.name)}</span>`}</span>
+        <span class="tile-label">${esc(o.name)}</span><span class="check" aria-hidden="true">✓</span></button>`).join('');
+    });
+    const Sea = window.TomesteadSeasons;
+    if (Sea) {
+      const now = Sea.now(t);
+      $('#czSeasonHint').textContent = t.seasons === 'off' ? 'The room looks the same all year.'
+        : now.holiday === 'holiday' ? `Christmas in your room: ${Sea.BLURB.holiday}`
+        : now.season ? `Winter in your room: ${Sea.BLURB.winter}`
+        : 'Winter comes to the room on its own: snow from December to February, and a tree, garland and stockings from December 1 to January 6.';
+    }
+    $('#czThrowHint').textContent = 'Folded on the ottoman in the reading corner (once it has arrived). On “With the seasons”, a plaid one comes out by itself in winter.';
 
     $('#czTableItems').innerHTML = Object.entries(D.TABLE_ITEMS).map(([k, it]) => {
       const on = t.tableItems.includes(k);
@@ -1610,6 +1695,29 @@
 
   // ---------- add / edit a book ----------
   let editStatus = 'read', editFormat = 'print', editTags = [], editRereads = [];
+  // special edition (editions.js): undefined = automatic (five-star books get one), null = a plain
+  // copy, an object = your own sprayed edges, foil and ribbon
+  let editEdition;
+  function renderEdition() {
+    const ED = window.TomesteadEditions; if (!ED || !$('#fEdition')) return;
+    const mode = editEdition === undefined ? 'auto' : editEdition === null ? 'plain' : 'mine';
+    const btn = (attr, v, label, on, dot) => `<button type="button" role="radio" aria-checked="${on}" data-${attr}="${v}">${dot ? `<span class="dot" style="background:${dot}"></span>` : ''}${esc(label)}</button>`;
+    $('#fEdMode').innerHTML = btn('edmode', 'auto', 'Automatic', mode === 'auto') + btn('edmode', 'plain', 'Plain copy', mode === 'plain') + btn('edmode', 'mine', 'My own', mode === 'mine');
+    $('#fEdHint').textContent = mode === 'auto' ? 'Five-star books get gilded edges with stars, gold foil and a red ribbon on your shelves.' : mode === 'plain' ? 'An ordinary copy, even at five stars.' : 'Your own special edition, on the shelf and when you take it down.';
+    $('#fEdMine').hidden = mode !== 'mine';
+    if (mode !== 'mine') return;
+    const e = editEdition;
+    const rows = {
+      edge: [['', 'None', 'transparent'], ...Object.entries(ED.EDGES).map(([k, x]) => [k, x.name, x.c])],
+      stencil: Object.entries(ED.STENCILS).map(([k, n]) => [k, n]),
+      foil: [['', 'None', 'transparent'], ...Object.entries(ED.FOILS).map(([k, x]) => [k, x.name, x.c])],
+      ribbon: Object.entries(ED.RIBBONS).map(([k, x]) => [k, x.name, x.c || 'transparent']),
+    };
+    document.querySelectorAll('#fEdMine [data-ed]').forEach(el => {
+      const f = el.dataset.ed, cur = e[f] || (f === 'stencil' ? 'none' : f === 'ribbon' ? 'none' : '');
+      el.innerHTML = rows[f].map(([k, n, c]) => btn('edv', `${f}:${k}`, n, cur === k, c)).join('');
+    });
+  }
   let pick = null;               // the Open Library match you chose: { olKey, cover, isbn }
   let finishing = false;         // opened from "I finished it"
 
@@ -1802,6 +1910,7 @@
     $('#fSeriesNo').value = b && b.seriesNo != null ? b.seriesNo : '';
     $('#fReview').value = b?.review || '';
     editTags = [...tagsOf(b || {})];
+    editEdition = b ? b.edition : undefined; renderEdition();
     editRereads = b && Array.isArray(b.rereads) ? [...b.rereads] : [];
     const cv = b && Number.isInteger(b.color) ? String(b.color) : 'auto';
     const radio = f.querySelector(`input[name="color"][value="${cv}"]`);
@@ -1872,6 +1981,7 @@
       tags: cleanTags(editTags),
       narrator: editFormat === 'audio' ? $('#fNarrator').value.trim().slice(0, 120) : '',
       stopWhy: st === 'dnf' ? $('#fWhy').value.trim().slice(0, 120) : '',
+      edition: editEdition,
     };
     if (st === 'reading') {
       const v = prog >= 0 ? (editFormat === 'print' ? Math.round(prog) : Math.min(100, prog)) : 0;
@@ -2200,7 +2310,7 @@
     if (!R || !R.snapshot) return toast('Sharing your shelf needs the 3D reading room, which this device can’t show.');
     if (!books.length) return toast('Add a book first, then share your shelf.');
     const fin = finishedBooks();
-    pc.kind = kind === 'book' && fin.length ? 'book' : 'shelf';
+    pc.kind = kind === 'book' && fin.length ? 'book' : kind === 'shelfie' ? 'shelfie' : 'shelf';
     pc.book = bookId && fin.some(b => b.id === bookId) ? bookId : (fin[0] ? fin[0].id : null);
     pc.look = pc.look || (R.mode ? R.mode() : 'day');
     $('#pcBook').innerHTML = fin.slice(0, 60).map(b => `<option value="${esc(b.id)}">${esc(b.title)}${b.author ? ` · ${esc(b.author)}` : ''}</option>`).join('');
@@ -2214,7 +2324,7 @@
     const d = $('#postcardDialog');
     d.querySelectorAll('[data-pckind]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pckind === pc.kind)));
     d.querySelectorAll('[data-pclook]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pclook === pc.look)));
-    $('#pcTitle').textContent = pc.kind === 'book' ? 'Share a book I finished' : 'Share my shelf';
+    $('#pcTitle').textContent = pc.kind === 'book' ? 'Share a book I finished' : pc.kind === 'shelfie' ? 'Share a close-up of my shelf' : 'Share my shelf';
     $('#pcBookField').hidden = pc.kind !== 'book';
     if (pc.book) $('#pcBook').value = pc.book;
     const b = books.find(x => x.id === pc.book);
@@ -2230,7 +2340,14 @@
     const handle = $('#pcHandle').value.trim();
     let o;
     try {
-      if (pc.kind === 'book') {
+      if (pc.kind === 'shelfie') {
+        // a close-up of the shelf, and what's been collected on it
+        const n2 = readBooks().length, ks = Object.keys(prefs.keeps || {}), K = window.TomesteadKeepsakes;
+        const nk = K ? ks.filter(k => K.kindOf(k) === 'keep').length : 0, nn = K ? ks.filter(k => K.kindOf(k) === 'nook').length : 0;
+        const ed = window.TomesteadEditions ? readBooks().filter(b => window.TomesteadEditions.of(b)).length : 0;
+        const bits = [`${n2} ${n2 === 1 ? 'book' : 'books'}`, nk ? `${nk} ${nk === 1 ? 'keepsake' : 'keepsakes'}` : '', nn ? `${nn} ${nn === 1 ? 'book nook' : 'book nooks'}` : '', ed ? `${ed} special ${ed === 1 ? 'edition' : 'editions'}` : ''].filter(Boolean);
+        o = { kind: 'shelfie', photo: R.snapshot({ kind: 'shelfie', look: pc.look }), eyebrow: 'My shelf', line: bits.join('  ·  '), handle };
+      } else if (pc.kind === 'book') {
         const b = books.find(x => x.id === pc.book);
         if (!b) return;
         const photo = R.snapshot({ kind: 'desk', look: pc.look });
@@ -2510,7 +2627,7 @@
   let shareMoment = null;
   function celebrate(y) {
     syncTrophies();
-    syncEarned();
+    syncEarned(); syncKeeps();
     $('#celebrateText').textContent = `You read ${plural(countForGoal(y), 'book')} toward your ${y} goal of ${goalFor(y)}. Your ${y} trophy now stands in the arch of your bookcase.`;
     $('#celebrateTrophy').innerHTML = Art.drawTrophy(y, goalFor(y), 0.9);
     shareMoment = { kicker: `My ${y} reading goal`, big: countForGoal(y), bigLabel: `of ${goalFor(y)} books: goal reached`, lines: [`Trophy earned ${fmtDate(today())}`], art: Art.drawTrophy(y, goalFor(y), 2.4) };
@@ -2639,6 +2756,9 @@
     if (b.ddc) out.ddc = String(b.ddc).slice(0, 16);
     if (Number(b.ddcAt) > 0) out.ddcAt = Number(b.ddcAt);
     if (window.TomesteadShelving && window.TomesteadShelving.byKey[b.shelf]) out.shelf = String(b.shelf);
+    // a special edition: null when you took a five-star book's automatic one off
+    if (b.edition === null) out.edition = null;
+    else if (b.edition && window.TomesteadEditions) { const e = window.TomesteadEditions.clean(b.edition); if (e) out.edition = e; }
     const tags = cleanTags(b.tags);
     if (tags.length) out.tags = tags;
     if (Array.isArray(b.quotes)) {
@@ -2885,6 +3005,11 @@
     $('#fFormat').addEventListener('click', e => { const b = e.target.closest('[data-format]'); if (b) setFormat(b.dataset.format); });
     ['#fPages', '#fHours', '#fGenre', '#fSeries', '#fSeriesNo'].forEach(id => $(id).addEventListener('input', updateDetailsSum));
     $('#fShelf').addEventListener('change', updateDetailsSum);
+    $('#fEdition').addEventListener('click', e => {
+      const ED = window.TomesteadEditions, m = e.target.closest('[data-edmode]'), v = e.target.closest('[data-edv]');
+      if (m) { const k = m.dataset.edmode; editEdition = k === 'auto' ? undefined : k === 'plain' ? null : (editEdition && typeof editEdition === 'object' ? editEdition : { ...ED.AUTO }); renderEdition(); }
+      else if (v) { const [f, k] = v.dataset.edv.split(':'); editEdition = { ...(editEdition || ED.AUTO), [f]: k || null }; renderEdition(); }
+    });
     // (the genre decides where Automatic shelves it, until you pick a section)
     $('#fGenre').addEventListener('change', () => { const Sh = window.TomesteadShelving, sel = $('#fShelf'); if (!Sh || !sel.options.length) return; const auto = Sh.section({ genre: $('#fGenre').value, ddc: (books.find(x => x.id === editingId) || {}).ddc }); sel.options[0].text = `Automatic (${auto === 'F' ? 'Fiction' : auto + ' · ' + Sh.byKey[auto].name})`; });
     $('#fTitle').addEventListener('input', onTitleInput);
@@ -3012,6 +3137,7 @@
     const more = $('.more');
     document.addEventListener('click', e => { if (more.open && !more.contains(e.target)) more.open = false; });
     $('#customizeBtn').addEventListener('click', () => { more.open = false; location.hash = 'customize'; });
+    $('#keepsBtn').addEventListener('click', () => { more.open = false; czTab = 'trinkets'; location.hash = 'customize'; });
     $('#goalMenuBtn').addEventListener('click', () => { more.open = false; openGoals(); });
     $('#calBtn').addEventListener('click', () => { more.open = false; calendar.open(); });
     $('#triviaBtn').addEventListener('click', () => { more.open = false; openTrivia(); });
@@ -3116,6 +3242,15 @@
     $('#customizePage').addEventListener('click', e => {
       const t = e.target.closest('.tile'); if (!t) return;
       if (t.dataset.paint) { if (t.dataset.paint === 'mine') $('#czPaintFile').click(); else if (t.dataset.paint === 'famadd') $('#czFamFile').click(); else setPainting(paintFor, t.dataset.paint); return; }
+      if (t.dataset.look) { setLook(t.dataset.look, t.dataset.v); const a2 = $(`#customizePage .tile[data-look="${t.dataset.look}"][data-v="${t.dataset.v}"]`); a2 && a2.focus(); return; }
+      if (t.dataset.keep) {
+        if (t.classList.contains('locked')) { toast(t.getAttribute('title') || 'Not earned yet.'); return; }
+        const k = t.dataset.keep, off = new Set(prefs.theme.keepsOff || []);
+        if (off.has(k)) off.delete(k); else off.add(k);
+        setTheme({ keepsOff: [...off] });
+        const a2 = $(`#customizePage .tile[data-keep="${k}"]`); a2 && a2.focus();
+        return;
+      }
       if (t.dataset.wood) setTheme({ wood: t.dataset.wood });
       else if (t.dataset.bookend) {
         const k = t.dataset.bookend;
@@ -3147,8 +3282,13 @@
       const sel = `[data-${attr}="${t.dataset[attr]}"]`;
       const again = $(`#customizePage .tile${sel}`); again && again.focus();
     });
+    $('#czArrange').addEventListener('click', () => {
+      history.pushState(null, '', location.pathname + location.search);
+      render();
+      setTimeout(() => { if (window.TomesteadRoom && window.TomesteadRoom.arrange) window.TomesteadRoom.arrange(true); }, 450);
+    });
     $('#czReset').addEventListener('click', () => {
-      setTheme({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems], bookends: {}, paintings: {} });
+      setTheme({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems], bookends: {}, paintings: {}, walls: 'plaster', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', ereader: LOOK_DEFAULT_ER(), keepsOff: [], arrange: {} });
       toast('Back to the original look.');
     });
 
@@ -3219,7 +3359,7 @@
   }
 
   function settingsForSync() {
-    return { theme: prefs.theme, goals: prefs.goals, goalSince: prefs.goalSince, trophies: prefs.trophies, customGoals: prefs.customGoals, recs: prefs.recs, tagList: prefs.tagList, readMarks: prefs.readMarks, timer: prefs.timer || null, earned: prefs.earned || null, family: prefs.family || null, trivia: prefs.trivia || null, showcase: Array.isArray(prefs.showcase) ? prefs.showcase : null };
+    return { theme: prefs.theme, goals: prefs.goals, goalSince: prefs.goalSince, trophies: prefs.trophies, customGoals: prefs.customGoals, recs: prefs.recs, tagList: prefs.tagList, readMarks: prefs.readMarks, timer: prefs.timer || null, earned: prefs.earned || null, keeps: prefs.keeps || null, family: prefs.family || null, trivia: prefs.trivia || null, showcase: Array.isArray(prefs.showcase) ? prefs.showcase : null };
   }
   function applySettings(s) {
     if (s.theme && typeof s.theme === 'object') prefs.theme = Object.assign({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems] }, migrateTheme(s.theme));
@@ -3241,6 +3381,7 @@
     if ('timer' in s) prefs.timer = cleanTimer(s.timer);
     // what the room has earned is kept forever: join both sides rather than replace
     if (s.earned && typeof s.earned === 'object') prefs.earned = Object.assign({}, s.earned, prefs.earned || {});
+    if (s.keeps && typeof s.keeps === 'object') prefs.keeps = Object.assign({}, s.keeps, prefs.keeps || {});
     if (s.family && typeof s.family === 'object') prefs.family = cleanFamily(s.family);
     if ('showcase' in s) prefs.showcase = Array.isArray(s.showcase) ? s.showcase.filter(x => typeof x === 'string').slice(0, 5) : null;
     savePrefsHere();
@@ -3263,7 +3404,7 @@
     saveHere();
     adoptOldGoals();
     syncTrophies();
-    syncEarned();
+    syncEarned(); syncKeeps();
     renderSoon();
   }
   let renderWait = null;
@@ -3309,7 +3450,7 @@
     if (Array.isArray(old.tagList)) prefs.tagList = cleanTags([...prefs.tagList, ...old.tagList]);
     if (old.recs && Array.isArray(old.recs.dismissed)) prefs.recs.dismissed = [...new Set([...prefs.recs.dismissed, ...old.recs.dismissed])];
     syncTrophies();
-    syncEarned();
+    syncEarned(); syncKeeps();
     savePrefs();
     save();
     render();
@@ -3324,7 +3465,7 @@
       applyBooks,
       settings: settingsForSync,
       applySettings,
-      onReady: () => { offerLegacy(); syncCovers(); syncEarned(); },
+      onReady: () => { offerLegacy(); syncCovers(); syncEarned(); syncKeeps(); },
       family: () => prefs.family,
       showcase: () => showcaseIds(),
     });
@@ -3334,7 +3475,7 @@
 
   D.applyTheme(prefs.theme);
   if (!Sync.gated) savePrefsHere();   // keeps a migrated look for next time (and for the opening scene)
-  syncEarned();
+  syncEarned(); syncKeeps();
   // what the open book's pages say about where this book stands
   function nextInSeries(b) {
     const no = Number(b.seriesNo);
@@ -3462,7 +3603,9 @@
     return el;
   }
   window.TomesteadRoomHost = {
-    data: () => ({ books, theme: prefs.theme, trophies: prefs.trophies, earned: prefs.earned || {}, showcase: showcaseIds(), showcaseChosen: chosenShowcase() }),
+    data: () => ({ books, theme: prefs.theme, trophies: prefs.trophies, earned: prefs.earned || {}, keeps: prefs.keeps || {}, showcase: showcaseIds(), showcaseChosen: chosenShowcase() }),
+    setArrange: (map) => { setTheme({ arrange: map }); roomRefresh(); },
+    keepAway: (k) => { const off = new Set(prefs.theme.keepsOff || []); off.add(k); setTheme({ keepsOff: [...off] }); roomRefresh(); toast('Put away. Bring it back out in Customize → Trinkets.'); },
     chooseShowcase: () => openShowcasePicker(),
     arrivals: () => { const q = loadJSON(ARRIVE_KEY, []); return Array.isArray(q) ? q : []; },
     arrived: (key) => { const q = loadJSON(ARRIVE_KEY, []); try { localStorage.setItem(ARRIVE_KEY, JSON.stringify((Array.isArray(q) ? q : []).filter(k => k !== key))); } catch {} },
@@ -3509,7 +3652,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261128112102';
+  const ROOM_SRC = './room/room.js?v=20261128124016';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {

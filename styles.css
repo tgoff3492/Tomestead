@@ -2004,3 +2004,19 @@ html.room-mode .more summary { width: 44px; height: 44px; background: rgba(25,16
 .pc-check { display: flex; gap: 8px; align-items: center; font-size: .95rem; min-height: 44px; }
 .pc-note { margin: 0; font-size: .85rem; color: var(--ink-soft, #5b4634); line-height: 1.4; }
 @media (max-width: 560px) { .pc-preview { width: min(200px, 60vw); } }
+
+/* keepsakes and book nooks (Customize → Trinkets): earned ones in colour, the rest as shadows */
+.keep-tiles .tile .tile-art { place-items: center; background: radial-gradient(ellipse at 50% 30%, #4a3020, #2c1a0f 70%); }
+.keep-tiles .tile .tile-art img { width: 70px; height: 70px; object-fit: contain; margin: 0; }
+.keep-tiles .tile.locked { cursor: help; }
+.keep-tiles .tile.locked .tile-art img { filter: brightness(0) opacity(.45); }
+.keep-tiles .tile.locked .check { display: none; }
+.keep-tiles .tile-label small, .look-tiles .tile-label small { display: block; font-size: .7rem; opacity: .8; margin-top: 2px; font-weight: 400; }
+/* plain swatches: walls, rug, chair, curtains, throw, bookmark, e-reader, seasons */
+.look-tiles .tile .tile-art.look-art { height: 48px; place-items: center; box-shadow: inset 0 0 0 1px rgba(0,0,0,.22), inset 0 6px 10px -6px rgba(0,0,0,.5); font-size: 1rem; }
+/* special editions in the book form */
+.ed-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.ed-row button { border: 0; border-radius: 999px; padding: 5px 10px 5px 6px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .85rem; cursor: pointer; background: rgba(255,255,255,.5); box-shadow: inset 0 0 0 1px rgba(42,30,22,.2); color: var(--ink); }
+.ed-row button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--ink); background: rgba(255,255,255,.85); }
+.ed-row .dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.ed-hint { font-size: .82rem; opacity: .8; margin: 2px 0 6px; }

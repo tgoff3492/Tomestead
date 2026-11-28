@@ -83,3 +83,12 @@ Hand-built in code: the bookcase (modelled on the app's arched bookcase, with it
 The spine cloth, leather and other textures in the app's own `tex/` folder are Tomestead's.
 - Window view: [Borghese Gardens](https://polyhaven.com/a/borghese_gardens) HDRI (CC0), cut to a flat view and graded for day and night (`tex/window_day.webp`, `tex/window_night.webp`).
 - Dollhouse setting (the pine wood around the house): [Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01) for the forest floor (`tex/ground_diff.webp`) and [Pine Bark](https://polyhaven.com/a/pine_bark) for the trunks (`tex/bark_diff.webp`), both CC0 textures by Poly Haven.
+
+## Keepsakes (Nov 28, 2026)
+Poly Haven models, CC0, prepared with tools/trinkets-prep.mjs into models/trinkets/:
+- Brass Goblets (goblets), Moon Rock 01 (moonrock), Gothic Statue (statue), Vintage Suitcase (suitcase),
+  Spinning Wheel 01 (spinningwheel), Chess Set (chess), Bronze Whale Statue (whale), Mantel Clock 01 (clock),
+  Treasure Chest (chest).
+The dragon egg, rose under glass, skeleton key, orrery, quill and inkwell, globe, hourglass, wax seal,
+doorstop tome, well-loved copy, glass ornament, the book nooks, the Christmas tree, garland and stockings
+are made in code for Tomestead (room/src/keeps.js).

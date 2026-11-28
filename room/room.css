@@ -271,3 +271,9 @@ html.reading .rm .vignette { opacity: .6; }
 .rm .card.peek .card-open { display: grid; place-items: center; position: absolute; top: 50%; right: 38px; transform: translateY(-50%); width: 32px; height: 32px;
   border: 0; border-radius: 50%; background: rgba(42,30,22,.1); color: var(--ink); cursor: pointer; }
 .rm .card.peek:hover { background: #f4e9d2; }
+/* a keepsake's little brass plaque */
+.rm .card .plaque { margin: 10px 0 4px; padding: 10px 12px; border-radius: 4px; text-align: center; font-family: "IM Fell English", Georgia, serif;
+  background: linear-gradient(180deg, #e8cf8e, #c9a15b 55%, #b08a48); color: #3a2410; box-shadow: inset 0 0 0 1px rgba(90,60,20,.5), inset 0 2px 0 rgba(255,245,210,.6), 0 2px 6px rgba(0,0,0,.25); }
+.rm .card .plaque span { display: block; }
+.rm .card .plaque span:first-child { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.rm .card .plaque span + span { font-size: 1.02rem; font-style: italic; margin-top: 2px; }

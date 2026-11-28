@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="room/room.css?v=20261128112102">
+  <link rel="stylesheet" href="room/room.css?v=20261128124016">
   <script>/* the reading room is home whenever this device can show it, so the old 2D opening never plays there */ try { var cv = document.createElement('canvas'); if (cv.getContext && cv.getContext('webgl2')) document.documentElement.classList.add('no-intro'); } catch (e) {}</script>
   <script>try { var m = localStorage.getItem('tomestead.intro.mode') || 'always'; if (!localStorage.getItem('tomestead.intro.v2') && m === 'day') m = 'always'; var d = new Date(), t = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (m === 'never' || (m === 'day' && localStorage.getItem('tomestead.intro.day') === t) || sessionStorage.getItem('tomestead.intro') === '1') document.documentElement.classList.add('no-intro'); } catch (e) {}</script>
 </head>
@@ -82,6 +82,7 @@
           <button id="postcardBtn">Share my shelf</button>
           <button id="tagsBtn">Tags</button>
           <button id="customizeBtn">Customize the room</button>
+          <button id="keepsBtn">Keepsakes</button>
           <button id="tourBtn" hidden>Show me around</button>
           <hr>
           <button id="csvBtn">Import from Goodreads or StoryGraph</button>
@@ -184,6 +185,17 @@
         <h3>Room size</h3>
         <p class="cz-hint" id="czSizeHint"></p>
         <div id="czSize" class="tiles size-tiles" role="radiogroup" aria-label="Room size"></div>
+        <h3 class="cz-sub">Walls</h3>
+        <div class="tiles look-tiles" data-looks="walls" role="radiogroup" aria-label="Walls"></div>
+        <h3 class="cz-sub">Rug</h3>
+        <div class="tiles look-tiles" data-looks="rug" role="radiogroup" aria-label="Rug"></div>
+        <h3 class="cz-sub">Armchair</h3>
+        <div class="tiles look-tiles" data-looks="chair" role="radiogroup" aria-label="Armchair"></div>
+        <h3 class="cz-sub">Curtains</h3>
+        <div class="tiles look-tiles" data-looks="curtains" role="radiogroup" aria-label="Curtains"></div>
+        <h3 class="cz-sub">A throw on the ottoman</h3>
+        <p class="cz-hint" id="czThrowHint"></p>
+        <div class="tiles look-tiles" data-looks="throw" role="radiogroup" aria-label="Throw"></div>
         <h3 class="cz-sub">What your reading has earned</h3>
         <p class="cz-hint">Finishing books adds to the room. Nothing earned is ever taken away.</p>
         <ul id="czEarned" class="earned-list"></ul>
@@ -223,16 +235,37 @@
         <h3>Trinkets</h3>
         <p class="cz-hint" id="czTrinketHint"></p>
         <div id="czTrinkets" class="tiles" aria-label="Trinkets"></div>
+        <p class="cz-hint"><button type="button" class="btn btn-ghost" id="czArrange">Arrange them myself</button> Pick up any trinket or keepsake and set it where you like.</p>
+        <h3 class="cz-sub" id="czKeepsHead">Keepsakes</h3>
+        <p class="cz-hint" id="czKeepsHint"></p>
+        <div id="czKeeps" class="tiles keep-tiles" aria-label="Keepsakes"></div>
+        <h3 class="cz-sub">Book nooks</h3>
+        <p class="cz-hint">Little lit scenes that stand among your books. Their windows glow after dark.</p>
+        <div id="czNooks" class="tiles keep-tiles" aria-label="Book nooks"></div>
       </section>
       <section class="cz-section" data-pane="desk" role="tabpanel">
         <h3>On the desk</h3>
         <p class="cz-hint" id="czTableItemsHint"></p>
         <div id="czTableItems" class="tiles" aria-label="On the desk"></div>
+        <h3 class="cz-sub">Bookmark</h3>
+        <div class="tiles look-tiles" data-looks="bookmark" role="radiogroup" aria-label="Bookmark"></div>
+        <h3 class="cz-sub">E-reader</h3>
+        <p class="cz-hint">Lies on the desk in place of the open book while you’re reading an ebook.</p>
+        <div class="tiles look-tiles" data-looks="er-show" role="radiogroup" aria-label="When the e-reader is out"></div>
+        <h3 class="cz-sub">Its case</h3>
+        <div class="tiles look-tiles" data-looks="er-case" role="radiogroup" aria-label="E-reader case"></div>
+        <h3 class="cz-sub">Stickers</h3>
+        <div class="tiles look-tiles" data-looks="er-stickers" role="radiogroup" aria-label="Stickers"></div>
+        <h3 class="cz-sub">Dangle charm</h3>
+        <div class="tiles look-tiles" data-looks="er-charm" role="radiogroup" aria-label="Charm"></div>
       </section>
       <section class="cz-section" data-pane="light" role="tabpanel">
         <h3>Time of day</h3>
         <p class="cz-hint" id="czLightHint"></p>
         <div id="czLight" class="tiles" role="radiogroup" aria-label="Time of day"></div>
+        <h3 class="cz-sub">Seasons</h3>
+        <p class="cz-hint" id="czSeasonHint"></p>
+        <div class="tiles look-tiles" data-looks="seasons" role="radiogroup" aria-label="Seasons"></div>
         <h3>Walls after dark</h3>
         <div id="czNightWall" class="tiles" role="radiogroup" aria-label="Walls after dark"></div>
       </section>
@@ -396,6 +429,17 @@
           <select id="fShelf"><option value="">Automatic</option></select>
           <span class="field-note" id="fShelfHint">Where it stands on your shelves, like a library: Fiction A–Z by author, then nonfiction by subject.</span>
         </div>
+        <fieldset class="field" id="fEdition">
+          <legend>Special edition</legend>
+          <p class="ed-hint" id="fEdHint"></p>
+          <div class="ed-row" id="fEdMode" role="radiogroup" aria-label="Special edition"></div>
+          <div id="fEdMine" hidden>
+            <span class="ed-hint">Sprayed edges</span><div class="ed-row" data-ed="edge" role="radiogroup" aria-label="Sprayed edges"></div>
+            <span class="ed-hint">Stencil on the edges</span><div class="ed-row" data-ed="stencil" role="radiogroup" aria-label="Stencil"></div>
+            <span class="ed-hint">Foil on the spine</span><div class="ed-row" data-ed="foil" role="radiogroup" aria-label="Foil"></div>
+            <span class="ed-hint">Ribbon bookmark</span><div class="ed-row" data-ed="ribbon" role="radiogroup" aria-label="Ribbon"></div>
+          </div>
+        </fieldset>
         <fieldset class="field">
           <legend>Spine color</legend>
           <div id="swatches" class="swatches"></div>
@@ -554,6 +598,7 @@
           <div class="spans" role="radiogroup" aria-label="Picture">
             <button type="button" role="radio" data-pckind="shelf" aria-checked="true">My shelf</button>
             <button type="button" role="radio" data-pckind="book" aria-checked="false">Just finished</button>
+            <button type="button" role="radio" data-pckind="shelfie" aria-checked="false">Close-up</button>
           </div>
           <label class="field" id="pcBookField" hidden><span>Book</span><select id="pcBook"></select></label>
           <div class="spans" role="radiogroup" aria-label="Light">
@@ -757,6 +802,9 @@
   <script src="reader.js"></script>
   <script src="shelving.js"></script>
   <script src="growth.js"></script>
+  <script src="keepsakes.js"></script>
+  <script src="editions.js"></script>
+  <script src="seasons.js"></script>
   <script src="authors.js"></script>
   <script src="recommend.js"></script>
   <script src="importer.js"></script>
