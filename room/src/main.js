@@ -14,7 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
-import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, christmasTree, stocking } from './keeps.js';
+import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, christmasTree, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
 // through window.TomesteadRoomHost; on its own (the lab page) it reads the browser's saved library.
@@ -686,6 +686,7 @@ async function build() {
     wallMat.map = stars ? wallNight : WL.map || L.wall; wallMat.color.set(stars ? '#ffffff' : WL[mode] || L.wallC); wallMat.needsUpdate = true;
     setNookLight(mode === 'night');
     if (world && world.drift) world.drift.night(mode === 'night');
+    if (world && world.fireworks) for (const f of world.fireworks) f.night(mode === 'night');
     skyMat.map = (seasonNow().season === 'winter' && winterView(skyCanvases[L.sky], L.sky)) || skyCanvases[L.sky]; skyMat.needsUpdate = true;
     scene.background = HAZE[mode] || stageBg[mode] || stageBg.day; scene.fog.color.copy(HAZE[mode] || HAZE.day);
     if (world && world.yard) world.yard.setLook(mode);
@@ -854,7 +855,7 @@ function applySurfaces() {
 // ---------------------------------------------------------------- the seasons (seasons.js)
 const seasonNow = () => {
   const S = window.TomesteadSeasons, q = !HOST && params.get('season');
-  if (q) return { season: q === 'halloween' ? 'autumn' : q === 'holiday' ? 'winter' : q, holiday: q === 'halloween' || q === 'holiday' ? q : null };
+  if (q) return { season: q === 'halloween' ? 'autumn' : q === 'holiday' || q === 'newyear' ? 'winter' : q, holiday: q === 'halloween' || q === 'holiday' || q === 'newyear' ? q : null, year: new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0) };
   return S ? S.now(lib.theme) : { season: null, holiday: null };
 };
 const seasonSig = () => JSON.stringify([seasonNow(), world && world.shell && world.shell.tier]);
@@ -900,6 +901,26 @@ function applySeason() {
     const tree = christmasTree(1.45); tree.position.set(-2.42, 0, -2.2); tree.rotation.y = 0.4; G.add(tree);
   }
   if (world.MOD.plant) world.MOD.plant.visible = !xmas;
+  // New Year's (Dec 26 – Jan 6): the tree comes down; gold, silver and black on the mantel with the new
+  // year's figures hanging from it, champagne on the hearth, confetti on the rug, fireworks after dark
+  const ny = holiday === 'newyear';
+  if (ny) {
+    const yr = seasonNow().year || new Date().getFullYear() + 1;
+    G.add(garland({ x: X + 0.44, y: MH + 0.06, z0: Z - 0.84, z1: Z + 0.84, swags: 4, drop: 0.08, bow: '#1a1a1d', baubles: ['#e3bb62', '#d8dde4', '#1a1a1d', '#c99a3c'] }));
+    G.add(yearMedallions(yr, { x: X + 0.44, y: MH + 0.06, z0: Z - 0.5, z1: Z + 0.5 }));
+    const ch = champagne(); ch.position.set(-2.62, 0.04, 0.98); ch.rotation.y = 0.5; G.add(ch);
+    const cf = confetti(1.3, 0.9); cf.position.set(0.1, 0.012, 0.15); G.add(cf);
+  }
+  if (world.fireworks) { for (const f of world.fireworks) scene.remove(f.pts); world.fireworks = null; }
+  if (ny) {
+    const W = world.WIN, d = world.shell.dims;
+    // through the window (a thin sheet just in front of the painted sky) and high over the wood
+    const inWin = fireworks({ box: [-3.55, -3.54, W.y0 + (W.y1 - W.y0) * 0.55, W.y1 - 0.1, W.z0 + 0.15, W.z1 - 0.15], R: 0.34, bursts: 3, per: 90, pt: 0.05 });
+    inWin.pts.userData.sky = true; inWin.pts.visible = !isOut;
+    const over = fireworks({ box: [-16, 16, (d.top || d.H) + 7, (d.top || d.H) + 12, d.zB - 14, d.zB - 4], R: 2.2, bursts: 5, per: 110, pt: 0.14 });
+    world.fireworks = [inWin, over];
+    for (const f of world.fireworks) { f.night(mode === 'night'); scene.add(f.pts); }
+  }
   if (season === 'autumn') {
     const carved = holiday === 'halloween';
     for (const [x, z, sc] of [[-2.56, 0.95, 1], [-2.42, 1.07, 0.6], [-2.86, 2.52, 0.7]]) { const p = pumpkin(sc, carved); p.position.set(x, 0.04, z); p.rotation.y = carved ? 0 : sc * 3; G.add(p); }
@@ -4816,6 +4837,7 @@ function frame(now) {
   world.beam.material.uniforms.uTime.value = t;
   world.motes.material.uniforms.uTime.value = t;
   if (world.drift && world.drift.pts.visible) world.drift.tick(t);
+  if (world.fireworks && mode === 'night') for (const f of world.fireworks) f.tick(t);
   const r0 = performance.now();
   renderer.render(where === 'family' && world.fam ? world.fam.scene : scene, camera);
   lastRender = now;

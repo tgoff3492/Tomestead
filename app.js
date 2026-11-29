@@ -1263,7 +1263,7 @@
     'er-case': { clear: { name: 'Clear', sw: 'linear-gradient(135deg,rgba(232,238,242,.5),rgba(255,255,255,.2)),#1c1c1f' }, sage: { name: 'Sage', sw: '#9caf8f' }, blush: { name: 'Blush', sw: '#e3b5b5' }, lilac: { name: 'Lilac', sw: '#b7a6d6' }, cream: { name: 'Cream', sw: '#ece2cf' }, black: { name: 'Black', sw: '#222124' } },
     'er-stickers': { none: { name: 'None', short: 'None' }, stars: { name: 'Moons and stars', short: '☾ ★' }, florals: { name: 'Wildflowers', short: '✿ ❀' }, gothic: { name: 'Gothic', short: '🦇 🥀' }, cottage: { name: 'Cottage', short: '🍄 ✿' }, bookish: { name: 'Book stack', short: '📚 ★' } },
     'er-charm': { none: { name: 'None', short: 'None' }, moon: { name: 'Crescent moon', short: '☾' }, star: { name: 'Star', short: '★' }, book: { name: 'Tiny book', short: '📖' }, heart: { name: 'Heart', short: '♥' }, bow: { name: 'Bow', short: '🎀' } },
-    seasons: { auto: { name: 'Follow the seasons', short: '❄ 🎄' }, off: { name: 'The same all year', short: 'Off' } },
+    seasons: { auto: { name: 'Follow the seasons', short: '❄ 🎄 ✨' }, off: { name: 'The same all year', short: 'Off' } },
   };
   const LOOK_DEFAULT = { walls: 'plaster', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', 'er-show': 'auto', 'er-case': 'clear', 'er-stickers': 'stars', 'er-charm': 'moon', seasons: 'auto' };
   function lookNow(key) {
@@ -1446,8 +1446,9 @@
       const now = Sea.now(t);
       $('#czSeasonHint').textContent = t.seasons === 'off' ? 'The room looks the same all year.'
         : now.holiday === 'holiday' ? `Christmas in your room: ${Sea.BLURB.holiday}`
-        : now.season ? `Winter in your room: ${Sea.BLURB.winter}`
-        : 'Winter comes to the room on its own: snow from December to February, and a tree, garland and stockings from December 1 to January 6.';
+        : now.holiday === 'newyear' ? `New Year’s in your room: ${Sea.BLURB.newyear}`
+        : now.season ? `Winter in your room: ${Sea.BLURB.winter} Christmas comes December 1, New Year’s on December 26.`
+        : 'Winter comes to the room on its own: snow from late November to February, Christmas December 1–25, and New Year’s from December 26 to January 6.';
     }
     $('#czThrowHint').textContent = 'Folded on the ottoman in the reading corner (once it has arrived). On “With the seasons”, a plaid one comes out by itself in winter.';
 
@@ -3652,7 +3653,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261128124016';
+  const ROOM_SRC = './room/room.js?v=20261129104331';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {

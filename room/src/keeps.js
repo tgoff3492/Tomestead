@@ -526,7 +526,7 @@ function needleTex() {
 }
 // an evergreen garland in swags along the mantel's front edge, with velvet bows and glass baubles.
 // from (x, y, z0) to (x, y, z1); it hangs toward +x (the room)
-export function garland({ x, y, z0, z1, swags = 3, drop = 0.11 }) {
+export function garland({ x, y, z0, z1, swags = 3, drop = 0.11, bow = '#8a1420', baubles = ['#9e1b24', '#c99a3c', '#e3bb62', '#1d3a7a'] }) {
   const g = new THREE.Group(), r = rng(31);
   const pts = [];
   for (let i = 0; i <= swags * 16; i++) {
@@ -543,7 +543,7 @@ export function garland({ x, y, z0, z1, swags = 3, drop = 0.11 }) {
     o.rotation.set(r() * 6.3, r() * 6.3, r() * 6.3); o.scale.setScalar(0.6 + r() * 0.6); o.updateMatrix(); inst.setMatrixAt(i, o.matrix);
   }
   inst.castShadow = true; inst.receiveShadow = true; g.add(inst);
-  const bowM = std({ color: '#8a1420', roughness: 0.7 }), cols = ['#9e1b24', '#c99a3c', '#e3bb62', '#1d3a7a'];
+  const bowM = std({ color: bow, roughness: 0.6, metalness: bow === '#1a1a1d' ? 0.2 : 0 }), cols = baubles;
   for (let k = 0; k <= swags; k++) {
     const z = z0 + ((z1 - z0) * k) / swags;
     const bow = new THREE.Group(); bow.position.set(x + 0.04, y - 0.01, z); g.add(bow);
@@ -631,6 +631,104 @@ export function stocking(col = '#9e1b24', cuff = '#f2ece0', pattern = false) {
   add(g, new THREE.TorusGeometry(0.012, 0.0025, 6, 14, Math.PI), M.brass, 0, 0.012, 0).rotation.y = Math.PI / 2;
   return g;
 }
+// ---- New Year's
+// gold medallions hanging from the garland, one figure on each: the year being welcomed
+export function yearMedallions(year, { x, y, z0, z1 }) {
+  const g = new THREE.Group(), digits = String(year).split(''), M = mats();
+  digits.forEach((dg, i) => {
+    const [c, cx] = mk(128, 128);
+    cx.fillStyle = '#1a1a1d'; cx.beginPath(); cx.arc(64, 64, 62, 0, Math.PI * 2); cx.fill();
+    cx.strokeStyle = '#e3bb62'; cx.lineWidth = 6; cx.beginPath(); cx.arc(64, 64, 54, 0, Math.PI * 2); cx.stroke();
+    cx.fillStyle = '#f2d27a'; cx.font = 'bold 76px Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(dg, 64, 70);
+    const ft = tex(c); ft.center.set(0.5, 0.5); ft.rotation = Math.PI / 2;
+    const face = std({ map: ft, roughness: 0.35, metalness: 0.3 });
+    const z = z1 - ((z1 - z0) * (i + 0.5)) / digits.length;     // (read left to right from the room)
+    // a disc facing the room (+x), the figure upright on its face
+    const disc = add(g, new THREE.CylinderGeometry(0.055, 0.055, 0.006, 40).rotateX(Math.PI / 2).rotateY(Math.PI / 2), [M.gold, face, face], x + 0.03, y - 0.15 - (i % 2) * 0.03, z);
+    disc.castShadow = true;
+    // its ribbon up to the garland
+    add(g, new THREE.BoxGeometry(0.002, 0.1 + (i % 2) * 0.03, 0.008), std({ color: '#1a1a1d', roughness: 0.5 }), x + 0.03, y - 0.06 - (i % 2) * 0.015, z).castShadow = false;
+  });
+  return g;
+}
+// champagne in a brass ice bucket and two coupes
+export function champagne() {
+  const g = new THREE.Group(), M = mats();
+  add(g, lathe([[0, 0], [0.07, 0], [0.075, 0.01], [0.09, 0.2], [0.095, 0.21], [0.088, 0.21], [0.07, 0.03], [0, 0.03]], 40), std({ color: '#c9a15b', metalness: 1, roughness: 0.22 }));
+  for (const s of [-1, 1]) add(g, new THREE.TorusGeometry(0.02, 0.003, 6, 16, Math.PI), M.gold, s * 0.092, 0.17, 0).rotation.set(0, s > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
+  // ice
+  const ice = phys({ color: '#e8f2ff', roughness: 0.05, transparent: true, opacity: 0.7, clearcoat: 1 }), r = rng(19);
+  for (let i = 0; i < 14; i++) { const a = r() * 6.3, rr = 0.03 + r() * 0.045; add(g, new THREE.BoxGeometry(0.03, 0.03, 0.03), ice, Math.cos(a) * rr, 0.185 + r() * 0.02, Math.sin(a) * rr).rotation.set(r() * 3, r() * 3, r() * 3); }
+  // the bottle, tipped in the bucket
+  const b = new THREE.Group(); b.position.set(0.01, 0.03, 0); b.rotation.z = -0.32; g.add(b);
+  add(b, lathe([[0, 0], [0.037, 0], [0.038, 0.18], [0.03, 0.22], [0.014, 0.25], [0.013, 0.3], [0, 0.3]], 32), phys({ color: '#1f3a22', roughness: 0.1, metalness: 0.1, clearcoat: 1 }));
+  add(b, lathe([[0.0141, 0.235], [0.017, 0.25], [0.0145, 0.305], [0, 0.31]], 24), std({ color: '#d9b25c', metalness: 1, roughness: 0.3 }));
+  add(b, new THREE.CylinderGeometry(0.0385, 0.0385, 0.06, 32, 1, true), std({ color: '#efe6d0', roughness: 0.6, side: THREE.DoubleSide }), 0, 0.11, 0);
+  // two coupes beside it, one with a little left in it
+  const glassM = M.glass, wine = phys({ color: '#f1d98a', roughness: 0.05, transparent: true, opacity: 0.8, clearcoat: 1 });
+  for (const [x, z, full] of [[0.17, 0.04, true], [0.15, -0.1, false]]) {
+    add(g, lathe([[0, 0], [0.03, 0], [0.032, 0.003], [0.004, 0.01], [0.003, 0.1], [0.02, 0.105], [0.05, 0.12], [0.052, 0.125], [0.003, 0.104]], 32), glassM, x, 0, z).renderOrder = 3;
+    add(g, lathe([[0, 0.106], [0.03, 0.111], [full ? 0.044 : 0.03, full ? 0.118 : 0.111], [0, full ? 0.118 : 0.111]], 24), wine, x, 0, z);
+  }
+  return g;
+}
+// confetti scattered on a floor (gold, silver, rose, black), in an ellipse rx × rz
+export function confetti(rx, rz, n = 260) {
+  const r = rng(2027), cols = ['#e3bb62', '#d8dde4', '#e8a0b4', '#1a1a1d', '#c99a3c'];
+  const g = new THREE.Group();
+  cols.forEach((c, ci) => {
+    const m = std({ color: c, roughness: 0.35, metalness: ci === 3 ? 0.1 : 0.7, side: THREE.DoubleSide });
+    const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.012, 0.007).rotateX(-Math.PI / 2), m, Math.ceil(n / cols.length)), o = new THREE.Object3D();
+    for (let i = 0; i < inst.count; i++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r());
+      o.position.set(Math.cos(a) * rx * d, 0.002 + r() * 0.002, Math.sin(a) * rz * d); o.rotation.set((r() - 0.5) * 0.5, r() * 6.3, (r() - 0.5) * 0.5); o.updateMatrix(); inst.setMatrixAt(i, o.matrix);
+    }
+    inst.receiveShadow = true; g.add(inst);
+  });
+  return g;
+}
+// fireworks: bursts that bloom, droop and fade, one after another, only after dark. A burst's centre is
+// placed in a box [x0,x1] × [y0,y1] × [z0,z1]; R is its size. (Inside the window's frame they're drawn
+// on a thin sheet just in front of the painted sky; over the dollhouse, high above the wood.)
+export function fireworks({ box: [x0, x1, y0, y1, z0, z1], R = 2, bursts = 5, per = 90, pt = 0.12 }) {
+  const N = bursts * per, pos = new Float32Array(N * 3), dir = new Float32Array(N * 3), info = new Float32Array(N * 2), r = rng(1231);
+  for (let b = 0; b < bursts; b++) for (let k = 0; k < per; k++) {
+    const i = b * per + k, u = r() * 2 - 1, a = r() * Math.PI * 2, s2 = Math.sqrt(1 - u * u);
+    dir[i * 3] = s2 * Math.cos(a); dir[i * 3 + 1] = u; dir[i * 3 + 2] = s2 * Math.sin(a);
+    info[i * 2] = b; info[i * 2 + 1] = r();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('dir', new THREE.BufferAttribute(dir, 3)); geo.setAttribute('info', new THREE.BufferAttribute(info, 2));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uNight: { value: 0 }, uMin: { value: new THREE.Vector3(x0, y0, z0) }, uMax: { value: new THREE.Vector3(x1, y1, z1) }, uR: { value: R }, uN: { value: bursts }, uPt: { value: pt }, uScale: { value: 600 } },
+    vertexShader: `
+      attribute vec3 dir; attribute vec2 info; uniform float uTime, uNight, uR, uN, uPt, uScale; uniform vec3 uMin, uMax;
+      varying vec3 vCol; varying float vA;
+      float h(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+      void main() {
+        float b = info.x, period = 3.2, life = 2.4;
+        float t = uTime + b * period / uN * 1.0 + b * 0.37;
+        float cyc = floor(t / period), age = mod(t, period);
+        float sd = b * 17.0 + cyc * 3.1;
+        vec3 c = mix(uMin, uMax, vec3(h(sd), h(sd + 1.3), h(sd + 2.7)));
+        float k = age / life;
+        float sp = 1.0 - exp(-age * 3.2);
+        vec3 p = c + dir * uR * sp * (0.75 + 0.25 * info.y) - vec3(0.0, 0.25 * uR * k * k, 0.0);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(uPt * uScale / -mv.z, 1.0, 24.0);
+        float hue = h(sd + 5.0);
+        vCol = hue < 0.33 ? vec3(1.0, 0.82, 0.4) : hue < 0.55 ? vec3(0.95, 0.95, 1.0) : hue < 0.75 ? vec3(1.0, 0.45, 0.55) : vec3(0.55, 0.75, 1.0);
+        vA = uNight * (age < life ? (1.0 - k) * (1.0 - k) : 0.0) * (0.6 + 0.4 * sin(uTime * 25.0 + info.y * 40.0));
+      }`,
+    fragmentShader: `
+      varying vec3 vCol; varying float vA;
+      void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vCol * a, a); }`,
+  });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.userData.dyn = true;
+  return { pts, tick(t) { mat.uniforms.uTime.value = t; }, night(n) { mat.uniforms.uNight.value = n ? 1 : 0; } };
+}
 // a pumpkin (carved and glowing for Halloween)
 export function pumpkin(s = 1, carved = false) {
   const g = new THREE.Group();
@@ -680,17 +778,17 @@ export function sillPiece(kind) {
 export function frostTex() {
   const [c, x] = mk(512, 512), r = rng(12);
   x.clearRect(0, 0, 512, 512);
-  for (let i = 0; i < 1600; i++) {
-    const edge = r() * 4 | 0, t = r(); let px, py;
-    const depth = Math.pow(r(), 2.2) * 140;
+  // soft rime thickest in the corners and along the edges, fading toward the middle of the pane
+  for (let i = 0; i < 5200; i++) {
+    const edge = r() * 4 | 0, t = r(), depth = Math.pow(r(), 2.6) * 130;
+    let px, py;
     if (edge === 0) { px = t * 512; py = depth; } else if (edge === 1) { px = t * 512; py = 512 - depth; } else if (edge === 2) { px = depth; py = t * 512; } else { px = 512 - depth; py = t * 512; }
-    x.strokeStyle = `rgba(235,244,255,${0.03 + r() * 0.07})`; x.lineWidth = 0.6 + r(); x.shadowColor = 'rgba(235,244,255,.5)'; x.shadowBlur = 6;
-    const a = r() * Math.PI * 2, L = 4 + r() * 16;
-    x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * L, py + Math.sin(a) * L); x.stroke();
-    x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a + 1) * L * 0.6, py + Math.sin(a + 1) * L * 0.6); x.stroke();
+    const corner = Math.max(0, 1 - Math.min(Math.hypot(px, py), Math.hypot(512 - px, py), Math.hypot(px, 512 - py), Math.hypot(512 - px, 512 - py)) / 260);
+    const rad = 1 + r() * 3.5, a = (0.04 + 0.1 * corner) * (1 - depth / 160);
+    const g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, `rgba(236,244,255,${a})`); g.addColorStop(1, 'rgba(236,244,255,0)');
+    x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
   }
-  x.shadowBlur = 0;
-  const g = x.createRadialGradient(256, 256, 140, 256, 256, 380); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.7, 'rgba(235,242,255,.12)'); g.addColorStop(1, 'rgba(230,240,255,.5)');
+  const g = x.createRadialGradient(256, 256, 150, 256, 256, 380); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.75, 'rgba(235,242,255,.08)'); g.addColorStop(1, 'rgba(230,240,255,.35)');
   x.fillStyle = g; x.fillRect(0, 0, 512, 512);
   return tex(c);
 }
