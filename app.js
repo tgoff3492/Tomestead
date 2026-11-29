@@ -1447,8 +1447,8 @@
       $('#czSeasonHint').textContent = t.seasons === 'off' ? 'The room looks the same all year.'
         : now.holiday === 'holiday' ? `Christmas in your room: ${Sea.BLURB.holiday}`
         : now.holiday === 'newyear' ? `New Year’s in your room: ${Sea.BLURB.newyear}`
-        : now.season ? `Winter in your room: ${Sea.BLURB.winter} Christmas comes December 1, New Year’s on December 26.`
-        : 'Winter comes to the room on its own: snow from late November to February, Christmas December 1–25, and New Year’s from December 26 to January 6.';
+        : now.season ? `Winter in your room: ${Sea.BLURB.winter} Christmas comes December 1, New Year’s on December 27.`
+        : 'Winter comes to the room on its own: snow from late November to February, Christmas December 1–26, and New Year’s from December 27 to January 6.';
     }
     $('#czThrowHint').textContent = 'Folded on the ottoman in the reading corner (once it has arrived). On “With the seasons”, a plaid one comes out by itself in winter.';
 
