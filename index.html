@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="room/room.css?v=20261129143403">
+  <link rel="stylesheet" href="room/room.css?v=20261129144001">
   <script>/* the reading room is home whenever this device can show it, so the old 2D opening never plays there */ try { var cv = document.createElement('canvas'); if (cv.getContext && cv.getContext('webgl2')) document.documentElement.classList.add('no-intro'); } catch (e) {}</script>
   <script>try { var m = localStorage.getItem('tomestead.intro.mode') || 'always'; if (!localStorage.getItem('tomestead.intro.v2') && m === 'day') m = 'always'; var d = new Date(), t = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (m === 'never' || (m === 'day' && localStorage.getItem('tomestead.intro.day') === t) || sessionStorage.getItem('tomestead.intro') === '1') document.documentElement.classList.add('no-intro'); } catch (e) {}</script>
 </head>
@@ -211,6 +211,7 @@
         <div id="czPaintFor" class="spans cz-befor" role="radiogroup" aria-label="Choose the painting for">
           <button type="button" role="radio" data-paintfor="mantel">Over the fireplace</button>
           <button type="button" role="radio" data-paintfor="nook">Reading corner</button>
+          <button type="button" role="radio" data-paintfor="door">By the front door</button>
         </div>
         <div id="czPaint" class="tiles paint-tiles" role="radiogroup" aria-label="Paintings"></div>
         <p id="czFamNote" class="cz-hint fam-note" hidden></p>

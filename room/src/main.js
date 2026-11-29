@@ -224,10 +224,10 @@ const texLoader = new THREE.TextureLoader();
 // Each can hold any of these (room/tex/paintings/), a picture of your own (kept on that device), or a
 // family painting ('fam:<id>': shared only between family accounts, from HOST.familyPainting).
 const PAINTINGS = ['golden_hills', 'mountain_path', 'misty_pines', 'winter_wood', 'lake_dawn', 'evening_water', 'forest_cliffs', 'pastoral', 'highland'];
-const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral' };
+const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines' };
 const canvasMats = {};
 const paintChoice = (slot) => {
-  const q = params.get(slot === 'mantel' ? 'paint' : 'nookpaint');   // test page: ?paint=winter_wood&nookpaint=lake_dawn
+  const q = params.get(slot === 'mantel' ? 'paint' : slot === 'door' ? 'doorpaint' : 'nookpaint');   // test page: ?paint=winter_wood&nookpaint=lake_dawn
   if (q && PAINTINGS.includes(q)) return q;
   const p = (lib.theme && lib.theme.paintings) || {};
   const fam = typeof p[slot] === 'string' && p[slot].startsWith('fam:') && HOST && HOST.familyPainting && HOST.familyPainting(p[slot].slice(4));
@@ -258,7 +258,7 @@ async function hangPainting(slot) {
     kick();
   } catch (e) { console.warn('painting failed', slot, e && e.message); }
 }
-const hangPaintings = () => { hangPainting('mantel'); hangPainting('nook'); };
+const hangPaintings = () => { hangPainting('mantel'); hangPainting('nook'); hangPainting('door'); };
 function loadTex(n, srgb) {
   return new Promise((res) => texLoader.load(asset('tex/' + n + '.webp'), (t) => {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -1798,7 +1798,7 @@ function buildBookcase(M, { cloth, leather }) {
 // tome and the reading chair; in the bigger rooms, by the doors. Tap it for the list.
 function buildCart(M) {
   const g = new THREE.Group(); scene.add(g);
-  const place = () => { if (dims.zF > 3) g.position.set(2.45, 0, dims.zF - 1.35); else g.position.set(2.55, 0, -0.95); g.rotation.y = -Math.PI / 2; };   // (its long side faces into the room)
+  const place = () => { if (dims.zF > 4) g.position.set(2.45, 0, dims.zF - 1.35); else g.position.set(2.55, 0, -0.95); g.rotation.y = -Math.PI / 2; };   // (its long side faces into the room)
   place();
   const L = 0.92, Dp = 0.36, wood = M.caseSide, dark = M.caseDark;
   const SH = [0.56, 0.2];                                                  // the two shelves (tops), top first
@@ -2684,6 +2684,8 @@ const STATIONS = {
   room: { p: [1.0, 1.65, 2.55], t: [-0.7, 1.05, -1.5], w: 4.4, h: 2.6, max: 5.2 },
   shelf: { p: [0, 1.4, -0.95], t: [0, 1.2, -2.4], w: 1.25, h: 1.0, max: 2.15 },
   desk: { p: [-1.25, 1.55, 0.55], t: [-2.65, 0.82, -0.6], w: 1.5, h: 1.2, max: 2.4 },
+  // the cottage's front wall: the door and the painting beside it
+  frontdoor: { p: [0.3, 1.55, 0.4], t: [-0.6, 1.45, 3.6], w: 3.6, h: 2.4, max: 4.5 },
   hearth: { p: [-0.5, 1.45, 2.3], t: [-2.7, 0.95, 1.6], w: 2.1, h: 2.0, max: 2.9 },
   tome: { p: [0.6, 1.6, 0.95], t: [2.25, 1.08, 0.1], w: 1.3, h: 1.4, max: 2.4 },
   nook: { p: [1.45, 1.3, -1.35], t: [2.55, 0.85, -2.35], w: 0.8, h: 0.8, max: 1.6 },
@@ -2720,18 +2722,21 @@ function tierNow() {
   return pick !== 'auto' && order.indexOf(pick) >= 0 && order.indexOf(pick) <= order.indexOf(top) && fits(pick) ? pick : top;
 }
 // the dollhouse and the doorway view, for each size of room
-let dims = { x: 3, zB: -2.7, zF: 2.7, H: 3, top: 3 };
+let dims = { x: 3, zB: -2.7, zF: 3.6, H: 3, top: 3 };
 function applyTierStations(sh) {
   dims = sh.dims;
   const T = sh.tier;
   Object.assign(STATIONS.house, T === 'hall' ? { p: [11.5, 13.5, 21.0], t: [-0.4, 3.9, 3.6], w: 12.5, h: 15.8, max: 120 }
     : T === 'library' ? { p: [10.6, 11.0, 15.5], t: [-0.4, 2.1, 1.7], w: 10.8, h: 9.6, max: 100 }
     : T === 'den' ? { p: [10.6, 9.6, 15.2], t: [-0.4, 1.0, 1.7], w: 10.4, h: 7.6, max: 100 }
-    : { p: [9.6, 9.0, 11.0], t: [-0.3, 0.5, -0.2], w: 9.4, h: 6.8, max: 90 });
+    : { p: [9.6, 9.0, 11.6], t: [-0.3, 0.5, 0.2], w: 9.4, h: 7.2, max: 90 });
   Object.assign(STATIONS.room, T === 'hall' ? { p: [1.55, 1.7, 9.9], t: [-0.25, 3.1, -1.5], w: 4.4, h: 2.6, max: 13.5 }
     : T === 'library' ? { p: [1.45, 1.7, 5.95], t: [-0.45, 2.35, -1.6], w: 4.4, h: 2.6, max: 9.6 }
     : T === 'den' ? { p: [1.45, 1.65, 5.95], t: [-0.45, 1.25, -1.6], w: 4.4, h: 2.6, max: 9.6 }
-    : { p: [1.0, 1.65, 2.55], t: [-0.7, 1.05, -1.5], w: 4.4, h: 2.6, max: 5.2 });
+    : { p: [1.0, 1.65, 3.3], t: [-0.7, 1.05, -1.5], w: 4.4, h: 2.6, max: 5.9 });
+  // the cottage's painting by the front door
+  canvasMats.door = sh.doorArt || null;
+  if (canvasMats.door) hangPainting('door');
 }
 // a cover for the display case: the plain cloth one at once, the real picture once it loads
 function coverMaterial(b, aspect) {

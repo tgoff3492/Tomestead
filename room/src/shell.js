@@ -1,7 +1,9 @@
 /* Tomestead · the room's architecture, which grows when your shelves are full (growth.js, shelving.js).
-   The cottage ('study') is the first room: 6 × 5.4 m, 3 m to the beams, one bookcase. The furniture
+   The cottage ('study') is the first room: 6 × 6.3 m, 3 m to the beams, one bookcase. The furniture
    lives against its walls and never moves; as the room grows it reaches forward and rises around it:
-     study    the cottage: 6 × 5.4 m, 3 m high, beamed ceiling
+     study    the cottage: 6 × 6.3 m, 3 m high, beamed ceiling; its front wall has the front door (in
+              line with the porch steps), a painting (Customize → Paintings → By the front door), wainscot
+              and a doormat
      den      the study: 6 × 9 m, 3.3 m under the beams, two more bookcases along the left wall, tall doors
      library  6 × 9 m, two storeys (6.4 m): the study's ground floor, and a gallery with an iron railing
               at 3 m with bookcases along its back wall, a round window high on the back wall, arched
@@ -19,7 +21,7 @@ export function buildShell(K, tier) {
   const G = new THREE.Group(); G.userData.shell = true; K.scene.add(G);
   const cut = [], plinth = [], lights = [], glows = [];
   const X = 3.0, ZB = -2.7;
-  const DIM = { study: { zF: 2.7, H: 3.0 }, den: { zF: 6.3, H: 3.3 }, library: { zF: 6.3, H: 6.4 }, hall: { zF: 10.3, H: 7.0, vault: 3.0 } }[tier] || { zF: 2.7, H: 3.0 };
+  const DIM = { study: { zF: 3.6, H: 3.0 }, den: { zF: 6.3, H: 3.3 }, library: { zF: 6.3, H: 6.4 }, hall: { zF: 10.3, H: 7.0, vault: 3.0 } }[tier] || { zF: 2.7, H: 3.0 };
   const { zF, H } = DIM;
   const top = H + (DIM.vault || 0);
   const big = tier !== 'study';
@@ -81,6 +83,48 @@ export function buildShell(K, tier) {
   box(0.06, 0.045, len, M.trim, -X + 0.03, 0.84, midZ);
   box(0.06, 0.045, len, M.trim, X - 0.03, 0.92, midZ, true);
   if (big) { box(6, 0.82, 0.03, mats.panel, 0, 0.41, zF - 0.015, true); box(6, 0.045, 0.06, M.trim, 0, 0.84, zF - 0.03, true); }
+  // the cottage's front wall: wainscot and chair rail either side of the front door, a painting
+  let doorArt = null;
+  if (!big) {
+    const DX = 0.4, DW = 0.95, DH = 2.1;               // the door lines up with the porch steps outside
+    const L0 = -X, L1 = DX - DW / 2 - 0.09, R0 = DX + DW / 2 + 0.09, R1 = X;
+    for (const [a, b] of [[L0, L1], [R0, R1]]) {
+      box(b - a, 0.9, 0.03, mats.panel, (a + b) / 2, 0.45, zF - 0.015, true);
+      box(b - a, 0.045, 0.06, M.trim, (a + b) / 2, 0.92, zF - 0.03, true);
+    }
+    // the door: a frame of trim, a leaf of vertical planks on two battens, iron strap hinges, a ring latch
+    box(0.09, DH + 0.09, 0.07, M.trim, DX - DW / 2 - 0.045, (DH + 0.09) / 2, zF - 0.035, true);
+    box(0.09, DH + 0.09, 0.07, M.trim, DX + DW / 2 + 0.045, (DH + 0.09) / 2, zF - 0.035, true);
+    box(DW + 0.3, 0.1, 0.08, M.trim, DX, DH + 0.09, zF - 0.04, true);
+    const planks = 5, pw = DW / planks, pr = rng(41);
+    for (let i = 0; i < planks; i++) {
+      const pm = K.std({ color: new THREE.Color('#5a3a22').multiplyScalar(0.85 + pr() * 0.3), roughness: 0.7, map: M.caseDark.map || null });
+      box(pw - 0.006, DH, 0.04, pm, DX - DW / 2 + pw * (i + 0.5), DH / 2, zF - 0.025, true);
+    }
+    for (const y of [0.4, DH - 0.4]) box(DW - 0.06, 0.12, 0.025, M.caseDark, DX, y, zF - 0.055, true);
+    const iron = K.std({ color: '#1b1917', metalness: 0.6, roughness: 0.55 });
+    for (const y of [0.4, DH - 0.4]) { box(0.42, 0.045, 0.012, iron, DX - DW / 2 + 0.23, y, zF - 0.072, true); box(0.05, 0.08, 0.02, iron, DX - DW / 2 + 0.02, y, zF - 0.07, true); }
+    box(0.07, 0.16, 0.012, iron, DX + DW / 2 - 0.12, 1.02, zF - 0.06, true);
+    const ring = mesh(new THREE.TorusGeometry(0.04, 0.007, 8, 24), iron, true, { cast: false }); ring.position.set(DX + DW / 2 - 0.12, 0.98, zF - 0.075);
+    // a coir mat inside the door
+    const [mc, mx] = K.mkCanvas(256, 128), mr = rng(5);
+    mx.fillStyle = '#8a6a3e'; mx.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 2600; i++) { mx.fillStyle = `rgba(${mr() < 0.5 ? '60,40,20' : '190,150,95'},${0.25 + mr() * 0.3})`; mx.fillRect(mr() * 256, mr() * 128, 1 + mr() * 3, 1); }
+    mx.strokeStyle = '#4a3420'; mx.lineWidth = 8; mx.strokeRect(6, 6, 244, 116);
+    box(0.85, 0.014, 0.5, K.std({ map: K.canvasTex(mc, { repeat: false }), roughness: 1 }), DX, 0.007, zF - 0.4, false, { cast: false });
+    // a painting to the left of the door, in the same gilt frame as the others; its picture is chosen in
+    // Customize (the room hangs it: main.js hangPainting('door'))
+    if (MOD.painting) {
+      const art = MOD.painting.clone(true);
+      art.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = false; o.receiveShadow = true;
+        if (/canvas/.test(o.material.name)) { o.material = o.material.clone(); o.material.map = null; o.material.color.set('#3a2a1c'); o.material.userData.key = null; doorArt = o.material; }
+      });
+      art.position.set(-1.55, 1.72, zF - 0.012); art.rotation.y = Math.PI; art.scale.setScalar(1.75);
+      G.add(art); mark(art, true);
+    }
+  }
 
   // the sky behind every window (the same picture as the desk window's, so day and night follow)
   // (the windows now look out on the real wood around the house, so this is no longer drawn)
@@ -352,7 +396,7 @@ export function buildShell(K, tier) {
   K.mergeGroup(G, cut);
   for (const sub of cutaways) K.mergeGroup(sub, []);
   return {
-    group: G, cut, plinth, tier, cutaways, slots: slots.sort((p, q) => p.order[0] - q.order[0] || p.order[1] - q.order[1] || p.order[2] - q.order[2]),
+    group: G, cut, plinth, tier, cutaways, doorArt, slots: slots.sort((p, q) => p.order[0] - q.order[0] || p.order[1] - q.order[1] || p.order[2] - q.order[2]),
     dims: { x: X, zB: ZB, zF, H, top },
     setLight(L, night) {
       for (const { l, kind } of lights) l.intensity = kind === 'chand' ? L.chand * 1.25 : (night ? 0.5 : 3.2) * (tier === 'hall' ? 1.5 : 1);

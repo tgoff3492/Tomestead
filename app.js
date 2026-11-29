@@ -1276,7 +1276,7 @@
     else setTheme({ [key]: v });
   }
   const LOOK_DEFAULT_ER = () => ({ show: 'auto', case: 'clear', stickers: 'stars', charm: 'moon' });
-  const CZ_VIEW = { room: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room'), paint: () => (paintFor === 'nook' ? 'nook' : 'hearth'), case: () => 'case', trinkets: () => 'case', desk: () => 'desk', light: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room') };
+  const CZ_VIEW = { room: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room'), paint: () => (paintFor === 'nook' ? 'nook' : paintFor === 'door' ? 'frontdoor' : 'hearth'), case: () => 'case', trinkets: () => 'case', desk: () => 'desk', light: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room') };
   function czShow() { if (window.TomesteadRoom && document.documentElement.classList.contains('cz-on')) window.TomesteadRoom.show(CZ_VIEW[czTab]()); }
   function czLayout() {
     // the panel covers the right side (wide screens) or the bottom (phones); the room frames itself in the rest
@@ -1364,7 +1364,7 @@
     const pNow = paintingFor(paintFor), pMine = pNow === 'mine';
     const fam = Sync.familyPaintings ? Sync.familyPaintings() : [], famOn = Sync.isFamily && Sync.isFamily();
     document.querySelectorAll('#czPaintFor [data-paintfor]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.paintfor === paintFor)));
-    $('#czPaint').setAttribute('aria-label', `Painting ${paintFor === 'mantel' ? 'over the fireplace' : 'in the reading corner'}`);
+    $('#czPaint').setAttribute('aria-label', `Painting ${paintFor === 'mantel' ? 'over the fireplace' : paintFor === 'door' ? 'by the front door' : 'in the reading corner'}`);
     $('#czPaint').innerHTML = PAINTINGS.map(([k, name]) => `
       <button type="button" class="tile" role="radio" aria-checked="${!pMine && pNow === k}" data-paint="${k}">
         <span class="tile-art paint-art"><img src="room/tex/paintings/thumbs/${k}.webp" alt="" loading="lazy"></span>
@@ -1470,7 +1470,7 @@
   // ---------- paintings in the 3D room (room/tex/paintings/; the room draws them) ----------
   const PAINTINGS = [['golden_hills', 'Golden hills'], ['mountain_path', 'Mountain path'], ['misty_pines', 'Misty pines'], ['winter_wood', 'Winter wood'],
     ['lake_dawn', 'Lake at dawn'], ['evening_water', 'Evening water'], ['forest_cliffs', 'Forest cliffs'], ['pastoral', 'Pastoral (oil)'], ['highland', 'Highland cattle']];
-  const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral' };
+  const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines' };
   let paintFor = 'mantel';
   const famHas = (id) => typeof id === 'string' && id.startsWith('fam:') && Sync.familyPaintings && Sync.familyPaintings().some(f => 'fam:' + f.id === id);
   const paintingFor = (slot) => { const p = prefs.theme.paintings || {}; return p[slot] === 'mine' || famHas(p[slot]) || PAINTINGS.some(([k]) => k === p[slot]) ? p[slot] : PAINT_DEFAULT[slot]; };
@@ -1507,7 +1507,7 @@
       const id = await Sync.addFamilyPainting(name, famBlob);
       $('#famDialog').close();
       setPainting(paintFor, 'fam:' + id);
-      toast(`“${name}” is hanging ${paintFor === 'mantel' ? 'over the fireplace' : 'in the reading corner'}. Your family can pick it in Customize → Paintings.`);
+      toast(`“${name}” is hanging ${paintFor === 'mantel' ? 'over the fireplace' : paintFor === 'door' ? 'by the front door' : 'in the reading corner'}. Your family can pick it in Customize → Paintings.`);
     } catch (err) {
       $('#famError').textContent = navigator.onLine === false ? 'You’re offline. Connect and try again.' : 'Couldn’t share it just now. Try again in a moment.';
       $('#famError').hidden = false;
@@ -1528,7 +1528,7 @@
       const blob = await frameCrop(file);
       await Covers.putUpload('painting-' + paintFor, blob);
       setPainting(paintFor, 'mine');
-      toast(`Your picture is hanging ${paintFor === 'mantel' ? 'over the fireplace' : 'in the reading corner'}. It stays on this device.`);
+      toast(`Your picture is hanging ${paintFor === 'mantel' ? 'over the fireplace' : paintFor === 'door' ? 'by the front door' : 'in the reading corner'}. It stays on this device.`);
     } catch { toast('Couldn’t use that picture. Try a JPEG or PNG photo.'); }
   }
 
@@ -3653,7 +3653,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261129143403';
+  const ROOM_SRC = './room/room.js?v=20261129144001';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {
