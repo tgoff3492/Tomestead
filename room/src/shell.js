@@ -83,7 +83,8 @@ export function buildShell(K, tier) {
   if (big) { box(6, 0.82, 0.03, mats.panel, 0, 0.41, zF - 0.015, true); box(6, 0.045, 0.06, M.trim, 0, 0.84, zF - 0.03, true); }
 
   // the sky behind every window (the same picture as the desk window's, so day and night follow)
-  const sky = (w, h, x, y, z, ry) => { const p = mesh(new THREE.PlaneGeometry(w, h).rotateY(ry), mats.sky, false, { cast: false, recv: false }); p.position.set(x, y, z); p.userData.sky = true; return p; };
+  // (the windows now look out on the real wood around the house, so this is no longer drawn)
+  const sky = () => null;
   // window frames: a moulded arch around the opening, a mullion and a transom
   const archFrame = (cx, y0, w, h, place, isCut) => {
     const o = arch(new THREE.Shape(), 0, 0, w + 0.16, h + 0.08);
@@ -110,11 +111,9 @@ export function buildShell(K, tier) {
     }
     const hub = new THREE.Shape(); circle(hub, 0, 0, ROSE.r * 0.42); hub.holes = [circle(new THREE.Path(), 0, 0, ROSE.r * 0.36)];
     mesh(new THREE.ExtrudeGeometry(hub, { depth: 0.05, bevelEnabled: false, curveSegments: 32 }).translate(ROSE.x, ROSE.y, ZB - 0.01), M.trim, false, { cast: false });
-    const rs = mesh(new THREE.CircleGeometry(ROSE.r + 0.3, 40), mats.sky, false, { cast: false, recv: false }); rs.position.set(ROSE.x, ROSE.y, ZB - 0.45); rs.userData.sky = true;
   }
   if (FRONTWIN) {
     archFrame(0, FRONTWIN.y0, FRONTWIN.w, FRONTWIN.h, (g) => g.rotateY(Math.PI).translate(0, 0, zF - 0.02), true);
-    mark(sky(FRONTWIN.w + 1, FRONTWIN.h + 1, 0, FRONTWIN.y0 + FRONTWIN.h / 2, zF + 0.7, Math.PI), true);
   }
 
   // ---------------------------------------------------------------- ceiling

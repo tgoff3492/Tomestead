@@ -1,5 +1,5 @@
 /* Tomestead service worker: always fresh when online, still works offline */
-const VERSION = 'tomestead-v67';
+const VERSION = 'tomestead-v68';
 const SHELL = [
   './',
   'index.html',

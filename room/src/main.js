@@ -547,8 +547,7 @@ async function build() {
   box(0.04, winH, 0.035, M.trim, -3.04, (WIN.y0 + WIN.y1) / 2, winMid);
   for (const y of [WIN.y0 + winH / 3, WIN.y0 + (2 * winH) / 3]) box(0.04, 0.035, winW, M.trim, -3.04, y, winMid);
   const skyMat = new THREE.MeshBasicMaterial({ map: canvasTex(skyTex('day'), { repeat: false }) });
-  const sky = mesh(new THREE.PlaneGeometry(2.6, 2.4).rotateY(Math.PI / 2), skyMat, scene, { cast: false, recv: false });
-  sky.position.set(-3.6, 1.65, winMid); sky.userData.sky = true;
+  // (no picture behind the window any more: it looks out on the real wood around the house)
   // curtains on a brass rod
   const rod = mesh(new THREE.CylinderGeometry(0.018, 0.018, winW + 1.5, 12).rotateX(Math.PI / 2), M.brass);
   rod.position.set(-2.9, WIN.y1 + 0.2, winMid);
@@ -914,11 +913,10 @@ function applySeason() {
   if (world.fireworks) { for (const f of world.fireworks) scene.remove(f.pts); world.fireworks = null; }
   if (ny) {
     const W = world.WIN, d = world.shell.dims;
-    // through the window (a thin sheet just in front of the painted sky) and high over the wood
-    const inWin = fireworks({ box: [-3.55, -3.54, W.y0 + (W.y1 - W.y0) * 0.55, W.y1 - 0.1, W.z0 + 0.15, W.z1 - 0.15], R: 0.34, bursts: 3, per: 90, pt: 0.05 });
-    inWin.pts.userData.sky = true; inWin.pts.visible = !isOut;
+    // over the wood behind the house (for the dollhouse) and out past the window (for the desk)
+    const westward = fireworks({ box: [-42, -24, 7, 14, W.z0 - 14, W.z1 + 14], R: 2.6, bursts: 4, per: 110, pt: 0.16 });
     const over = fireworks({ box: [-16, 16, (d.top || d.H) + 7, (d.top || d.H) + 12, d.zB - 14, d.zB - 4], R: 2.2, bursts: 5, per: 110, pt: 0.14 });
-    world.fireworks = [inWin, over];
+    world.fireworks = [westward, over];
     for (const f of world.fireworks) { f.night(mode === 'night'); scene.add(f.pts); }
   }
   if (season === 'autumn') {
@@ -3061,7 +3059,7 @@ function outside() {
   const away = Math.hypot(dx, dy, dz);
   const out = away > 0.02;
   fitHaze(out);
-  const near = out ? THREE.MathUtils.clamp(away * 0.5, 0.05, 3) : 0.05, far = 30 + away * 2;
+  const near = out ? THREE.MathUtils.clamp(away * 0.5, 0.05, 3) : 0.05, far = out ? 30 + away * 2 : 150;
   if (Math.abs(camera.near - near) > 0.01 || Math.abs(camera.far - far) > 0.5) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
   if (out === isOut) return;
   isOut = out;
@@ -3073,11 +3071,12 @@ function outside() {
 // the dollhouse's yard (stone foundation, porch and steps, the gravel path) for this size of room;
 // it's part of the outside view, so it shows and hides with the plinth
 function buildYardNow() {
-  if (world.yard) { const i = PLINTH.indexOf(world.yard.group); if (i >= 0) PLINTH.splice(i, 1); world.yard.dispose(); }
+  if (world.yard) world.yard.dispose();
   world.yard = buildForestYard(world.K, world.shell.dims, world.shell.tier, groundTex);
   if (!groundTex.asked) { groundTex.asked = true; groundTex.ready = Promise.all([loadTex('ground_diff', true), loadTex('bark_diff', true)]).then(([d, b]) => { Object.assign(groundTex, { diff: d, bark: b }); if (world.yard) world.yard.setGround(groundTex); kick(); }); }
-  world.yard.group.visible = isOut; PLINTH.push(world.yard.group);
+  world.yard.group.visible = true;      // seen from the dollhouse and through the windows alike
   world.yard.setLook(mode);
+  world.yard.setSeason(seasonNow().season);
 }
 // The haze: from outside it starts a little beyond the room and closes in over the far woods; inside the
 // room there's none (it's pushed out of reach rather than switched off, which would rebuild every shader).
@@ -3085,7 +3084,8 @@ const groundTex = {};
 const hazeC = new THREE.Vector3();
 function fitHaze(out) {
   if (!scene.fog) return;
-  if (!out || !world || !world.shell) { scene.fog.near = 1e4; scene.fog.far = 1e4 + 1; return; }
+  if (!world || !world.shell) { scene.fog.near = 1e4; scene.fog.far = 1e4 + 1; return; }
+  if (!out) { const reach = Math.hypot(dims.x * 2 || 6, (dims.zF - dims.zB) || 6, dims.top || 3) + 1; scene.fog.near = reach + 3; scene.fog.far = reach + 46; return; }
   const d = camera.position.distanceTo(hazeC.set(0, 1, (dims.zB + dims.zF) / 2));
   scene.fog.near = d + 4; scene.fog.far = d + 42;
 }

@@ -153,7 +153,7 @@ export function buildForestYard(K, dims, tier, ground) {
     G.add(rm);
   }
   setGround(ground);
-  let fernTint = () => {};
+  let fernTint = () => {}, snow = null;
 
   // ferns, knee high to the house, in loose drifts across the ground in front and to the sides (not on
   // the path, the porch or the foundation, and not out where the ground fades into the woods)
@@ -176,7 +176,7 @@ export function buildForestYard(K, dims, tier, ground) {
     }
     const fg = own(new THREE.BufferGeometry()); fg.setAttribute('position', new THREE.Float32BufferAttribute(frond, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); fg.computeVertexNormals();
     const fernMat = lambert({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide }); fernMat.color.setRGB(1.75, 1.75, 2.1);
-    fernTint = (season) => { const k = { winter: [2.3, 2.4, 2.7], autumn: [3.0, 1.55, 0.7], spring: [1.6, 2.15, 1.5] }[season] || [1.75, 1.75, 2.1]; fernMat.color.setRGB(...k); };
+    fernTint = (season) => { const k = { winter: [3.3, 3.4, 3.6], autumn: [3.0, 1.55, 0.7], spring: [1.6, 2.15, 1.5] }[season] || [1.75, 1.75, 2.1]; fernMat.color.setRGB(...k); };
     const greens = ['#4a6a2c', '#56762f', '#3f5c27', '#628236', '#4c6630'].map((c) => new THREE.Color(c));
     const fw = new THREE.Vector2(-0.67, -0.74), fwL = fw.clone().rotateAround(new THREE.Vector2(), 0.5), fwR = fw.clone().rotateAround(new THREE.Vector2(), -0.5);
     const backOf = (f) => 3.4 * Math.abs(f.x) + (len / 2 + 0.5) * Math.abs(f.y);
@@ -214,9 +214,26 @@ export function buildForestYard(K, dims, tier, ground) {
     setSeason(season) {
       this.season = season;
       fernTint(season);
+      // winter: a blanket of snow over the forest floor, thinner in patches where the earth shows through
+      // (it lies under the gravel path and the porch, which stay swept)
+      if (season === 'winter' && !snow) {
+        const at = tex(512, 512, (x, w, h) => {
+          x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, w, h);
+          // soft, shallow dips where the snow lies thinner (never bare black patches)
+          for (let i = 0; i < 40; i++) { const px = r() * w, py = r() * h, rad = 30 + r() * 60; const al = 0.05 + r() * 0.08;
+            // (drawn wrapped round the tile's edges so the tiles meet without a seam)
+            for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rad); g.addColorStop(0, `rgba(0,0,0,${al})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px + ox - rad, py + oy - rad, rad * 2, rad * 2); } }
+          for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(255,255,255,${r() * 0.25})`; x.fillRect(r() * w, r() * h, 2, 2); }
+        }, [240 / 7, 240 / 7]);
+        at.wrapS = at.wrapT = THREE.RepeatWrapping;
+        const sm = lambert({ color: '#ffffff', alphaMap: at, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+        snow = new THREE.Mesh(own(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2)), sm);
+        snow.position.set(0, Y0 - 0.011, midZ); snow.renderOrder = 0; snow.updateMatrix(); snow.matrixAutoUpdate = false; G.add(snow);
+      }
+      if (snow) snow.visible = season === 'winter';
       this.setLook(this.mode || 'day');
     },
-    setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(this.season === 'winter' ? 2.6 : 1.55); if (this.season === 'winter') floorMat.color.lerp(new THREE.Color(mode === 'night' ? '#dfe8ff' : '#ffffff').multiplyScalar(2.4), 0.55); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night'; },
+    setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#8a9ac0' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night'; },
     dispose() { K.scene.remove(G); geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); texs.forEach((x) => x.dispose()); },
   };
 }
