@@ -19,3 +19,12 @@ window.TOMESTEAD_BOOKS = {
   googleKey: '',
   hardcover: true,
 };
+
+/* The iOS app (native.js): Google sign-in there runs natively and needs the iOS OAuth client ID.
+   Firebase console → Project settings → Your apps → the iOS app → download GoogleService-Info.plist,
+   then copy its CLIENT_ID here. The cloud build reads it too (IOS-SETUP.md). Safe to publish.
+   googleWebClientId is optional (Authentication → Sign-in method → Google → Web SDK configuration). */
+window.TOMESTEAD_IOS = {
+  googleClientId: '',
+  googleWebClientId: '',
+};

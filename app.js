@@ -2663,6 +2663,15 @@
   }
   function closeCelebrate() { $('#celebrate').hidden = true; $('#celebrate .confetti').innerHTML = ''; }
 
+  // ---------- saving files in the iOS app: the share sheet instead of a download (native.js) ----------
+  function nativeSave(blob, name, title, done) {
+    const N = window.TomesteadNative;
+    if (!N || !N.on) return false;
+    N.saveFile(blob, name, title).then((shared) => { if (shared) toast(done); })
+      .catch((e) => { console.warn('Tomestead: save', e); toast('Couldn’t save that file. Please try again.'); });
+    return true;
+  }
+
   // ---------- backup ----------
   const blobToDataURL = (blob) => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(blob); });
   async function exportBooks() {
@@ -2674,6 +2683,7 @@
     const clean = books;
     const payload = { app: 'Tomestead', version: 4, exportedAt: new Date().toISOString(), books: clean, settings: { theme: prefs.theme, goals: prefs.goals, goalSince: prefs.goalSince, trophies: prefs.trophies, customGoals: prefs.customGoals, tagList: prefs.tagList, readMarks: prefs.readMarks, trivia: prefs.trivia || {} }, uploads };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    if (nativeSave(blob, `tomestead-backup-${today()}.json`, 'Tomestead backup', 'Backup ready. Keep it somewhere safe, like Files or iCloud Drive.')) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `tomestead-backup-${today()}.json`;
@@ -2701,6 +2711,7 @@
         (b.quotes || []).map(q => q.text + (q.where ? ` (${q.where})` : '')).join(' | ')].map(cell).join(',');
     });
     const blob = new Blob(['\ufeff' + [head.join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    if (nativeSave(blob, `tomestead-library-${today()}.csv`, 'My Tomestead library', `Spreadsheet ready: ${plural(books.length, 'book')}.`)) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `tomestead-library-${today()}.csv`;
@@ -2928,7 +2939,8 @@
   function setupIosTip() {
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const standalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
-    if (isIos && !standalone && !prefs.iosTipDismissed) $('#iosTip').hidden = false;
+    const app = window.TomesteadNative && window.TomesteadNative.on;   // the iOS app is already installed
+    if (isIos && !standalone && !app && !prefs.iosTipDismissed) $('#iosTip').hidden = false;
   }
 
   // ---------- events ----------
@@ -3773,7 +3785,7 @@
   setTimeout(runLookupQueue, 1500);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => render());
 
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && !(window.TomesteadNative && window.TomesteadNative.on)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 })();

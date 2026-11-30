@@ -1,0 +1,22 @@
+{
+  "name": "tomestead",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tomestead: the web app (served by GitHub Pages from this folder) and its iOS app shell (ios/, built with Capacitor).",
+  "scripts": {
+    "www": "node scripts/build-www.mjs",
+    "ios:sync": "node scripts/build-www.mjs && npx cap sync ios",
+    "test": "node tests/goals.test.js"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.3.7",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/ios": "^8.3.7",
+    "@capacitor/share": "^8.0.3",
+    "@capgo/capacitor-social-login": "^8.7.13"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.7",
+    "firebase": "13.3.0"
+  }
+}

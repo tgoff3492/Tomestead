@@ -109,6 +109,12 @@
     return send(blob, name, toast, o.kicker || 'Tomestead');
   }
   async function send(blob, name, toast, title) {
+    const N = window.TomesteadNative;
+    if (N && N.on) {   // the iOS app: the share sheet (Save Image, Messages, Instagram…)
+      try { await N.saveFile(blob, `${name}.png`, title || 'Tomestead'); }
+      catch (e) { console.warn('Tomestead: share', e); toast && toast('Couldn’t share the picture. Please try again.'); }
+      return;
+    }
     const file = new File([blob], `${name}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: title || 'Tomestead' }); return; }

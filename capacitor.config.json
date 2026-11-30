@@ -1,0 +1,17 @@
+{
+  "appId": "com.taylorgoff.tomestead",
+  "appName": "Tomestead",
+  "webDir": "www",
+  "backgroundColor": "#1d2e27",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#1d2e27",
+    "scheme": "Tomestead",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SocialLogin": {
+      "providers": { "google": true, "facebook": false, "apple": false, "twitter": false }
+    }
+  }
+}

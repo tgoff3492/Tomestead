@@ -11,7 +11,9 @@
 (() => {
   'use strict';
   const CFG = window.TOMESTEAD_FIREBASE;
-  const SDK = 'https://www.gstatic.com/firebasejs/13.3.0/';
+  const NATIVE = window.TomesteadNative || { on: false };   // the iOS app (native.js)
+  // the iOS app carries its own copy of the SDK (scripts/build-www.mjs), so it starts offline too
+  const SDK = NATIVE.on ? './vendor/firebasejs/13.3.0/' : 'https://www.gstatic.com/firebasejs/13.3.0/';
   const enabled = !!(CFG && CFG.apiKey && CFG.projectId && CFG.appId);
   const UID_KEY = 'tomestead.uid';
 
@@ -80,7 +82,7 @@
     } else if (view === 'signin') {
       const create = mode === 'create', reset = mode === 'reset';
       body.innerHTML = `
-        ${reset ? '' : `<button type="button" class="btn gate-google" data-g="google">
+        ${reset || (NATIVE.on && !NATIVE.googleReady()) ? '' : `<button type="button" class="btn gate-google" data-g="google">
           <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
           Continue with Google</button>
         <p class="gate-or"><span>or use your email</span></p>`}
@@ -142,6 +144,8 @@
   function friendly(e) {
     const c = (e && e.code) || '';
     if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
+    if (NATIVE.on && /cancel/i.test(String((e && e.message) || ''))) return '';   // closed the Google sheet
+    if (c === 'tomestead/no-google' || c === 'tomestead/no-token') return e.message;
     if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials') return 'That email and password don’t match. Check them, or tap “Forgot password?”.';
     if (c === 'auth/email-already-in-use') return 'That email already has an account. Sign in instead.';
     if (c === 'auth/weak-password') return 'Choose a password with at least 6 characters.';
@@ -166,10 +170,11 @@
   async function load() {
     const [App, A, F, S] = await Promise.all(['app', 'auth', 'firestore', 'storage'].map(n => import(`${SDK}firebase-${n}.js`)));
     const app = App.initializeApp(CFG);
-    const auth = A.initializeAuth(app, {
-      persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence],
-      popupRedirectResolver: A.browserPopupRedirectResolver,
-    });
+    // in the iOS app Google sign-in is native (native.js), so no pop-up resolver: it can stall
+    // Firebase's start-up inside the app's web view
+    const auth = A.initializeAuth(app, NATIVE.on
+      ? { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] }
+      : { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence], popupRedirectResolver: A.browserPopupRedirectResolver });
     let db;
     try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
     catch { db = F.getFirestore(app); }
@@ -271,7 +276,10 @@
     if (act === 'reload') return location.reload();
     busy(true);
     try {
-      if (act === 'google') {
+      if (act === 'google' && NATIVE.on) {
+        const token = await NATIVE.googleIdToken();
+        await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(token));
+      } else if (act === 'google') {
         const p = new A.GoogleAuthProvider();
         p.setCustomParameters({ prompt: 'select_account' });
         await A.signInWithPopup(auth, p);

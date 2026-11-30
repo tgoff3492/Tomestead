@@ -8,7 +8,8 @@ const admin = require('firebase-admin');
 admin.initializeApp();
 
 const HARDCOVER_TOKEN = defineSecret('HARDCOVER_TOKEN');
-const ORIGINS = [/^https:\/\/tgoff3492\.github\.io$/, /^http:\/\/localhost(:\d+)?$/];
+// the website, local testing, and the iOS app (its pages load from capacitor://localhost)
+const ORIGINS = [/^https:\/\/tgoff3492\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^capacitor:\/\/localhost$/];
 
 const QUERY = `query Edition($isbn: String!) {
   editions(where: {_or: [{isbn_13: {_eq: $isbn}}, {isbn_10: {_eq: $isbn}}]}, limit: 1) {
