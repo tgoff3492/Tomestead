@@ -2,7 +2,7 @@
 
 The iOS app is the same Tomestead, packaged with [Capacitor](https://capacitorjs.com) so it installs from TestFlight (and later the App Store). The website on GitHub Pages keeps working exactly as before.
 
-- **Bundle ID:** `com.taylorgoff.tomestead`
+- **Bundle ID:** `com.tomestead.tomestead`
 - **How it's built:** GitHub Actions on a Mac in the cloud (`.github/workflows/ios-testflight.yml`). No Xcode needed on your computer.
 - **What's in the app:** a copy of the web app (`scripts/build-www.mjs` → `www/` → `ios/App/App/public`), the Firebase SDK bundled inside (so it starts without a connection), and `native.js` for the iPhone-specific parts:
   - Google sign-in uses the native Google sheet (web pop-ups don't work inside apps). Until an iOS client ID is set (step 6), the app offers email sign-in only.
@@ -11,8 +11,8 @@ The iOS app is the same Tomestead, packaged with [Capacitor](https://capacitorjs
 
 ## One-time setup (about 20 minutes)
 
-1. **Register the bundle ID.** [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list) → Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App → Description `Tomestead`, Bundle ID **Explicit** `com.taylorgoff.tomestead` → Continue → Register.
-2. **Create the app record.** [App Store Connect](https://appstoreconnect.apple.com/apps) → Apps → **+** → New App → iOS, Name `Tomestead` (if it's taken, try `Tomestead: Reading Room`), Primary language English (U.S.), Bundle ID `com.taylorgoff.tomestead`, SKU `tomestead`, Full access.
+1. **Register the bundle ID.** [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list) → Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App → Description `Tomestead`, Bundle ID **Explicit** `com.tomestead.tomestead` → Continue → Register.
+2. **Create the app record.** [App Store Connect](https://appstoreconnect.apple.com/apps) → Apps → **+** → New App → iOS, Name `Tomestead: Reading Room` (plain `Tomestead` is already taken on the App Store; this is only the store listing, and the home screen still says Tomestead), Primary language English (U.S.), Bundle ID `com.tomestead.tomestead`, SKU `TOMESTEAD001`, Full access.
 3. **Make an App Store Connect API key** (this lets GitHub sign and upload builds). App Store Connect → Users and Access → Integrations → App Store Connect API → Team Keys → **+** → name `GitHub TestFlight`, access **Admin** → Generate. Note the **Issuer ID** (top of the page) and the **Key ID**, then **Download API Key** (the `.p8` file; Apple lets you download it only once).
 4. **Find your Team ID.** developer.apple.com → Account → Membership details → Team ID (10 characters).
 5. **Add four GitHub secrets.** github.com/tgoff3492/Tomestead → Settings → Secrets and variables → Actions → New repository secret:
@@ -24,7 +24,7 @@ The iOS app is the same Tomestead, packaged with [Capacitor](https://capacitorjs
    | `ASC_KEY_P8` | the whole text of the `.p8` file, including the `-----BEGIN PRIVATE KEY-----` lines |
 
    Then delete the `.p8` from Downloads (or keep it somewhere private). Never commit it.
-6. **Google sign-in in the app** (optional, since email works without it). [Firebase console](https://console.firebase.google.com/project/tomestead-b604a/settings/general) → Project settings → Your apps → **Add app** → iOS → bundle ID `com.taylorgoff.tomestead`, nickname `Tomestead iOS` → Register → download `GoogleService-Info.plist` (skip the remaining steps). Copy its `CLIENT_ID` value (ends in `.apps.googleusercontent.com`) into `firebase-config.js` → `TOMESTEAD_IOS.googleClientId`, or send it to Claude. It's safe to publish.
+6. **Google sign-in in the app** (optional, since email works without it). [Firebase console](https://console.firebase.google.com/project/tomestead-b604a/settings/general) → Project settings → Your apps → **Add app** → iOS → bundle ID `com.tomestead.tomestead`, nickname `Tomestead iOS` → Register → download `GoogleService-Info.plist` (skip the remaining steps). Copy its `CLIENT_ID` value (ends in `.apps.googleusercontent.com`) into `firebase-config.js` → `TOMESTEAD_IOS.googleClientId`, or send it to Claude. It's safe to publish.
 7. **Hardcover lookups from the app** (optional): the function now accepts the app's origin. Redeploy it once with `firebase deploy --only functions`. Until then the app falls back to Open Library and Google Books.
 
 ## Making a build
