@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 /* Tomestead · the dollhouse in the pine forest: what the room stands on when you see it from outside.
    A stone foundation, a plain wooden porch deck across the open front with three steps down, and a
    gravel path with stone edging that leaves the steps head-on and bends away through the ferns. It's
@@ -153,7 +154,59 @@ export function buildForestYard(K, dims, tier, ground) {
     G.add(rm);
   }
   setGround(ground);
-  let fernTint = () => {}, snow = null;
+  let fernTint = () => {}, snow = null, winterG = null;
+  // winter's extras: snow lying on the porch, the steps and the foundation's ledge, drifts banked round
+  // every trunk, and a snowman just outside the desk window, looking in
+  function buildWinter() {
+    const W = new THREE.Group(); G.add(W);
+    const snowM = lambert({ color: '#f4f7fc' });
+    const soft = (w, d, h = 0.05) => own(new RoundedBoxGeometry(w, h, d, 3, Math.min(h / 2 - 0.001, 0.03)));
+    // the porch boards: snow banked along the house wall and the open edges, the middle swept
+    const pyTop = 0.0;
+    const bank = (w, d, x, z, h) => { const o = new THREE.Mesh(soft(w, d, h), snowM); o.position.set(x, pyTop + h / 2 - 0.008, z); W.add(o); return o; };
+    bank(PX1 - PX0 - 0.1, 0.22, (PX0 + PX1) / 2, PZ0 + 0.13, 0.07);
+    bank(0.35, PZ1 - PZ0 - 0.3, PX0 + 0.2, (PZ0 + PZ1) / 2, 0.06);
+    bank(0.35, PZ1 - PZ0 - 0.3, PX1 - 0.2, (PZ0 + PZ1) / 2, 0.06);
+    bank(stepX - 0.75 - PX0 - 0.1, 0.18, (PX0 + stepX - 0.75) / 2, PZ1 - 0.1, 0.05);
+    bank(PX1 - (stepX + 0.75) - 0.1, 0.18, (PX1 + stepX + 0.75) / 2, PZ1 - 0.1, 0.05);
+    // the steps: a little at each end
+    for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) { const o = new THREE.Mesh(soft(0.3, 0.3, 0.04), snowM); o.position.set(stepX + sx * 0.55, -0.1 - i * 0.12 + 0.012, PZ1 + 0.17 + i * 0.32); W.add(o); }
+    // the stone foundation's top ledge, round the sides and back
+    const ledgeY = Y0 + 0.4 + 0.012;
+    for (const [w, d, x, z] of [[0.18, len + 0.5, -3.27, midZ], [0.14, len + 0.5, 3.2, midZ], [6.5, 0.16, -0.05, zB - 0.22]]) { const o = new THREE.Mesh(soft(w, d, 0.035), snowM); o.position.set(x, ledgeY, z); W.add(o); }
+    // drifts round the trunks
+    const mound = own(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2));
+    const inst = new THREE.InstancedMesh(mound, snowM, trees.length), o3 = new THREE.Object3D();
+    trees.forEach(([x, z, rad], i) => { o3.position.set(x, Y0 - 0.02, z); o3.scale.set(rad * 1.7 + 0.12, 0.05 + rad * 0.22, rad * 1.7 + 0.12); o3.rotation.y = r() * 3; o3.updateMatrix(); inst.setMatrixAt(i, o3.matrix); });
+    W.add(inst);
+    // a snowman outside the desk window, turned to look in at the reader
+    const sm = new THREE.Group(); sm.position.set(-5.9, Y0, -0.3); sm.rotation.y = Math.PI / 2 - 0.15; W.add(sm);
+    const ball = (rad, y) => { const b = new THREE.Mesh(own(new THREE.SphereGeometry(rad, 28, 20)), snowM); b.position.y = y; b.scale.y = 0.92; sm.add(b); };
+    ball(0.42, 0.36); ball(0.3, 0.98); ball(0.21, 1.42);
+    const coal = lambert({ color: '#1b1a1d' });
+    const dot = (x, y, z, rad = 0.025) => { const d = new THREE.Mesh(own(new THREE.SphereGeometry(rad, 10, 8)), coal); d.position.set(x, y, z); sm.add(d); };
+    dot(-0.07, 1.49, 0.18); dot(0.07, 1.49, 0.18);
+    for (let k = 0; k < 5; k++) { const a = -0.7 + k * 0.35; dot(Math.sin(a) * 0.1, 1.33 + Math.cos(a) * -0.04 - 0.02, 0.19, 0.016); }
+    for (const y of [0.88, 1.0, 1.12]) dot(0, y, 0.29, 0.03);
+    const nose = new THREE.Mesh(own(new THREE.ConeGeometry(0.03, 0.16, 12).rotateX(Math.PI / 2)), lambert({ color: '#e0701e' })); nose.position.set(0, 1.43, 0.26); sm.add(nose);
+    const stick = lambert({ color: '#4a3424' });
+    for (const sx of [-1, 1]) { const a = new THREE.Mesh(own(new THREE.CylinderGeometry(0.014, 0.02, 0.6, 6)), stick); a.position.set(sx * 0.48, 1.12, 0); a.rotation.z = sx * -1.05; sm.add(a); }
+    // a red knitted scarf and a battered black hat
+    const scarf = lambert({ color: '#a3202b' });
+    const sc = new THREE.Mesh(own(new THREE.TorusGeometry(0.2, 0.05, 10, 24).rotateX(Math.PI / 2)), scarf); sc.position.y = 1.24; sm.add(sc);
+    const tail = new THREE.Mesh(own(new THREE.BoxGeometry(0.1, 0.36, 0.03)), scarf); tail.position.set(0.13, 1.06, 0.22); tail.rotation.z = 0.18; sm.add(tail);
+    const hatM = lambert({ color: '#1e1c1f' });
+    const brim = new THREE.Mesh(own(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 24)), hatM); brim.position.y = 1.6; sm.add(brim);
+    const crown = new THREE.Mesh(own(new THREE.CylinderGeometry(0.13, 0.14, 0.22, 24)), hatM); crown.position.y = 1.72; sm.add(crown);
+    const band = new THREE.Mesh(own(new THREE.CylinderGeometry(0.142, 0.142, 0.04, 24)), scarf); band.position.y = 1.64; sm.add(band);
+    // a wooden sled leaning by the porch steps
+    const sled = new THREE.Group(); sled.position.set(stepX + 1.15, Y0, PZ1 + 0.55); sled.rotation.set(-1.15, 0.4, 0); W.add(sled);
+    const slat = lambert({ color: '#8a5a32' }), runner = lambert({ color: '#7a1d24' });
+    for (let k = 0; k < 4; k++) { const sl = new THREE.Mesh(own(new THREE.BoxGeometry(0.09, 0.02, 0.85)), slat); sl.position.set(-0.15 + k * 0.1, 0.42, 0); sled.add(sl); }
+    for (const sx of [-1, 1]) { const ru = new THREE.Mesh(own(new THREE.BoxGeometry(0.03, 0.06, 0.95)), runner); ru.position.set(sx * 0.17, 0.38, 0.02); sled.add(ru); }
+    W.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    return W;
+  }
 
   // ferns, knee high to the house, in loose drifts across the ground in front and to the sides (not on
   // the path, the porch or the foundation, and not out where the ground fades into the woods)
@@ -231,9 +284,11 @@ export function buildForestYard(K, dims, tier, ground) {
         snow.position.set(0, Y0 - 0.011, midZ); snow.renderOrder = 0; snow.updateMatrix(); snow.matrixAutoUpdate = false; G.add(snow);
       }
       if (snow) snow.visible = season === 'winter';
+      if (season === 'winter' && !winterG) winterG = buildWinter();
+      if (winterG) winterG.visible = season === 'winter';
       this.setLook(this.mode || 'day');
     },
-    setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#8a9ac0' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night'; },
+    setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#aab6d2' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night'; },
     dispose() { K.scene.remove(G); geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); texs.forEach((x) => x.dispose()); },
   };
 }

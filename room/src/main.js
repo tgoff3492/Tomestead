@@ -14,7 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
-import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, christmasTree, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
+import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
 // through window.TomesteadRoomHost; on its own (the lab page) it reads the browser's saved library.
@@ -927,6 +927,8 @@ function applySeason() {
   if (season === 'winter') {
     const W = world.WIN, fm = new THREE.Mesh(new THREE.PlaneGeometry(W.z1 - W.z0, W.y1 - W.y0).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map: frostTex(), transparent: true, depthWrite: false, opacity: 0.9 }));
     fm.position.set(-3.02, (W.y0 + W.y1) / 2, (W.z0 + W.z1) / 2); fm.userData.sky = true; fm.visible = !isOut; G.add(fm);
+    // icicles along the window's head outside, snow banked on its outside sill
+    G.add(windowWinter({ x: -3.13, yTop: W.y1, yBot: W.y0, z0: W.z0, z1: W.z1 }));
   }
   G.traverse((o) => { o.userData.dyn = true; if (o.isMesh) { o.castShadow = o.castShadow !== false; o.receiveShadow = true; } });
   // snow, petals, leaves or fireflies drifting past outside (and all round the house from the dollhouse)
@@ -934,7 +936,7 @@ function applySeason() {
   if (world.drift) { scene.remove(world.drift.pts); world.drift = null; }
   if (kind) {
     const d = world.shell.dims;
-    world.drift = drift({ box: [-30, 30, d.zB - 25, d.zF + 25, 10], keepOut: [-Math.abs(d.x) - 0.05, Math.abs(d.x) + 0.05, d.zB - 0.05, d.zF + 0.05, (d.top || d.H) + 0.6] });
+    world.drift = drift({ N: kind === 'snow' ? 9000 : 2600, box: [-30, 30, d.zB - 25, d.zF + 25, 10], keepOut: [-Math.abs(d.x) - 0.05, Math.abs(d.x) + 0.05, d.zB - 0.05, d.zF + 0.05, (d.top || d.H) + 0.6] });
     world.drift.set(kind); world.drift.night(mode === 'night'); scene.add(world.drift.pts);
   }
   if (world.yard && world.yard.setSeason) world.yard.setSeason(season);

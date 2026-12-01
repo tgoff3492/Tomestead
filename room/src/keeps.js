@@ -792,15 +792,33 @@ export function frostTex() {
   x.fillStyle = g; x.fillRect(0, 0, 512, 512);
   return tex(c);
 }
+// icicles along a window's head outside (they hang along -y; run along z from z0 to z1), and the
+// window's outside sill with snow piled on it
+export function windowWinter({ x, yTop, yBot, z0, z1 }) {
+  const g = new THREE.Group(), r = rng(1207);
+  const ice = phys({ color: '#e6f2ff', roughness: 0.08, transparent: true, opacity: 0.85, clearcoat: 1, envMapIntensity: 1.4 });
+  for (let z = z0 + 0.02; z < z1; z += 0.03 + r() * 0.05) {
+    const L = 0.04 + Math.pow(r(), 1.6) * 0.26, w = 0.008 + r() * 0.01;
+    const ic = add(g, new THREE.ConeGeometry(w, L, 6).rotateX(Math.PI), ice, x, yTop - L / 2, z);
+    ic.castShadow = false;
+  }
+  add(g, new RoundedBoxGeometry(0.05, 0.03, z1 - z0 + 0.06, 2, 0.012), std({ color: '#f4f7fc', roughness: 0.9 }), x, yTop + 0.01, (z0 + z1) / 2).castShadow = false;
+  // the sill: a wooden ledge, a soft bank of snow on it
+  add(g, new THREE.BoxGeometry(0.12, 0.05, z1 - z0 + 0.16), std({ color: '#5a3a22', roughness: 0.7 }), x - 0.03, yBot - 0.03, (z0 + z1) / 2);
+  const bank = add(g, new RoundedBoxGeometry(0.13, 0.07, z1 - z0 + 0.14, 3, 0.03), std({ color: '#f4f7fc', roughness: 0.9 }), x - 0.035, yBot + 0.02, (z0 + z1) / 2);
+  bank.castShadow = false;
+  return g;
+}
 // things drifting past outside: snow, petals, leaves or fireflies. One field of points around the house,
 // kept out of the room itself; the window sees the near part of it, the dollhouse all of it.
-export function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, kh] }) {
-  const N = 2600, r = rng(77), pos = new Float32Array(N * 3), seed = new Float32Array(N);
+export function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, kh], N = 2600 }) {
+  const r = rng(77), pos = new Float32Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     // half of them close around the house (and past the window), the rest further out
-    const near = i % 2 === 0;
-    let x = near ? kx0 - 1.6 + r() * (kx1 - kx0 + 3.2) : x0 + r() * (x1 - x0);
-    let z = near ? kz0 - 1.6 + r() * (kz1 - kz0 + 3.2) : z0 + r() * (z1 - z0);
+    // most of them close round the house (and past the window), the rest further out
+    const near = i % 5 < 3;
+    let x = near ? kx0 - 3 + r() * (kx1 - kx0 + 6) : x0 + r() * (x1 - x0);
+    let z = near ? kz0 - 3 + r() * (kz1 - kz0 + 6) : z0 + r() * (z1 - z0);
     pos[i * 3] = x; pos[i * 3 + 1] = r() * H; pos[i * 3 + 2] = z; seed[i] = r();
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
@@ -812,17 +830,20 @@ export function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, 
       varying float vA; varying float vSeed;
       void main() {
         vec3 p = position; vSeed = seed;
-        float sp = uKind < 0.5 ? 0.35 : uKind < 1.5 ? 0.25 : uKind < 2.5 ? 0.45 : 0.0;   // snow, petals, leaves, fireflies
+        float sp = uKind < 0.5 ? 0.55 : uKind < 1.5 ? 0.25 : uKind < 2.5 ? 0.45 : 0.0;   // snow, petals, leaves, fireflies
         float y = p.y - uTime * sp * (0.6 + seed * 0.8);
         if (uKind > 2.5) y = p.y * 0.25 + 0.3 + sin(uTime * 0.7 + seed * 40.0) * 0.25;
         p.y = mod(y, uH);
-        float sway = uKind < 0.5 ? 0.25 : 0.6;
-        p.x += sin(uTime * (0.5 + seed) + seed * 30.0) * sway; p.z += cos(uTime * (0.4 + seed * 0.7) + seed * 17.0) * sway;
+        float sway = uKind < 0.5 ? 0.35 : 0.6;
+        // (snow drifts on a slow wind that gusts now and then)
+        float gust = uKind < 0.5 ? 1.0 + 0.8 * max(0.0, sin(uTime * 0.21)) : 1.0;
+        p.x += sin(uTime * (0.5 + seed) + seed * 30.0) * sway * gust + (gust - 1.0) * 0.6;
+        p.z += cos(uTime * (0.4 + seed * 0.7) + seed * 17.0) * sway * gust;
         // never inside the house
         if (p.x > uKeep.x && p.x < uKeep.y && p.z > uKeep.z && p.z < uKeep.w && p.y < uKH) p.y += 1000.0;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        float sz = uKind < 0.5 ? 0.035 : uKind < 2.5 ? 0.05 : 0.03;
+        float sz = uKind < 0.5 ? 0.03 + seed * 0.04 : uKind < 2.5 ? 0.05 : 0.03;
         gl_PointSize = clamp(sz * uScale / -mv.z, 1.0, 40.0);
         vA = uKind > 2.5 ? uNight * (0.5 + 0.5 * sin(uTime * 2.0 + seed * 60.0)) : 1.0;
       }`,
