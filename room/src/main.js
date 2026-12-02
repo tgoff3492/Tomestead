@@ -674,6 +674,7 @@ async function build() {
     if (world && world.shell) world.shell.setLight(L, mode === 'night'); else shell.setLight(L, mode === 'night');
     if (world && world.display) world.display.setLight(mode === 'night');
     if (world && world.fam) world.fam.setLight(mode === 'night');
+    if (world && world.portraits) world.portraits.setLight(mode === 'night');
     const big = (world && world.shell ? world.shell : shell).tier !== 'study';
     hemi.intensity = (starry ? 0.34 : L.hemi[2]) * (big ? (mode === 'night' ? 1.4 : 1.35) : 1);
     scene.environmentIntensity = L.env;
@@ -4363,6 +4364,7 @@ function buildPortraitsNow() {
     delete STATIONS.authors;
     if (!list || !list.length) return;
     world.portraits = buildPortraits(world.K, world.shell.tier, list);
+    world.portraits.setLight(mode === 'night');
     STATIONS.authors = world.portraits.station;
     renderer.shadowMap.needsUpdate = true; kick();
   }).catch(() => {}));

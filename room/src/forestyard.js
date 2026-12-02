@@ -202,7 +202,7 @@ export function buildForestYard(K, dims, tier, ground) {
     const band = new THREE.Mesh(own(new THREE.CylinderGeometry(0.142, 0.142, 0.04, 24)), scarf); band.position.y = 1.64; sm.add(band);
     // one outside the desk window, looking in; one in the side yard, facing the front
     // (where he's seen from the dollhouse view)
-    snowman(-5.9, -0.3, Math.PI / 2 - 0.15);
+    snowman(-7.2, -3.0, 1.03, 1.15);
     snowman(PX1 + 1.5, zF - 1.2, 0.6, 1.1);
     // a wooden sled leaning by the porch steps
     const sled = new THREE.Group(); sled.position.set(stepX - 1.15, Y0, PZ1 + 0.55); sled.rotation.set(-1.15, -0.4, 0); W.add(sled);

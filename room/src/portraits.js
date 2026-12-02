@@ -13,6 +13,10 @@ export function buildPortraits(K, tier, authors) {
   rows.forEach((y) => [-1, 0, 1].forEach((k) => slots.push({ y, z: Z0 + k * gapZ })));
   const list = authors.slice(0, slots.length);
   const items = [];
+  const spots = [];
+  // the inside of each picture light's hood: warm, glowing after dark
+  const glowM = new THREE.MeshStandardMaterial({ color: '#3a2c1a', emissive: '#ffcf8a', emissiveIntensity: 0, roughness: 0.6, });
+  const faceMats = [];
   // an oval, with texture coordinates running 0…1 across it
   const ovalGeo = (w, h) => {
     const s = new THREE.Shape(); s.absellipse(0, 0, w / 2, h / 2, 0, Math.PI * 2, false);
@@ -37,6 +41,7 @@ export function buildPortraits(K, tier, authors) {
     const top = K.mesh(new THREE.SphereGeometry(0.018, 14, 10), M.gold, P, { cast: false }); top.position.set(0, H / 2 + 0.06, 0.03);
     // the portrait
     const mat = K.std({ map: K.canvasTex(cameo(K, a.name), { repeat: false }), roughness: 0.62 });
+    faceMats.push(mat);
     const face = K.mesh(ovalGeo(W, H), mat, P, { cast: false, recv: false });   // no window-light shadow cut across a face face.position.z = 0.012;
     face.userData = { author: a, dyn: true };
     // a brass plate with the name and dates
@@ -45,6 +50,19 @@ export function buildPortraits(K, tier, authors) {
     plate.position.set(0, -H / 2 - 0.085, 0.005);
     plate.userData = { author: a, dyn: true };
     items.push(face);
+    // a brass picture light above the frame: a wall plate, a swan-neck arm and a hood with a warm strip
+    // of light under it, and a real spotlight aimed down at the face (lit after dark)
+    const yL = H / 2 + 0.15;
+    const plateM = K.mesh(new THREE.BoxGeometry(0.07, 0.045, 0.012), M.brass, P, { cast: false }); plateM.position.set(0, yL, 0.006);
+    const arm = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.006, 8, 16, Math.PI / 2), M.brass); arm.rotation.y = -Math.PI / 2; arm.position.set(0, yL - 0.07, 0.012); arm.rotation.z = 0; P.add(arm);
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 20), M.brass); hood.rotation.z = Math.PI / 2; hood.position.set(0, yL, 0.085);
+    // the lit slot along the underside of the shade, seen as a thin warm line
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.004, 0.022), glowM); slot.position.set(0, yL - 0.021, 0.085);
+    P.add(hood, slot);
+    for (const sx of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.006, 20), M.brass); cap.rotation.z = Math.PI / 2; cap.position.set(sx * 0.121, yL, 0.085); P.add(cap); }
+    const spot = new THREE.SpotLight('#ffcf8a', 0, 1.4, 0.62, 0.75, 2);
+    spot.position.set(0, yL - 0.01, 0.1); spot.target.position.set(0, -0.1, 0); P.add(spot, spot.target);
+    spots.push(spot);
     if (a.photo) K.loadImg(a.photo, true).then((img) => { if (!img) return; const old = mat.map; mat.map = K.canvasTex(oilPortrait(K, img), { repeat: false }); mat.needsUpdate = true; old.dispose(); K.kick(); });
   });
   // one generous tap target over the whole gallery
@@ -59,7 +77,13 @@ export function buildPortraits(K, tier, authors) {
     group: G, items, count: list.length,
     station: { p: [1.05, 1.7, Z0], t: [2.95, yMid, Z0], w: gapZ * 3 + 0.1, h: rows.length > 1 ? 1.55 : 0.75, max: 2.6 },
     pin: [2.9, Math.max(...rows) + 0.42, Z0],
-    dispose() { K.scene.remove(G); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass) { o.material.map.dispose(); o.material.dispose(); } } }); },
+    // picture lights: on after dark, off by day (the room is bright enough then)
+    setLight(night) {
+      for (const sp of spots) sp.intensity = night ? 3 : 0;
+      glowM.emissiveIntensity = night ? 2.2 : 0; glowM.color.set(night ? '#ffe2b0' : '#5a4428');
+      K.kick && K.kick();
+    },
+    dispose() { K.scene.remove(G); glowM.dispose(); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass) { o.material.map.dispose(); o.material.dispose(); } } }); },
   };
 }
 
