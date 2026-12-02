@@ -179,8 +179,9 @@ export function buildForestYard(K, dims, tier, ground) {
     const inst = new THREE.InstancedMesh(mound, snowM, trees.length), o3 = new THREE.Object3D();
     trees.forEach(([x, z, rad], i) => { o3.position.set(x, Y0 - 0.02, z); o3.scale.set(rad * 1.7 + 0.12, 0.05 + rad * 0.22, rad * 1.7 + 0.12); o3.rotation.y = r() * 3; o3.updateMatrix(); inst.setMatrixAt(i, o3.matrix); });
     W.add(inst);
-    // a snowman outside the desk window, turned to look in at the reader
-    const sm = new THREE.Group(); sm.position.set(-5.9, Y0, -0.3); sm.rotation.y = Math.PI / 2 - 0.15; W.add(sm);
+    // the snowman, built once and placed twice (below)
+    const sm = new THREE.Group();
+    const snowman = (x, z, ry, k = 1) => { const c = sm.clone(true); c.position.set(x, Y0, z); c.rotation.y = ry; c.scale.setScalar(k); W.add(c); return c; };
     const ball = (rad, y) => { const b = new THREE.Mesh(own(new THREE.SphereGeometry(rad, 28, 20)), snowM); b.position.y = y; b.scale.y = 0.92; sm.add(b); };
     ball(0.42, 0.36); ball(0.3, 0.98); ball(0.21, 1.42);
     const coal = lambert({ color: '#1b1a1d' });
@@ -199,8 +200,12 @@ export function buildForestYard(K, dims, tier, ground) {
     const brim = new THREE.Mesh(own(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 24)), hatM); brim.position.y = 1.6; sm.add(brim);
     const crown = new THREE.Mesh(own(new THREE.CylinderGeometry(0.13, 0.14, 0.22, 24)), hatM); crown.position.y = 1.72; sm.add(crown);
     const band = new THREE.Mesh(own(new THREE.CylinderGeometry(0.142, 0.142, 0.04, 24)), scarf); band.position.y = 1.64; sm.add(band);
+    // one outside the desk window, looking in; one in the side yard, facing the front
+    // (where he's seen from the dollhouse view)
+    snowman(-5.9, -0.3, Math.PI / 2 - 0.15);
+    snowman(PX1 + 1.5, zF - 1.2, 0.6, 1.1);
     // a wooden sled leaning by the porch steps
-    const sled = new THREE.Group(); sled.position.set(stepX + 1.15, Y0, PZ1 + 0.55); sled.rotation.set(-1.15, 0.4, 0); W.add(sled);
+    const sled = new THREE.Group(); sled.position.set(stepX - 1.15, Y0, PZ1 + 0.55); sled.rotation.set(-1.15, -0.4, 0); W.add(sled);
     const slat = lambert({ color: '#8a5a32' }), runner = lambert({ color: '#7a1d24' });
     for (let k = 0; k < 4; k++) { const sl = new THREE.Mesh(own(new THREE.BoxGeometry(0.09, 0.02, 0.85)), slat); sl.position.set(-0.15 + k * 0.1, 0.42, 0); sled.add(sl); }
     for (const sx of [-1, 1]) { const ru = new THREE.Mesh(own(new THREE.BoxGeometry(0.03, 0.06, 0.95)), runner); ru.position.set(sx * 0.17, 0.38, 0.02); sled.add(ru); }
