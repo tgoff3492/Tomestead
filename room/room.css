@@ -205,6 +205,8 @@ html:has(details.more[open]) .rm .pins, html:has(details.more[open]) .rm .view-s
 @media (max-width: 520px) {
   .rm .stations:has(> button:nth-child(6)) button { padding: 3px 7px 4px; font-size: .86rem; min-width: 0; }
   .rm .stations:has(> button:nth-child(7)) button { padding: 3px 4px 4px; font-size: .8rem; }
+  .rm .stations:has(> button:nth-child(8)) button { padding: 3px 3px 4px; font-size: .74rem; }
+  .rm .stations:has(> button:nth-child(8)) button .st-ic { width: 18px; height: 18px; }
 }
 /* About the author */
 .rm .card .author-bio { font-family: var(--serif); font-size: 1rem; line-height: 1.45; margin: 8px 0; max-height: 34vh; overflow-y: auto; }

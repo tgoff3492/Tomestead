@@ -4252,6 +4252,8 @@ const STATION_ICONS = {
   hearth: '<path d="M12 21c-4 0-6-2.6-6-5.6 0-3.2 3-4.9 3.6-8.4 2.4 1.6 3.4 3.6 3.4 5.6 1-.6 1.6-1.8 1.8-3 1.8 1.6 3.2 3.6 3.2 5.8 0 3-2 5.6-6 5.6z"/>',
   tome: '<path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v12"/>',
   paper: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
+  display: '<path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z"/>',
+  authors: '<path d="M12 3c3.6 0 6 3.6 6 9s-2.4 9-6 9-6-3.6-6-9 2.4-9 6-9zM12 7.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8.6 17c.7-2 2-3 3.4-3s2.7 1 3.4 3"/>',
   family: '<path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 20c.5-3.5 2.8-5.5 5.5-5.5s5 2 5.5 5.5M13.5 15.2c.8-.5 1.6-.7 2.5-.7 2.4 0 4.3 1.8 4.8 5.5"/>',
 };
 function stationIcon(b) {
@@ -4285,6 +4287,23 @@ function triviaCard() {
   const st = Trivia.state(), bk = st.item.book;
   const owned = !!(bk && lib.books.some((b) => normTitle(b.title) === normTitle(bk.title)));
   openCard(Trivia.html(st, { canWant: !!(HOST && HOST.wantBook), owned }), 'trivia');
+}
+// Favorites and Authors: buttons along the bottom once the display case or the portrait gallery is in the room
+let placeSig = '';
+function placeButtons() {
+  const bar = document.querySelector('.stations'); if (!bar) return;
+  const want = [world && world.display && STATIONS.display ? 'display' : '', world && world.portraits && STATIONS.authors ? 'authors' : ''];
+  const sig = want.join('|'); if (sig === placeSig) return; placeSig = sig;
+  const before = bar.querySelector('[data-go="paper"]');
+  for (const [k, label] of [['display', 'Favorites'], ['authors', 'Authors']]) {
+    let b = bar.querySelector(`[data-go="${k}"]`);
+    if (!want.includes(k)) { if (b) b.remove(); continue; }
+    if (b) continue;
+    b = document.createElement('button'); b.type = 'button'; b.dataset.go = k; b.textContent = label; stationIcon(b);
+    b.addEventListener('click', () => { putBack(); go(k); kick(); });
+    bar.insertBefore(b, before);
+  }
+  bar.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.go === station || (x.dataset.go === 'room' && isHome(station)))));
 }
 // the Family button: for family accounts, beside the others
 function familyButton() {
@@ -4695,6 +4714,7 @@ function paintNow(b) {
 }
 const pv = new THREE.Vector3();
 function overlays() {
+  placeButtons();
   const calmNow = !!tween || customizing || settled || !!outBook || !world;
   const atHouse = (station === 'house' || station === 'family') && !calmNow;
   pinBox.hidden = !atHouse || (station === 'family' && !$('card').hidden && portrait());
