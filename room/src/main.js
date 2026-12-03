@@ -14,7 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
-import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
+import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, doorWreath, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
 // through window.TomesteadRoomHost; on its own (the lab page) it reads the browser's saved library.
@@ -890,6 +890,7 @@ function applySeason() {
   if (!world) return;
   const { season, holiday } = seasonNow();
   if (world.seasonG) { scene.remove(world.seasonG); world.seasonG = null; }
+  if (world.seasonCut) { const i = CUT.indexOf(world.seasonCut); if (i >= 0) CUT.splice(i, 1); world.seasonCut = null; }
   const G = new THREE.Group(); G.userData.dyn = true; scene.add(G); world.seasonG = G;
   const X = -3.0, Z = 1.68, MH = 1.06;
   // Christmas (Dec 1 – Jan 6): garland along the mantel, two stockings over the stone (well clear of the
@@ -899,6 +900,11 @@ function applySeason() {
     G.add(garland({ x: X + 0.44, y: MH + 0.06, z0: Z - 0.84, z1: Z + 0.84, swags: 3, drop: 0.1 }));
     [[Z - 0.63, '#9e1b24', '#f2ece0', false], [Z + 0.63, '#2f5a3a', '#f2ece0', true]].forEach(([z, c, cf, pat]) => { const st = stocking(c, cf, pat); st.position.set(X + 0.43, MH + 0.02, z); st.rotation.z = 0.03; G.add(st); });
     const tree = christmasTree(1.45); tree.position.set(-2.42, 0, -2.2); tree.rotation.y = 0.4; G.add(tree);
+    // a wreath on the inside of the cottage's front door (it lifts away with the front wall in the dollhouse)
+    if (world.shell.tier === 'study') {
+      const wr = doorWreath(); wr.position.set(0.4, 1.42, world.shell.dims.zF - 0.075); wr.rotation.y = Math.PI;
+      wr.userData.cut = true; wr.visible = !isOut; CUT.push(wr); G.add(wr); world.seasonCut = wr;
+    }
   }
   if (world.MOD.plant) world.MOD.plant.visible = !xmas;
   // New Year's (Dec 26 – Jan 6): the tree comes down; gold, silver and black on the mantel with the new
@@ -3085,6 +3091,7 @@ function buildYardNow() {
   world.yard.group.visible = true;      // seen from the dollhouse and through the windows alike
   world.yard.setLook(mode);
   world.yard.setSeason(seasonNow().season);
+  if (window.TomesteadTrivia && world.yard.setMail) world.yard.setMail(window.TomesteadTrivia.state().picked < 0);
 }
 // The haze: from outside it starts a little beyond the room and closes in over the far woods; inside the
 // room there's none (it's pushed out of reach rather than switched off, which would rebuild every shader).
@@ -4281,6 +4288,7 @@ function paperNow(instant = false) {
   if (moving) kick(1500); else kick(200);
   const b = document.querySelector('.stations [data-go="paper"]');
   if (b) b.classList.toggle('fresh', st.picked < 0);
+  if (world.yard && world.yard.setMail) world.yard.setMail(st.picked < 0);
 }
 function triviaCard() {
   if (!Trivia) return;
