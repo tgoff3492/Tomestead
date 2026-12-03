@@ -1878,7 +1878,7 @@ html.room-mode .otd { bottom: calc(env(safe-area-inset-bottom) + 76px); }
 .cal-otd-y { display: inline-block; min-width: 3em; font-weight: 700; color: #7a4a1a; }
 
 /* ---------- title screen: a line you saved ---------- */
-.rm .veil-mine { margin: -4px 0 0; font: 500 .72rem var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--brass-lt); }
+.rm .veil-mine { margin: -4px 0 0; font: 500 .9rem var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--brass-lt); }
 
 /* ---------- your reading life (the timeline on the year page) ---------- */
 .lf-line { position: relative; margin-top: 24px; }
