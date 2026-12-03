@@ -2924,7 +2924,7 @@ function arrived(name) {
   else if (name === 'display') displayCard();
   else if (name === 'authors') authorsCard();
   else if (name === 'family') familyCard();
-  else if (name === 'paper') triviaCard();
+  else if (name === 'paper') { peekNext = false; triviaCard(); } // the day's question opens in full
   else if (isHome(name)) { peekNext = false; if (!growIntro()) firstRun(); }
   peekNext = false;
   setTimeout(playArrival, 400);
