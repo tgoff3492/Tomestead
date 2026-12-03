@@ -4,31 +4,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Signed in, email confirmed, and on the guest list (invites/<email, lowercase>).
-    function invited() {
+    // Signed in with a confirmed email. Sign-ups are open: anyone can make an account.
+    function reader() {
       return request.auth != null
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()));
+        && request.auth.token.email_verified == true;
     }
 
-    // Invited and marked family: true on their guest-list entry (shares the family paintings).
+    // Marked family: true on their guest-list entry (invites/<email, lowercase>): shares the family
+    // paintings and shelves. The guest list now only marks family; you edit it in the console.
     function family() {
-      return invited()
+      return reader()
+        && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
         && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.get('family', false) == true;
     }
 
-    // The guest list. You edit it in the console; the app may only check its own entry.
+    // The guest list (family only). You edit it in the console; the app may only check its own entry.
     match /invites/{email} {
       allow get: if request.auth != null && request.auth.token.email.lower() == email;
     }
 
     // Each reader's library: only they can see or change it.
     match /users/{uid} {
-      allow read, write: if invited() && request.auth.uid == uid;
+      allow read, write: if reader() && request.auth.uid == uid;
 
       match /books/{bookId} {
-        allow read, delete: if invited() && request.auth.uid == uid;
-        allow create, update: if invited() && request.auth.uid == uid
+        allow read, delete: if reader() && request.auth.uid == uid;
+        allow create, update: if reader() && request.auth.uid == uid
           && request.resource.data.title is string
           && request.resource.data.title.size() <= 500;
       }
@@ -62,8 +63,8 @@ service cloud.firestore {
     // The shared book catalog: any reader can read it and add or improve a book (found by ISBN in
     // Open Library, Google Books or Hardcover, or a cover they photographed). Nobody can delete.
     match /catalog/{isbn} {
-      allow read: if invited();
-      allow create, update: if invited()
+      allow read: if reader();
+      allow create, update: if reader()
         && isbn.matches('^([0-9]{9}[0-9X]|[0-9]{13})$')
         && request.resource.data.keys().hasOnly(['title', 'author', 'year', 'pages', 'cover', 'olKey', 'subjects', 'about', 'src', 'by', 'at'])
         && request.resource.data.title is string && request.resource.data.title.size() <= 300
@@ -72,7 +73,7 @@ service cloud.firestore {
     }
     // ISBNs no source could find (read them in the console to see where the gaps are)
     match /misses/{id} {
-      allow create: if invited()
+      allow create: if reader()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['isbn', 'title', 'uid', 'at'])
         && request.resource.data.isbn is string && request.resource.data.isbn.size() <= 13;
@@ -81,13 +82,13 @@ service cloud.firestore {
     // Feedback from inside the app (••• → Send feedback) and automatic error reports.
     // Readers can add them but never read them back; you read them in the Firebase console.
     match /feedback/{id} {
-      allow create: if invited()
+      allow create: if reader()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'email', 'at', 'kind', 'text', 'doing', 'where', 'device', 'build', 'books'])
         && request.resource.data.text is string && request.resource.data.text.size() <= 5000;
     }
     match /errors/{id} {
-      allow create: if invited()
+      allow create: if reader()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'email', 'at', 'msg', 'src', 'stack', 'where', 'device', 'build', 'when'])
         && request.resource.data.msg is string && request.resource.data.msg.size() <= 1000

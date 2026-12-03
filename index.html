@@ -91,10 +91,13 @@
           <button id="csvExportBtn">Download as a spreadsheet (CSV)</button>
           <hr>
           <button id="feedbackBtn">Send feedback</button>
+          <a class="menu-link" href="https://tgoff3492.github.io/Tomestead/support.html" target="_blank" rel="noopener">Help and support</a>
+          <a class="menu-link" href="https://tgoff3492.github.io/Tomestead/privacy.html" target="_blank" rel="noopener">Privacy policy</a>
           <input id="importFile" type="file" accept="application/json,.json" hidden>
           <hr class="signed-in-only" hidden>
           <p id="whoAmI" class="menu-who" hidden></p>
           <button id="signOutBtn" class="signed-in-only" hidden>Sign out</button>
+          <button id="deleteAcctBtn" class="signed-in-only danger" hidden>Delete my account</button>
         </div>
       </details>
     </div>
@@ -550,6 +553,25 @@
         <span class="spacer"></span>
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
         <button type="submit" id="famSave" class="btn btn-ink">Share with the family</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Deleting the account (Apple requires it in any app with accounts) -->
+  <dialog id="deleteDialog" class="paper narrow">
+    <form id="deleteForm" method="dialog" novalidate>
+      <h2>Delete my account</h2>
+      <p class="goal-sub">This permanently erases your Tomestead account: every book, review, quote, goal and cover photo you saved, on every device. It can’t be undone.</p>
+      <p class="goal-sub">Want a copy first? Close this and choose <strong>Back up my library</strong> or <strong>Download as a spreadsheet</strong>.</p>
+      <div class="field" id="delPassField">
+        <label for="delPass">Your password, to confirm it’s you</label>
+        <input id="delPass" type="password" autocomplete="current-password">
+      </div>
+      <p id="delError" class="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-danger" id="delGo">Delete everything</button>
       </div>
     </form>
   </dialog>

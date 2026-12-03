@@ -36,10 +36,10 @@ Every run gets a new build number automatically. Run it again whenever you want 
 ## Getting it to your people
 
 - **Internal testers** (up to 100, no Apple review): App Store Connect → Users and Access → invite each person (role *Customer Support* is enough), then TestFlight → Internal Testing → add them. Fastest for family.
-- **External testers** (up to 10,000, invite by email or public link): TestFlight → External Testing → new group → add emails. The first build goes through a short Beta App Review (usually under a day). Apple's reviewer has to get past the invite list, so:
-  1. add a reviewer email (e.g. a new Gmail) as a document in the Firestore `invites` collection,
-  2. create that account in the app with email + password and confirm the email,
-  3. put those sign-in details in TestFlight → Test Information → Beta App Review Information.
+- **External testers** (up to 10,000, invite by email or public link): TestFlight → External Testing → new group → add emails. The first build goes through a short Beta App Review (usually under a day). Give Apple's reviewer a ready account so they don't have to confirm an email:
+  1. create an account in the app with a reviewer email (e.g. a new Gmail) and a password, and confirm the email,
+  2. add a few books to it,
+  3. put those sign-in details in TestFlight → Test Information → Beta App Review Information (and, for the App Store, in the version's App Review Information).
 
 Each tester installs the free **TestFlight** app, accepts the invite, and installs Tomestead. Their library is the same as on the website once they sign in with the same email.
 
@@ -53,10 +53,11 @@ npx cap open ios          # opens Xcode; pick your team under Signing & Capabili
 
 ## Before a public App Store release (not needed for TestFlight)
 
-- **Sign in with Apple**: required by Apple whenever Google sign-in is offered. The sign-in plugin already supports it (turn on `apple` in `capacitor.config.json`, add the capability, add a Firebase Apple provider).
-- **Delete my account** in the app (Apple requires it for any app with accounts): remove the Firestore data, Storage files and the Auth user.
-- **Who can join**: the invite list stops strangers who download it. Open sign-ups (or a waitlist screen) before going public.
-- **Privacy policy URL**, App Privacy answers (email, user content, crash data via the `errors` collection), age rating, support URL.
-- **Screenshots** for the 6.9″ iPhone and a crisp 1024 px icon (the current one is the 512 px icon scaled up).
-- **Highland cattle painting**: it looks like a watermarked stock preview. Replace it with a licensed copy or drop it.
+Done in the app: **Delete my account** (••• menu), **open sign-ups** (the guest list only marks family now), the Highland cattle painting removed, and the [privacy policy](privacy.html) and [support](support.html) pages, linked from the ••• menu.
+
+Still to do:
+- **Rules**: paste the new `firestore.rules` and `storage.rules` into the Firebase console and Publish (open sign-ups don't work until you do).
+- **Sign in with Apple**: required by Apple only if the iPhone app offers Google sign-in. It doesn't while `TOMESTEAD_IOS.googleClientId` is empty, so leave that empty for launch, or add Sign in with Apple first.
+- **App Store Connect**: Privacy Policy URL `https://tgoff3492.github.io/Tomestead/privacy.html`, Support URL `https://tgoff3492.github.io/Tomestead/support.html`, App Privacy answers (email address, user content, other user content such as photos, crash data and other diagnostics; all linked to the user, none used for tracking), age rating, category (Books), description, keywords.
+- **Screenshots** for the 6.9″ iPhone, and ideally a crisp 1024 px icon (the current one is the 512 px icon scaled up).
 - Consider a native barcode scanner and haptics, so the app feels clearly native under App Review guideline 4.2.

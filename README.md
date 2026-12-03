@@ -40,7 +40,7 @@ A cozy digital library for every book you've read. Each book you log lands on th
 
 ## Where your data lives
 
-With accounts switched on, each reader's books, goals, trophies, look and cover photos are kept in their own space in Firebase (Google's app backend). Only they can read or change it, and only if their email is on the guest list. A copy also stays in the browser, so the app opens instantly and works offline, then catches up when it's back online. Nothing is uploaded to GitHub.
+With accounts switched on, each reader's books, goals, trophies, look and cover photos are kept in their own space in Firebase (Google's app backend). Only they can read or change it, once they've confirmed their email. A copy also stays in the browser, so the app opens instantly and works offline, then catches up when it's back online. Nothing is uploaded to GitHub.
 
 With accounts switched off (the default), everything is saved only in your browser's storage on the device you use. To find books as you type, covers, summaries and reading suggestions, Tomestead sends what you type, each book's title and author (or ISBN) (and, for suggestions, the subjects and authors you like) to Open Library's public search. Scanning a barcode uses your camera only on your device; on phones without a built-in barcode reader (iPhone), Tomestead uses the reader that ships with the app (in `vendor/`), so nothing is downloaded from other sites. Cover photos you add yourself stay on your device and are included in backups. To move your library to another device, use **Back up my library** from the ••• menu, then **Restore from backup** on the other device.
 
@@ -67,7 +67,7 @@ vendor/               bundled barcode reader for phones without one (barcode-det
 yearreview.js         year in review
 share.js              share pictures (Year in review, goals reached)
 covers.js             cover art and summaries (Open Library) and your own cover photos
-sync.js               sign-in, the guest list, and syncing with Firebase
+sync.js               sign-in, deleting an account, and syncing with Firebase
 firebase-config.js    your Firebase project settings (null = accounts off)
 firestore.rules       database security rules (paste into the Firebase console)
 storage.rules         cover photo security rules (paste into the Firebase console)

@@ -1,4 +1,4 @@
-/* Tomestead accounts: sign-in, the invite list, and a cloud copy of each
+/* Tomestead accounts: sign-in, account deletion, and a cloud copy of each
    library (Firebase). Stays switched off until firebase-config.js is filled in,
    and then the app works exactly as before: everything in this browser only.
 
@@ -114,21 +114,12 @@
           <button type="button" class="btn btn-ghost" data-g="resend">Send it again</button>
         </div>
         <p class="gate-links"><button type="button" class="linkish" data-g="signout">Use a different account</button></p>`;
-    } else if (view === 'uninvited') {
-      body.innerHTML = `
-        <h2 class="gate-h">This library is invite-only</h2>
-        <p class="gate-msg">You’re signed in as <strong>${esc(opts.email)}</strong>, but that email isn’t on the guest list yet. Ask whoever shared Tomestead with you to add it, then tap Try again.</p>
-        ${err}
-        <div class="actions center">
-          <button type="button" class="btn btn-ink" data-g="recheck">Try again</button>
-        </div>
-        <p class="gate-links"><button type="button" class="linkish" data-g="signout">Use a different account</button></p>`;
     } else if (view === 'offline') {
       body.innerHTML = `
         <p class="gate-msg">${esc(opts.text || 'Connect to the internet to sign in.')}</p>
         <div class="actions center"><button type="button" class="btn btn-ink" data-g="reload">Try again</button></div>`;
     }
-    const first = body.querySelector('.form-error') ? body.querySelector('#gEmail, #gPass') : body.querySelector('[data-g="google"], #gEmail, [data-g="verified"], [data-g="recheck"]');
+    const first = body.querySelector('.form-error') ? body.querySelector('#gEmail, #gPass') : body.querySelector('[data-g="google"], #gEmail, [data-g="verified"]');
     if (first && opts.focus !== false) setTimeout(() => first.focus(), 30);
   }
   function hide() {
@@ -166,6 +157,7 @@
   let hooks = null;
   let ready = false;
   let family = false;   // on the guest list with family: true (see the family paintings)
+  let leaving = false;  // deleting the account: nothing more goes up to the cloud
 
   async function load() {
     const [App, A, F, S] = await Promise.all(['app', 'auth', 'firestore', 'storage'].map(n => import(`${SDK}firebase-${n}.js`)));
@@ -195,22 +187,26 @@
     fb.A.onAuthStateChanged(fb.auth, (u) => { onUser(u).catch(e => console.warn('Tomestead:', e)); });
   }
 
-  async function invited(u) {
-    // true / false, or null when we can't tell (offline)
+  async function checkFamily(u) {
+    // Anyone with a confirmed email can use Tomestead. The guest list (invites/<email>) now only
+    // marks family (family: true), who share the family paintings and shelves.
+    // true when checked, or null when we can't tell (offline)
     const email = String(u.email || '').toLowerCase();
-    if (!email) return false;
+    family = false;
+    if (!email) return true;
     try {
       const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'invites', email));
-      family = snap.exists() && (snap.data() || {}).family === true;   // shares the family paintings
-      return snap.exists();
+      family = snap.exists() && (snap.data() || {}).family === true;
+      return true;
     } catch (e) {
-      if (e && e.code === 'permission-denied') return false;
+      if (e && e.code === 'permission-denied') return true;
       return null;
     }
   }
 
   async function onUser(u) {
     if (!u) {
+      if (leaving) return;   // deleteAccount finishes up and reloads
       user = null;
       if (uid) { ls.del(UID_KEY); location.reload(); return; }   // signed out (or the sign-in expired)
       show('signin');
@@ -221,8 +217,7 @@
       try { await u.reload(); if (u.emailVerified) await u.getIdToken(true); } catch {}
     }
     if (!u.emailVerified) { pendingUser = u; show('verify', { email: u.email }); return; }
-    const ok = await invited(u);
-    if (ok === false) { pendingUser = u; show('uninvited', { email: u.email }); return; }
+    const ok = await checkFamily(u);
     if (ok === null && u.uid !== uid) { show('offline', { text: 'Connect to the internet to finish signing in.' }); return; }
     if (u.uid !== uid) {
       // first sign-in on this device, or someone else's library: start fresh from their copy
@@ -294,9 +289,6 @@
         const u = auth.currentUser;
         if (u) await A.sendEmailVerification(u);
         show('verify', { email: u && u.email, note: 'Sent. It can take a minute to arrive.' });
-      } else if (act === 'recheck') {
-        const u = auth.currentUser;
-        if (u) await onUser(u);
       } else if (act === 'signout') {
         await A.signOut(auth);
         mode = 'signin';
@@ -304,8 +296,74 @@
     } catch (err) {
       const msg = friendly(err);
       if (act === 'google') { if (msg) show('signin', { error: msg }); }
-      else if (pendingUser && act !== 'signout') show(act === 'recheck' ? 'uninvited' : 'verify', { email: pendingUser.email, error: msg });
+      else if (pendingUser && act !== 'signout') show('verify', { email: pendingUser.email, error: msg });
     } finally { busy(false); }
+  }
+
+  // ---------- deleting the account ----------
+  // Removes everything this account keeps in the cloud: its library (users/<uid> and its books),
+  // its cover photos (covers/<uid>/), its family shelf and the family paintings it added, then the
+  // sign-in itself, and finally this device's copy. Feedback and error reports can't be read back
+  // from the app (see the rules), so the privacy policy says they're removed on request.
+  const usesPassword = () => !!(fb && fb.auth.currentUser
+    && (fb.auth.currentUser.providerData || []).some((p) => p && p.providerId === 'password'));
+  async function deleteAccount(password) {
+    const u = fb && fb.auth.currentUser;
+    if (!user || !u) throw Object.assign(new Error('Sign in first.'), { code: 'tomestead/signed-out' });
+    const { A, F, S, db, storage } = fb;
+    // Firebase deletes a sign-in only if it was used in the last few minutes, so confirm it first
+    if (usesPassword()) {
+      if (!password) throw Object.assign(new Error('Enter your password to confirm.'), { code: 'auth/missing-password' });
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, password));
+    } else if (NATIVE.on && NATIVE.googleReady && NATIVE.googleReady()) {
+      await A.reauthenticateWithCredential(u, A.GoogleAuthProvider.credential(await NATIVE.googleIdToken()));
+    } else if (!NATIVE.on) {
+      await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+    }
+    leaving = true;
+    clearTimeout(timer); clearTimeout(shelfTimer);
+    const me = u.uid;
+    try {
+      // the library
+      const snap = await F.getDocs(F.collection(db, 'users', me, 'books'));
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = F.writeBatch(db);
+        snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+      await F.deleteDoc(F.doc(db, 'users', me));
+      // family paintings this account added, and its family shelf
+      if (family) {
+        for (const p of famList.filter((x) => x.by === me && !x.src)) {
+          await F.deleteDoc(F.doc(db, 'familyPaintings', p.id)).catch(() => {});
+          await S.deleteObject(S.ref(storage, `family/${p.id}.jpg`)).catch(() => {});
+        }
+        await F.deleteDoc(F.doc(db, 'familyShelves', me)).catch(() => {});
+      }
+      // cover photos: the ones this device knows about, plus anything else in the folder
+      const paths = new Set((hooks.books() || []).map((b) => b && b.art && b.art.path).filter((p) => typeof p === 'string' && p.startsWith(`covers/${me}/`)));
+      try { (await S.listAll(S.ref(storage, `covers/${me}`))).items.forEach((r) => paths.add(r.fullPath)); } catch {}
+      await Promise.all([...paths].map((p) => S.deleteObject(S.ref(storage, p)).catch(() => {})));
+      // and the sign-in
+      await A.deleteUser(u);
+    } catch (e) {
+      // stopped part-way: send this device's whole copy up again so nothing is lost
+      leaving = false;
+      state = { books: {}, settings: null };
+      saveState();
+      schedule();
+      throw e;
+    }
+    // this device's copy of the library and everything else kept for this account
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('tomestead.') && k.endsWith(':' + me)) localStorage.removeItem(k);
+      }
+    } catch {}
+    ls.del(UID_KEY);
+    try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch {}
+    location.reload();
   }
 
   async function signOut() {
@@ -341,6 +399,7 @@
   }
 
   function onBooks(snap) {
+    if (leaving) return;   // deleting the account: keep this device's copy until it's done
     const local = new Map(hooks.books().map(b => [b.id, b]));
     const dirty = (id) => {
       const b = local.get(id);
@@ -387,6 +446,7 @@
 
   function settingsNow() { return plain(hooks.settings()); }
   function onSettings(snap) {
+    if (leaving) return;
     if (snap.metadata.hasPendingWrites) return;
     const remote = snap.exists() ? (snap.data().settings || null) : null;
     if (!remote) {
@@ -416,7 +476,7 @@
   }
   function flush() {
     clearTimeout(timer);
-    if (!user || !fb || !ready) return;
+    if (!user || !fb || !ready || leaving) return;
     const { F, db } = fb;
     // books
     const ops = [];
@@ -590,7 +650,7 @@
   function publishShelf(now) {
     clearTimeout(shelfTimer);
     if (!now) { shelfTimer = setTimeout(() => publishShelf(true), 6000); return; }
-    if (!user || !fb || !family || !ready) return;
+    if (!user || !fb || !family || !ready || leaving) return;
     const { F } = fb;
     const f = (hooks.family && hooks.family()) || {};
     const ref = F.doc(fb.db, 'familyShelves', user.uid);
@@ -693,7 +753,7 @@
   const pendingNotes = () => { try { const a = JSON.parse(ls.get(NOTES_KEY)); return Array.isArray(a) ? a : []; } catch { return []; } };
   const keepNotes = (a) => (a.length ? ls.set(NOTES_KEY, JSON.stringify(a.slice(-30))) : ls.del(NOTES_KEY));
   async function sendNote(kind, data) {
-    if (!user || !fb) return false;
+    if (!user || !fb || leaving) return false;
     const { F } = fb;
     await F.addDoc(F.collection(fb.db, kind), { ...plain({ ...data, uid: user.uid, email: user.email || '' }), at: F.serverTimestamp() });
     return true;
@@ -736,6 +796,8 @@
     signedIn: () => !!user,
     email: () => (user && user.email) || '',
     signOut,
+    deleteAccount,
+    usesPassword,
     uploadCover,
     removeCover,
     isFamily: () => !!user && family,

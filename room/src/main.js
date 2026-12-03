@@ -223,7 +223,7 @@ const texLoader = new THREE.TextureLoader();
 // Two frames (Poly Haven's Fancy Picture Frame 01): over the fireplace and in the reading corner.
 // Each can hold any of these (room/tex/paintings/), a picture of your own (kept on that device), or a
 // family painting ('fam:<id>': shared only between family accounts, from HOST.familyPainting).
-const PAINTINGS = ['golden_hills', 'mountain_path', 'misty_pines', 'winter_wood', 'lake_dawn', 'evening_water', 'forest_cliffs', 'pastoral', 'highland'];
+const PAINTINGS = ['golden_hills', 'mountain_path', 'misty_pines', 'winter_wood', 'lake_dawn', 'evening_water', 'forest_cliffs', 'pastoral'];
 const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines' };
 const canvasMats = {};
 const paintChoice = (slot) => {
@@ -1999,7 +1999,7 @@ function buildFireplace(MOD) {
     if (cs) placeModel(cs, X + 0.2, MT, Z + sz * 0.78, 0, 1.15);     // (left unlit: nothing burns on a shelf)
   }
   const vase = placeModel(MOD.vase, X + 0.19, MT, Z - 0.42, 0.3, 0.45);
-  // a big painting over the mantel: Highland cattle on the moor, in the ornate gilt frame
+  // a big painting over the mantel, in the ornate gilt frame
   let art = null;
   if (MOD.painting) {
     art = MOD.painting.clone(true);

@@ -1,14 +1,18 @@
 // Tomestead: who can upload cover photos (Cloud Storage).
 // Paste this into Firebase console → Storage → Rules, then Publish.
 // (The first time, the console asks to let Storage rules check Firestore. Allow it:
-// that's how the guest list is checked here.)
+// that's how family is checked here. Everyone else only needs a confirmed email.)
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    function reader() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
     function family() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
+      return reader()
+        && firestore.exists(/databases/(default)/documents/invites/$(request.auth.token.email.lower()))
         && firestore.get(/databases/(default)/documents/invites/$(request.auth.token.email.lower())).data.get('family', false) == true;
     }
 
@@ -18,7 +22,6 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.auth.token.email_verified == true
-        && firestore.exists(/databases/(default)/documents/invites/$(request.auth.token.email.lower()))
         && request.resource.size < 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
@@ -35,12 +38,10 @@ service firebase.storage {
     }
 
     // catalog/<isbn>.jpg: a cover a reader photographed, shared with every reader through the catalog.
-    // Anyone invited can see them; a new one can be added, never replaced or removed from the app.
+    // Any reader can see them; a new one can be added, never replaced or removed from the app.
     match /catalog/{file} {
-      allow read: if request.auth != null && request.auth.token.email_verified == true
-        && firestore.exists(/databases/(default)/documents/invites/$(request.auth.token.email.lower()));
-      allow create: if request.auth != null && request.auth.token.email_verified == true
-        && firestore.exists(/databases/(default)/documents/invites/$(request.auth.token.email.lower()))
+      allow read: if reader();
+      allow create: if reader()
         && request.resource.metadata.by == request.auth.uid
         && request.resource.size < 1024 * 1024
         && request.resource.contentType.matches('image/.*');
