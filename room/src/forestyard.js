@@ -88,8 +88,8 @@ export function buildForestYard(K, dims, tier, ground) {
 
   const lambert = (o) => own(new THREE.MeshLambertMaterial(o));   // (matte, and far cheaper to draw than the room's materials)
   // ---- the porch and the walk up to it ----
-  // iron lanterns on short posts along the walk, and a taller pair at the top of the steps; after dark
-  // their glass glows and each throws a little warm pool on the ground (one real light for the porch)
+  // iron lanterns on short posts along the walk; after dark their glass glows and each throws a
+  // little warm pool on the ground
   const iron = own(std({ color: '#2b2724', roughness: 0.55, metalness: 0.5 }));
   const glassM = own(new THREE.MeshStandardMaterial({ color: '#4a3a28', emissive: '#ffb45e', emissiveIntensity: 0, roughness: 0.2, transparent: true, opacity: 0.85 }));
   const glowM = own(new THREE.SpriteMaterial({ map: K.glowTex, color: '#ffb060', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
@@ -115,50 +115,15 @@ export function buildForestYard(K, dims, tier, ground) {
     const q = p.clone().addScaledVector(side, (i % 2 ? -1 : 1) * 0.92);
     lantern(q.x, q.z, Y0, 0.48, 0.85);
   });
-  // a taller pair on the porch either side of the steps
-  for (const sx of [-1, 1]) lantern(stepX + sx * 0.85, PZ1 - 0.12, 0, 0.85, 1.15);
-  const porchLight = new THREE.PointLight('#ffb468', 0, 5.5, 2); porchLight.position.set(stepX, 1.15, PZ1 - 0.1); G.add(porchLight);
   m(mergeGeometries(ironParts), iron, 0, 0, 0); ironParts.forEach((x) => x.dispose());
   m(mergeGeometries(glassParts), glassM, 0, 0, 0); glassParts.forEach((x) => x.dispose());
-
-  // a rocking chair on the porch with a plaid blanket over it, and a little table with a mug of cocoa
-  {
-    const wood = lambert({ color: '#7a5232' });
-    const plaidT = tex(128, 128, (x, w, h) => {
-      x.fillStyle = '#8e1c22'; x.fillRect(0, 0, w, h);
-      x.fillStyle = 'rgba(20,40,28,.55)'; for (let i = 0; i < 4; i++) { x.fillRect(i * 32 + 8, 0, 12, h); x.fillRect(0, i * 32 + 8, w, 12); }
-      x.fillStyle = 'rgba(240,220,170,.6)'; for (let i = 0; i < 4; i++) { x.fillRect(i * 32 + 24, 0, 2, h); x.fillRect(0, i * 32 + 24, w, 2); }
-    }, [1, 1]);
-    const plaid = lambert({ map: plaidT });
-    const C = new THREE.Group(); C.position.set(stepX + 1.75, 0, (PZ0 + PZ1) / 2 + 0.05); C.rotation.y = -0.45; G.add(C);
-    const bx = (w, h, d, x, y, z, mat = wood, rx = 0) => { const o = new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), mat); o.position.set(x, y, z); o.rotation.x = rx; C.add(o); return o; };
-    bx(0.46, 0.04, 0.44, 0, 0.44, 0);                                                   // seat
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(0.035, 0.38, 0.035, sx * 0.2, 0.26, sz * 0.18);   // legs
-    const rock = new THREE.TorusGeometry(1.1, 0.018, 6, 28, 0.72); rock.rotateZ(-Math.PI / 2 - 0.36); rock.rotateY(Math.PI / 2);
-    for (const sx of [-1, 1]) { const o = new THREE.Mesh(own(rock), wood); o.position.set(sx * 0.2, 1.1 + 0.06, 0); C.add(o); }   // rockers
-    for (const sx of [-1, 1]) bx(0.035, 0.7, 0.035, sx * 0.21, 0.78, -0.24, wood, -0.14);   // back uprights
-    for (let k = 0; k < 5; k++) bx(0.045, 0.5, 0.015, -0.14 + k * 0.07, 0.76, -0.235, wood, -0.14);   // back spindles
-    bx(0.48, 0.06, 0.035, 0, 1.12, -0.29, wood, -0.14);                                  // top rail
-    for (const sx of [-1, 1]) { bx(0.05, 0.03, 0.46, sx * 0.25, 0.66, 0.0); bx(0.03, 0.22, 0.03, sx * 0.25, 0.55, 0.19); }   // arms
-    bx(0.38, 0.5, 0.025, 0, 0.8, -0.2, plaid, -0.14);                                     // blanket over the back
-    bx(0.4, 0.03, 0.3, 0, 0.475, 0.0, plaid);                                             // and folded on the seat
-    bx(0.36, 0.2, 0.02, 0, 0.38, 0.22, plaid);                                            // hanging over the front
-    // the side table and a mug
-    const T = new THREE.Group(); T.position.set(0.5, 0, 0.05); C.add(T);
-    const cyl = (rt, rb, h, y, mat, seg = 20) => { const o = new THREE.Mesh(own(new THREE.CylinderGeometry(rt, rb, h, seg)), mat); o.position.y = y; T.add(o); return o; };
-    cyl(0.17, 0.17, 0.03, 0.5, wood); cyl(0.025, 0.03, 0.48, 0.25, wood); cyl(0.12, 0.13, 0.025, 0.012, wood);
-    const mugM = lambert({ color: '#b8292f' });
-    const mug = cyl(0.035, 0.032, 0.085, 0.557, mugM); mug.position.x = 0.03;
-    const handle = new THREE.Mesh(own(new THREE.TorusGeometry(0.022, 0.007, 6, 12)), mugM); handle.position.set(0.07, 0.56, 0); T.add(handle);
-    const cocoa = cyl(0.03, 0.03, 0.002, 0.598, lambert({ color: '#4a2a18' })); cocoa.position.x = 0.03;
-  }
 
   // a mailbox where the walk leaves the clearing; its red flag goes up when today's Paper is waiting
   let flag = null;
   {
     const t = tier === 'study' ? 0.11 : 0.09, p = curve.getPointAt(t), tg = curve.getTangentAt(t), side = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
     const q = p.clone().addScaledVector(side, -1.2);
-    const MB = new THREE.Group(); MB.position.set(q.x, Y0, q.z); MB.rotation.y = Math.atan2(side.x, side.z); G.add(MB);
+    const MB = new THREE.Group(); MB.position.set(q.x, Y0, q.z); MB.rotation.y = 0; G.add(MB);   // faces the front, the same way as the house
     const post = lambert({ color: '#5a4030' }), box = own(std({ color: '#2f4a3a', roughness: 0.5, metalness: 0.3 }));
     const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(own(geo), mat); o.position.set(x, y, z); o.userData.station = 'paper'; MB.add(o); return o; };
     add(new THREE.BoxGeometry(0.08, 1.0, 0.08), post, 0, 0.5, 0);
@@ -396,7 +361,7 @@ export function buildForestYard(K, dims, tier, ground) {
       this.setLook(this.mode || 'day');
     },
     setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#aab6d2' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night';
-      const n = mode === 'night'; glassM.emissiveIntensity = n ? 2.4 : 0; glassM.color.set(n ? '#ffe2a8' : '#4a3a28'); glowM.opacity = n ? 0.9 : 0; poolM.opacity = n ? 0.45 : 0; glows.forEach((g) => { g.visible = n; }); porchLight.intensity = n ? 5 : 0; },
+      const n = mode === 'night'; glassM.emissiveIntensity = n ? 2.4 : 0; glassM.color.set(n ? '#ffe2a8' : '#4a3a28'); glowM.opacity = n ? 0.9 : 0; poolM.opacity = n ? 0.45 : 0; glows.forEach((g) => { g.visible = n; }); },
     // the mailbox flag: up while today's Paper is waiting
     setMail(up) { if (!flag) return; flag.rotation.x = up ? 0 : -Math.PI / 2; flag.updateMatrix(); flag.updateMatrixWorld(true); },
     dispose() { K.scene.remove(G); geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); texs.forEach((x) => x.dispose()); },
