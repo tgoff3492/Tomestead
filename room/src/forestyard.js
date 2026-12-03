@@ -204,11 +204,14 @@ export function buildForestYard(K, dims, tier, ground) {
     // (where he's seen from the dollhouse view)
     snowman(-7.2, -3.0, 1.03, 1.15);
     snowman(PX1 + 1.5, zF - 1.2, 0.6, 1.1);
-    // a wooden sled leaning by the porch steps
-    const sled = new THREE.Group(); sled.position.set(stepX - 1.15, Y0, PZ1 + 0.55); sled.rotation.set(-1.15, -0.4, 0); W.add(sled);
+    // a wooden sled left out on the snow by the path, runners curled up at the front
+    const sled = new THREE.Group(); sled.position.set(stepX - 1.55, Y0 - 0.33, PZ1 + 1.0); sled.rotation.set(0, 0.75, 0); W.add(sled);
     const slat = lambert({ color: '#8a5a32' }), runner = lambert({ color: '#7a1d24' });
     for (let k = 0; k < 4; k++) { const sl = new THREE.Mesh(own(new THREE.BoxGeometry(0.09, 0.02, 0.85)), slat); sl.position.set(-0.15 + k * 0.1, 0.42, 0); sled.add(sl); }
     for (const sx of [-1, 1]) { const ru = new THREE.Mesh(own(new THREE.BoxGeometry(0.03, 0.06, 0.95)), runner); ru.position.set(sx * 0.17, 0.38, 0.02); sled.add(ru); }
+    const curlG = new THREE.TorusGeometry(0.075, 0.016, 6, 14, Math.PI); curlG.rotateZ(-Math.PI / 2); curlG.rotateY(-Math.PI / 2);
+    for (const sx of [-1, 1]) { const cu = new THREE.Mesh(own(curlG), runner); cu.position.set(sx * 0.17, 0.425, 0.47); sled.add(cu); }
+    for (const z of [-0.3, 0.3]) { const cb = new THREE.Mesh(own(new THREE.BoxGeometry(0.4, 0.025, 0.05)), slat); cb.position.set(0, 0.405, z); sled.add(cb); }
     W.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     return W;
   }
