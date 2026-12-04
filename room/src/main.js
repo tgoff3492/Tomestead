@@ -14,6 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
+import { fuseStill } from './fuse.js';
 import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, doorWreath, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
@@ -938,6 +939,7 @@ function applySeason() {
     G.add(windowWinter({ x: -3.13, yTop: W.y1, yBot: W.y0, z0: W.z0, z1: W.z1 }));
   }
   G.traverse((o) => { o.userData.dyn = true; if (o.isMesh) { o.castShadow = o.castShadow !== false; o.receiveShadow = true; } });
+  fuseStill(G);     // (hundreds of little pieces → a few dozen meshes, so the room stays smooth)
   // snow, petals, leaves or fireflies drifting past outside (and all round the house from the dollhouse)
   const kind = { winter: 'snow', spring: 'petals', autumn: 'leaves', summer: 'fireflies' }[season];
   if (world.drift) { scene.remove(world.drift.pts); world.drift = null; }
@@ -4858,6 +4860,7 @@ async function warmUp() {
 function frame(now) {
   requestAnimationFrame(frame);
   if (!active) return;
+  if (refreshLater && !(tween && tween.intro)) refresh();
   const busy = !!tween || !!drag || !!turning || (outBook && outBook.phase !== 'desk' && outBook.phase !== 'held') || !!cam.vx || Math.abs(cam.vyaw) + Math.abs(cam.vpitch) > 1e-4 || now < activeUntil;
   // when nothing is moving, only the dust and candles drift: 30 frames a second is plenty
   if (!busy && now - lastRender < (settled ? 66 : 32)) return;   // reading mode: the fire still flickers, at 15 fps
@@ -4934,8 +4937,12 @@ const cupSig = () => JSON.stringify(lib.trophies || {});
 const deskSig = () => JSON.stringify(lib.theme.tableItems || null);
 let lastSig = '', lastPaint = '', lastCups = '', lastDesk = '', lastWood = '', lastVine = '';
 // the app calls this after anything changes (a book added or edited, settings, a sync)
+let refreshLater = false;
 function refresh() {
   if (!HOST || !world) return;
+  // a sync landing during the opening glide waits until it's done (re-shelving mid-glide made it jerk)
+  if (tween && tween.intro) { refreshLater = true; return; }
+  refreshLater = false;
   lib = fromHost();
   const sig = libSig();
   if (sig !== lastSig) {
@@ -5080,10 +5087,11 @@ function setActive(on) {
     veil.addEventListener('pointerup', () => { clearTimeout(t); done(); }, { once: true });
   });
   if (Q) Q.seen();
-  if (intro) {
-    await Promise.race([groundTex.ready || Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]);
-    await warmUp();
-  }
+  // whatever was still on its way (the woods' textures, the shelf trinkets, the author portraits) gets
+  // its shaders and textures readied too before the first move, rather than in the middle of it
+  const settledIn = [groundTex.ready, world.books.dressed, world.portraitsReady].map((p) => Promise.resolve(p).catch(() => {}));
+  await Promise.race([Promise.all(settledIn), new Promise((r) => setTimeout(r, 2500))]);
+  await warmUp();
   requestAnimationFrame(() => {
     veil.classList.add('gone');
     setTimeout(() => veil.remove(), 1400);

@@ -1,4 +1,5 @@
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { fuseStill } from './fuse.js';
 /* Tomestead · the dollhouse in the pine forest: what the room stands on when you see it from outside.
    A stone foundation, a plain wooden porch deck across the open front with three steps down, and a
    gravel path with stone edging that leaves the steps head-on and bends away through the ferns. It's
@@ -277,6 +278,7 @@ export function buildForestYard(K, dims, tier, ground) {
     // snow on the lantern roofs and the mailbox
     for (const [x, y, z, w, ry = 0] of caps) { const o = new THREE.Mesh(soft(w, w > 0.15 ? 0.48 : w, 0.035), snowM); o.position.set(x, y, z); o.rotation.y = ry; W.add(o); }
     W.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    fuseStill(W);     // (one mesh per material: dozens of little pieces cost a draw call each)
     return W;
   }
 
