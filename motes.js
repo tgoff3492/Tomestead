@@ -86,7 +86,8 @@
     if (now - last < 33) return;                       // ~30 fps is plenty for dust
     const dt = Math.min(.1, (now - last) / 1000);
     last = now;
-    if (document.hidden || html.classList.contains('reading')) return;
+    // (the reading room has dust of its own and hides this canvas: don't spend frames drawing it)
+    if (document.hidden || html.classList.contains('reading') || html.classList.contains('room-mode')) return;
     const day = mode === 'day';
     const cap = day ? 16 : 10;
     if (now > nextSpawn && motes.length < cap) {
