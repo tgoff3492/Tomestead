@@ -1469,7 +1469,7 @@
 
   // ---------- paintings in the 3D room (room/tex/paintings/; the room draws them) ----------
   const PAINTINGS = [['golden_hills', 'Golden hills'], ['mountain_path', 'Mountain path'], ['misty_pines', 'Misty pines'], ['winter_wood', 'Winter wood'],
-    ['lake_dawn', 'Lake at dawn'], ['evening_water', 'Evening water'], ['forest_cliffs', 'Forest cliffs'], ['pastoral', 'Pastoral (oil)'], ['highland', 'Highland cattle']];
+    ['lake_dawn', 'Lake at dawn'], ['evening_water', 'Evening water'], ['forest_cliffs', 'Forest cliffs'], ['pastoral', 'Pastoral (oil)']];
   const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines' };
   let paintFor = 'mantel';
   const famHas = (id) => typeof id === 'string' && id.startsWith('fam:') && Sync.familyPaintings && Sync.familyPaintings().some(f => 'fam:' + f.id === id);
@@ -3225,6 +3225,39 @@
     });
     ['#fWhy', '#asWhy'].forEach(id => $(id).addEventListener('input', renderWhyChips));
     $('#signOutBtn').addEventListener('click', () => { more.open = false; Sync.signOut(); });
+    $('#deleteAcctBtn').addEventListener('click', () => {
+      more.open = false;
+      const pw = Sync.usesPassword();
+      $('#delPassField').hidden = !pw;
+      $('#delPass').value = '';
+      $('#delError').hidden = true;
+      $('#delGo').disabled = false;
+      $('#delGo').textContent = 'Delete everything';
+      $('#deleteDialog').showModal();
+      if (pw) setTimeout(() => $('#delPass').focus(), 30);
+    });
+    $('#deleteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#delError');
+      err.hidden = true;
+      $('#delGo').disabled = true;
+      $('#delGo').textContent = 'Deleting…';
+      try {
+        await Sync.deleteAccount($('#delPass').value);   // reloads the app when it's done
+      } catch (x) {
+        const c = (x && x.code) || '';
+        err.textContent = c === 'auth/missing-password' ? 'Enter your password to confirm.'
+          : (c === 'auth/wrong-password' || c === 'auth/invalid-credential' || c === 'auth/invalid-login-credentials') ? 'That password doesn’t match. Try again.'
+          : c === 'auth/requires-recent-login' ? 'For your safety, sign out, sign back in, then delete your account again.'
+          : (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') ? 'Confirm with Google to delete your account.'
+          : c === 'auth/network-request-failed' ? 'No internet connection. Connect and try again.'
+          : c === 'auth/too-many-requests' ? 'Too many tries in a row. Wait a minute, then try again.'
+          : 'Something went wrong, and your account wasn’t deleted. Please try again.';
+        err.hidden = false;
+        $('#delGo').disabled = false;
+        $('#delGo').textContent = 'Delete everything';
+      }
+    });
     more.addEventListener('toggle', () => {
       // the room's cards sit over everything else; tuck them away while the menu is open
       document.documentElement.classList.toggle('menu-open', more.open);

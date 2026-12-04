@@ -14,6 +14,7 @@ const SKIP = new Set([
   'functions', 'tests', 'lab', 'package.json', 'package-lock.json', 'capacitor.config.json',
   'firebase.json', 'firestore.rules', 'storage.rules', 'README.md', 'SETUP-ACCOUNTS.md', 'IOS-SETUP.md',
   'sw.js', 'manifest.webmanifest', 'native.js',
+  'privacy.html', 'support.html', 'legal.css',   // web pages the app links to
 ]);
 // native.js is copied below, after Capacitor's own script
 // inside room/: only what the browser loads

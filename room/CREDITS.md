@@ -72,7 +72,7 @@ Both frames are Fancy Picture Frame 01. The landscapes are Poly Haven HDRIs (CC0
 | evening_water.webp | Small Harbour Sunset |
 | forest_cliffs.webp | Neurathen Rock Castle |
 
-`pastoral.webp` is the oil painting that comes on Fancy Picture Frame 01's own canvas. `highland.webp` (Highland cattle on the moor) is an image TJ supplied; it looks like a watermarked stock preview, so it's no longer the default: swap in a licensed copy if you keep using it. "Your own picture" is cropped to the frame and kept on that device only.
+`pastoral.webp` is the oil painting that comes on Fancy Picture Frame 01's own canvas. "Your own picture" is cropped to the frame and kept on that device only.
 
 Family paintings (Customize → Paintings, for accounts marked `family: true`) are pictures the family added themselves; they live in Firebase Storage, never in this repo.
 

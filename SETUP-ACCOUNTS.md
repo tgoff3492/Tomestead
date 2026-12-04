@@ -19,14 +19,16 @@ Accounts are switched off until `firebase-config.js` is filled in. Until then To
 
 ## 4. Cover photo storage
 1. Open **Build ▸ Storage ▸ Get started**. Pick a **US** location (`us-central1`, `us-east1` or `us-west1` keeps it in the free tier) and **production mode**.
-2. Open its **Rules** tab, paste in [`storage.rules`](storage.rules), and click **Publish**. If it asks to let Storage rules read Firestore, click **Allow**. That's how the guest list is checked.
+2. Open its **Rules** tab, paste in [`storage.rules`](storage.rules), and click **Publish**. If it asks to let Storage rules read Firestore, click **Allow**. That's how family is checked.
 
-## 5. The guest list
-In **Firestore Database ▸ Data**, click **Start collection** and name it `invites`. For each person:
+## 5. Who can join
+Sign-ups are open: anyone who confirms their email can make an account and keep a library. Each reader's library is private to them.
+
+The guest list now only marks **family** (see "Family paintings" below). In **Firestore Database ▸ Data**, the `invites` collection holds one document per family member:
 - **Document ID:** their email address, all lowercase (for example `jane.doe@gmail.com`)
-- Add one field so the console will save it, such as `name` (string) = `Jane`
+- A field `family` (boolean) = `true`
 
-Only people on this list can save books or photos. To remove someone, delete their document. Their library stays in the database but they can't open it.
+To turn off someone's account, use **Authentication ▸ Users ▸ ⋮ ▸ Disable account**.
 
 ## 6. Connect the app
 1. Click the gear ▸ **Project settings**, scroll to **Your apps**, and click the **</>** (web) icon. Name it `Tomestead` and leave "Firebase Hosting" unchecked.
