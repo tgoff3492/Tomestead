@@ -27,13 +27,13 @@ jobs:
           python3 -m http.server 8080 >/dev/null 2>&1 &
           sleep 2
           cp .github/screenshots/capture.mjs "$RUNNER_TEMP/pw/"
-          OUT="$GITHUB_WORKSPACE/store/screenshots" node "$RUNNER_TEMP/pw/capture.mjs"
+          ONLY=book,house,year OUT="$GITHUB_WORKSPACE/store/screenshots" node "$RUNNER_TEMP/pw/capture.mjs"
       - name: Save them to this branch
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add store
+          git add store/screenshots/*.png
           git commit -m "Screenshots from run ${{ github.run_number }}" || exit 0
           git push
       - uses: actions/upload-artifact@v4

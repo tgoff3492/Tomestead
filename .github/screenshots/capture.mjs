@@ -179,7 +179,9 @@ async function shot(page, name, ink) {
 }
 
 // a fresh phone for each screen, so one slow screen can't hold up the rest
+const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 async function scene(name, light, fn) {
+  if (ONLY.length && name !== 'settle' && !ONLY.includes(name)) return;
   const t0 = Date.now();
   let ctx;
   try {
@@ -210,18 +212,26 @@ await scene('shelf', 'day', async (page) => { await station('shelf')(page); awai
 await scene('book', 'day', async (page) => {
   await openRoom(page); await closeCards(page);
   await page.evaluate(() => window.TomesteadRoom.openBook('smp1'));
+  await page.waitForTimeout(12000);
+  // it comes off the shelf into your hands: open it on the desk
+  await page.getByRole('button', { name: 'Open it' }).click({ timeout: 60000 });
   await page.waitForTimeout(20000);
   await shot(page, '03-open-book', WHITE);
 });
 await scene('desk', 'day', async (page) => { await station('desk')(page); await shot(page, '04-desk', WHITE); });
 await scene('hearth', 'day', async (page) => { await station('hearth')(page); await shot(page, '05-fireside', WHITE); });
 await scene('tome', 'day', async (page) => { await station('tome', 16000)(page); await shot(page, '06-tome', WHITE); });
-await scene('house', 'day', async (page) => { await station('house', 16000)(page); await shot(page, '07-dollhouse', WHITE); });
+await scene('house', 'day', async (page) => {
+  await station('house', 16000)(page);
+  const ok = page.getByRole('button', { name: 'Lovely' });
+  if (await ok.count()) { await ok.first().click(); await page.waitForTimeout(5000); }
+  await shot(page, '07-dollhouse', WHITE);
+});
 await scene('year', 'day', async (page) => {
   await openRoom(page); await closeCards(page);
   await page.evaluate(() => document.getElementById('yearBtn').click()); await page.waitForTimeout(6000);
   await shot(page, '08-year-in-review', INK);
-  await page.mouse.move(220, 600); await page.mouse.wheel(0, 1100);
+  await page.mouse.move(220, 600); await page.mouse.wheel(0, 1000);
   await page.waitForTimeout(2000); await shot(page, '09-year-in-review-2', INK);
 });
 await scene('classic', 'day', async (page) => {
