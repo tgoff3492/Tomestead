@@ -1,0 +1,55 @@
+[warning] THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+state {"station":"room","where":"main","tier":"study","stations":["house","room","shelf","desk","frontdoor","hearth","tome","nook","paper","catview","nookart","case","read","display","authors"],"cam":[1.26,1.74,3.5],"display":true,"pending":[]}
+shot 01-room
+[failed] house: page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[failed] shelf: page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[failed] book: page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[failed] desk: page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[failed] hearth: page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[failed] tome: page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[failed] year: page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[warning] THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+shot 09-add-book
+shot 10-classic-shelf
+shot 11-list
+[warning] THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+shot 12-customize
+[failed] night: page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://localhost:8080/", waiting until "load"
+
