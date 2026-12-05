@@ -123,8 +123,52 @@ async function gutenberg(target) {
   log.push(`demo: ${out.length} books from Project Gutenberg's popular list`);
   return out;
 }
+// Project Gutenberg's own catalog: every work by well-known authors, a few each
+const FAMOUS = ['Austen, Jane', 'Dickens, Charles', 'Brontë, Charlotte', 'Brontë, Emily', 'Brontë, Anne', 'Eliot, George', 'Hardy, Thomas', 'Trollope, Anthony', 'Gaskell, Elizabeth Cleghorn', 'Thackeray, William Makepeace',
+  'Collins, Wilkie', 'Doyle, Arthur Conan', 'Stevenson, Robert Louis', 'Wilde, Oscar', 'Kipling, Rudyard', 'Wells, H. G. (Herbert George)', 'Verne, Jules', 'Dumas, Alexandre', 'Hugo, Victor', 'Tolstoy, Leo',
+  'Dostoyevsky, Fyodor', 'Chekhov, Anton Pavlovich', 'Turgenev, Ivan Sergeevich', 'Twain, Mark', 'Melville, Herman', 'Hawthorne, Nathaniel', 'Poe, Edgar Allan', 'James, Henry', 'Wharton, Edith', 'Alcott, Louisa May',
+  'Montgomery, L. M. (Lucy Maud)', 'Burnett, Frances Hodgson', 'Carroll, Lewis', 'Barrie, J. M. (James Matthew)', 'Grahame, Kenneth', 'Baum, L. Frank (Lyman Frank)', 'Nesbit, E. (Edith)', 'MacDonald, George', 'Kingsley, Charles', 'Andersen, H. C. (Hans Christian)',
+  'Grimm, Jacob', 'Lang, Andrew', 'Scott, Walter', 'Cooper, James Fenimore', 'London, Jack', 'Conrad, Joseph', 'Forster, E. M. (Edward Morgan)', 'Woolf, Virginia', 'Joyce, James', 'Fitzgerald, F. Scott (Francis Scott)',
+  'Cather, Willa', 'Chesterton, G. K. (Gilbert Keith)', 'Buchan, John', 'Haggard, H. Rider (Henry Rider)', 'Burroughs, Edgar Rice', 'Shelley, Mary Wollstonecraft', 'Stoker, Bram', 'Le Fanu, Joseph Sheridan', 'Machen, Arthur', 'Blackwood, Algernon',
+  'Christie, Agatha', 'Sayers, Dorothy L. (Dorothy Leigh)', 'Orczy, Emmuska Orczy, Baroness', 'Sabatini, Rafael', 'Wodehouse, P. G. (Pelham Grenville)', 'Jerome, Jerome K. (Jerome Klapka)', 'Saki', 'Swift, Jonathan', 'Defoe, Daniel', 'Fielding, Henry',
+  'Sterne, Laurence', 'Richardson, Samuel', 'Goldsmith, Oliver', 'Cervantes Saavedra, Miguel de', 'Flaubert, Gustave', 'Balzac, Honoré de', 'Zola, Émile', 'Maupassant, Guy de', 'Goethe, Johann Wolfgang von', 'Homer',
+  'Plato', 'Aristotle', 'Marcus Aurelius, Emperor of Rome', 'Thoreau, Henry David', 'Emerson, Ralph Waldo', 'Darwin, Charles', 'Whitman, Walt', 'Dickinson, Emily', 'Keats, John', 'Shakespeare, William',
+  'Milton, John', 'Dante Alighieri', 'Bunyan, John', 'Kafka, Franz', 'Gogol, Nikolai Vasilevich', 'Pushkin, Aleksandr Sergeevich', 'Burnett, Frances Hodgson', 'Potter, Beatrix', 'Sewell, Anna', 'Spyri, Johanna'];
+function csvRows(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c;
+  }
+  return rows;
+}
+async function gutenbergCatalog(target) {
+  let text = '';
+  for (let t = 0; t < 3 && !text; t++) { try { const r = await fetch('https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv', { signal: AbortSignal.timeout(120000) }); if (r.ok) text = await r.text(); } catch (e) { log.push('catalog: ' + e.message); } }
+  if (!text) return [];
+  const rows = csvRows(text), head = rows.shift(), col = (n) => head.indexOf(n);
+  const [cT, cTi, cL, cA, cS, cB] = ['Type', 'Title', 'Language', 'Authors', 'Subjects', 'Bookshelves'].map(col);
+  const per = {}, out = [];
+  for (const r of rows) {
+    if (r[cT] !== 'Text' || r[cL] !== 'en') continue;
+    const auth = String(r[cA] || '').split(';')[0].trim();
+    const who = FAMOUS.find((f) => auth.startsWith(f)); if (!who) continue;
+    if ((per[who] = (per[who] || 0) + 1) > 14) continue;
+    const name = who.replace(/\s*\(.*?\)\s*/g, ' ').replace(/, Emperor of Rome|, Baroness$/, '').split(', ').reverse().join(' ').replace(/\s+/g, ' ').trim().replace('Orczy Emmuska Orczy', 'Baroness Orczy');
+    const title = String(r[cTi] || '').split(/[:;\r\n]| — /)[0].replace(/\s+/g, ' ').trim();
+    if (!title || title.length > 44 || /vol\.|volume|complete|works of|index|\bpart \d|\b(I|II|III|IV|V|VI)\.?$|letters|selections|collection|\bthe works\b/i.test(title)) continue;
+    const about = (r[cS] || '') + ' | ' + (r[cB] || '');
+    out.push({ title, author: name, genre: (GENRES.find(([re]) => re.test(about)) || [0, 'Classics'])[1] });
+  }
+  // mix the authors, so a bookcase isn't one author's shelf
+  out.sort((a, b) => hash(a.title) - hash(b.title));
+  log.push(`demo: ${out.length} books from Project Gutenberg's catalog`);
+  return out.slice(0, target);
+}
 async function demoLibrary() {
-  const extra = await gutenberg(700);
+  let extra = await gutenbergCatalog(900);
+  if (extra.length < 300) extra = extra.concat(await gutenberg(700));
   const seen = new Set(BOOKS.map((b) => b.title.toLowerCase()));
   const books = BOOKS.map((b) => ({ ...b }));
   let i = 0;
@@ -132,7 +176,7 @@ async function demoLibrary() {
     const k = e.title.toLowerCase(); if (seen.has(k)) continue; seen.add(k);
     const h = hash(e.title + e.author), yr = Y - 1 - (h % 6), mo = 1 + ((h >>> 3) % 12), dy = 1 + ((h >>> 7) % 27);
     books.push(Object.assign({ id: 'dmo' + (++i), addedAt: Date.UTC(yr, mo - 1, dy), status: 'read', rating: [3, 3.5, 4, 4, 4.5, 5][(h >>> 11) % 6], finished: `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`, pages: 160 + ((h >>> 13) % 420), genre: e.genre, review: '', color: null }, plain, { title: e.title, author: e.author }));
-    if (books.length >= 640) break;
+    if (books.length >= 820) break;
   }
   // a long reading streak (the hourglass) and a reread (the well-loved copy)
   const wp = books.find((b) => b.title === 'War and Peace');
@@ -278,7 +322,13 @@ await scene('settle', 'day', async (page) => {
 
 const station = (st, wait = 10000) => async (page) => {
   await openRoom(page); await closeCards(page);
-  if (st) { await page.evaluate((st) => window.TomesteadRoom.go(st), st); await page.waitForTimeout(wait); }
+  if (st) {
+    for (let t = 0; t < 3; t++) {
+      await page.evaluate((st) => window.TomesteadRoom.go(st), st); await page.waitForTimeout(wait);
+      if (await page.evaluate((st) => window.TomesteadRoom.state().station === st, st)) break;
+      log.push(`retrying ${st}`);
+    }
+  }
 };
 const WHITE = '#fff', INK = '#2a1d12';
 
@@ -330,7 +380,7 @@ if (wantDemo) {
     SETTLED_DEMO.prefs = st.prefs; SETTLED_DEMO.books = st.books;
     log.push('demo state ' + await page.evaluate(() => JSON.stringify(window.TomesteadRoom.state())));
   }, 'demo');
-  for (const size of ['library', 'hall']) {
+  for (const size of ['library']) {
     DEMO_SIZE = size;
     await scene(`demo-${size}-house`, 'day', async (page) => { await station('house', 16000)(page); log.push(`${size} ` + await page.evaluate(() => JSON.stringify(window.TomesteadRoom.state()))); await shot(page, `20-demo-${size}-whole-room`, WHITE); }, 'demo');
     await scene(`demo-${size}-house-night`, 'night', async (page) => { await station('house', 16000)(page); await shot(page, `21-demo-${size}-whole-room-night`, WHITE); }, 'demo');
