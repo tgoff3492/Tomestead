@@ -95,6 +95,7 @@ const SETTLED = {};
 const seed = (light) => ({
   'tomestead.books.v1': SETTLED.books || JSON.stringify(BOOKS),
   'tomestead.prefs.v1': SETTLED.prefs ? JSON.stringify(Object.assign(JSON.parse(SETTLED.prefs), { theme: Object.assign(JSON.parse(SETTLED.prefs).theme || {}, { light }) })) : JSON.stringify(prefs(light)),
+  'tomestead.otd': new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }),
   'tomestead.intro.mode': 'never', 'tomestead.intro.v2': '1', 'tomestead.tour.v1': '1',
 });
 
@@ -131,6 +132,8 @@ async function newPage(light = 'day') {
   await ctx.route(/room\/room\.js/, async (r) => {
     const res = await r.fetch(); let js = await res.text();
     js = js.replace(/\)<40&&(\w+)>1\?/, ')<0&&$1>1?');
+    // and lets each slow frame move time on fully, so a glide between places ends in a few frames
+    js = js.replace(/Math\.min\((\w+)\?1\/30:\.1,/, 'Math.min($1?.5:.5,');
     r.fulfill({ response: res, body: js, headers: { ...res.headers(), 'content-type': 'application/javascript' } });
   });
   await ctx.addInitScript(({ seed, sb }) => {
@@ -196,7 +199,7 @@ await scene('settle', 'day', async (page) => {
   log.push('state ' + await page.evaluate(() => JSON.stringify(window.TomesteadRoom.state())));
 });
 
-const station = (st, wait = 14000) => async (page) => {
+const station = (st, wait = 10000) => async (page) => {
   await openRoom(page); await closeCards(page);
   if (st) { await page.evaluate((st) => window.TomesteadRoom.go(st), st); await page.waitForTimeout(wait); }
 };
@@ -218,7 +221,7 @@ await scene('year', 'day', async (page) => {
   await openRoom(page); await closeCards(page);
   await page.evaluate(() => document.getElementById('yearBtn').click()); await page.waitForTimeout(6000);
   await shot(page, '08-year-in-review', INK);
-  await page.evaluate(() => { const b = document.getElementById('yrBody'); if (b) b.scrollBy(0, 900); const pg = document.getElementById('yearPage'); if (pg) pg.scrollBy(0, 900); });
+  await page.mouse.move(220, 600); await page.mouse.wheel(0, 1100);
   await page.waitForTimeout(2000); await shot(page, '09-year-in-review-2', INK);
 });
 await scene('classic', 'day', async (page) => {
@@ -229,10 +232,6 @@ await scene('classic', 'day', async (page) => {
 await scene('customize', 'day', async (page) => {
   await openRoom(page); await closeCards(page);
   await page.evaluate(() => document.getElementById('customizeBtn').click()); await page.waitForTimeout(12000); await shot(page, '12-customize', WHITE);
-});
-await scene('add', 'day', async (page) => {
-  await openRoom(page); await closeCards(page);
-  await page.evaluate(() => document.getElementById('addBtn').click()); await page.waitForTimeout(2500); await shot(page, '13-add-book', INK);
 });
 await scene('night', 'night', async (page) => { await station(null)(page); await closeCards(page); await shot(page, '14-room-night', WHITE); });
 await scene('night-hearth', 'night', async (page) => { await station('hearth')(page); await shot(page, '15-fireside-night', WHITE); });
