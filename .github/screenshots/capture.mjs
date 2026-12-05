@@ -91,10 +91,84 @@ const BOOKS = [
 const theme = (light) => ({ v: 2, light, seasons: 'off', wall: 'room', wood: 'oak', vine: 'roses', bookend: 'brass', trinkets: ['pottedplant', 'bookstack', 'compass', 'bust', 'chinavase', 'stonecat'], table: 'walnut', tableItems: ['lamp', 'tea', 'glasses'] });
 const prefs = (light) => ({ view: 'room', roomV1: true, sort: 'added', year: 'all', iosTipDismissed: true, theme: theme(light), goals: { [Y1]: 12, [Y]: 24 }, goalSince: { [Y1]: { since: `${Y1}-01-01`, skip: [] }, [Y]: { since: `${Y}-01-01`, skip: [] } } });
 
-const SETTLED = {};
-const seed = (light) => ({
+const SETTLED = {}, SETTLED_DEMO = {};
+
+// ---------- the demo room: the app's poster child (fully grown, every keepsake, a full library) ----------
+const hash = (str) => { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const GENRES = [
+  [/fantasy|fairy|myth|legend/i, 'Fantasy'], [/science fiction/i, 'Science fiction'], [/detective|mystery|crime|thriller/i, 'Mystery'],
+  [/horror|ghost|gothic|vampire/i, 'Gothic'], [/love stories|romance/i, 'Romance'], [/juvenile|children/i, 'Children’s'],
+  [/travel|voyages|adventure|sea stories/i, 'Adventure'], [/biography|history|memoir/i, 'History'], [/philosophy|psychology|ethics/i, 'Philosophy'],
+  [/natural history|nature|science|botany|zoology/i, 'Nature'], [/poetry|poems/i, 'Poetry'], [/drama|plays/i, 'Drama'],
+];
+async function gutenberg(target) {
+  const out = [];
+  for (let page = 1; out.length < target && page <= 40; page++) {
+    let j = null;
+    for (let t = 0; t < 4 && !j; t++) {
+      try { const r = await fetch(`https://gutendex.com/books/?languages=en&page=${page}`, { signal: AbortSignal.timeout(30000) }); if (r.ok) j = await r.json(); } catch {}
+      if (!j) await new Promise((res) => setTimeout(res, 3000));
+    }
+    if (!j) break;
+    for (const b of j.results || []) {
+      const a = (b.authors || [])[0]; if (!a || !a.name) continue;
+      const author = a.name.replace(/\s*\(.*?\)\s*/g, ' ').split(',').map((x) => x.trim()).filter(Boolean).reverse().join(' ').replace(/\s+/g, ' ').trim();
+      const title = String(b.title || '').split(/[:;\r\n]| — | - /)[0].trim();
+      if (!title || title.length > 48 || /vol\.|volume|complete works|index of|\bpart \d/i.test(title)) continue;
+      const about = [...(b.subjects || []), ...(b.bookshelves || [])].join(' | ');
+      const genre = (GENRES.find(([re]) => re.test(about)) || [0, 'Classics'])[1];
+      out.push({ title, author, genre });
+    }
+  }
+  log.push(`demo: ${out.length} books from Project Gutenberg's popular list`);
+  return out;
+}
+async function demoLibrary() {
+  const extra = await gutenberg(700);
+  const seen = new Set(BOOKS.map((b) => b.title.toLowerCase()));
+  const books = BOOKS.map((b) => ({ ...b }));
+  let i = 0;
+  for (const e of extra) {
+    const k = e.title.toLowerCase(); if (seen.has(k)) continue; seen.add(k);
+    const h = hash(e.title + e.author), yr = Y - 1 - (h % 6), mo = 1 + ((h >>> 3) % 12), dy = 1 + ((h >>> 7) % 27);
+    books.push(Object.assign({ id: 'dmo' + (++i), addedAt: Date.UTC(yr, mo - 1, dy), status: 'read', rating: [3, 3.5, 4, 4, 4.5, 5][(h >>> 11) % 6], finished: `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`, pages: 160 + ((h >>> 13) % 420), genre: e.genre, review: '', color: null }, plain, { title: e.title, author: e.author }));
+    if (books.length >= 640) break;
+  }
+  // a long reading streak (the hourglass) and a reread (the well-loved copy)
+  const wp = books.find((b) => b.title === 'War and Peace');
+  wp.log = Array.from({ length: 45 }, (_, k) => ({ d: daysAgo(44 - k), m: 20 + ((k * 13) % 35), p: 40 + k * 8 }));
+  books.find((b) => b.title === 'Pride and Prejudice').rereads = [`${Y1}-02-10`];
+  books.find((b) => b.title === 'Little Women').finished = `${Y}-12-01`;
+  log.push(`demo: ${books.length} books in all`);
+  return books;
+}
+const ALL_EARNED = ['tome', 'vine', 'cat', 'rug', 'mantel', 'display', 'ottoman', 'authors', 'nook', 'damask', 'roomStudy', 'roomLibrary', 'roomHall'];
+const KEEP_KEYS = ['dragonegg', 'goblets', 'rosecloche', 'key', 'orrery', 'moonrock', 'statue', 'quill', 'globe', 'suitcase', 'spinningwheel', 'chess', 'whale', 'clock', 'chest', 'hourglass', 'seal', 'tome', 'wellworn', `ornament-${Y}`, 'nook-alley', 'nook-shop', 'nook-oak', 'nook-village'];
+const demoPrefs = (light, size) => {
+  const p = prefs(light);
+  p.theme = Object.assign(p.theme, {
+    roomSize: size, trinkets: ['bust', 'chinavase', 'lion', 'compass', 'oillantern', 'pottedplant', 'brassvase', 'horse'],
+    tableItems: ['lamp', 'tea', 'books', 'magnifier', 'watch'],
+  });
+  p.goals = { [Y - 2]: 100, [Y1]: 110, [Y]: 120 };
+  p.goalSince = { [Y - 2]: { since: `${Y - 2}-01-01`, skip: [] }, [Y1]: { since: `${Y1}-01-01`, skip: [] }, [Y]: { since: `${Y}-01-01`, skip: [] } };
+  p.earned = Object.fromEntries(ALL_EARNED.map((k) => [k, { at: `${Y1}-06-01` }]));
+  p.keeps = Object.fromEntries(KEEP_KEYS.map((k) => [k, { at: `${Y1}-06-01`, line: '' }]));
+  return p;
+};
+let DEMO = null;
+const settledPrefs = (src, light, size) => { const p = JSON.parse(src); p.theme = Object.assign(p.theme || {}, { light }, size ? { roomSize: size } : {}); return JSON.stringify(p); };
+const seed = (light, kind) => kind === 'demo' ? ({
+  'tomestead.books.v1': SETTLED_DEMO.books || JSON.stringify(DEMO),
+  'tomestead.prefs.v1': SETTLED_DEMO.prefs ? settledPrefs(SETTLED_DEMO.prefs, light, DEMO_SIZE) : JSON.stringify(demoPrefs(light, DEMO_SIZE)),
+  ...common(),
+}) : ({
   'tomestead.books.v1': SETTLED.books || JSON.stringify(BOOKS),
-  'tomestead.prefs.v1': SETTLED.prefs ? JSON.stringify(Object.assign(JSON.parse(SETTLED.prefs), { theme: Object.assign(JSON.parse(SETTLED.prefs).theme || {}, { light }) })) : JSON.stringify(prefs(light)),
+  'tomestead.prefs.v1': SETTLED.prefs ? settledPrefs(SETTLED.prefs, light) : JSON.stringify(prefs(light)),
+  ...common(),
+});
+let DEMO_SIZE = 'library';
+const common = () => ({
   'tomestead.otd': new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }),
   'tomestead.grow.v1': '1',
   'tomestead.intro.mode': 'never', 'tomestead.intro.v2': '1', 'tomestead.tour.v1': '1',
@@ -115,7 +189,7 @@ const STATUS_BAR = (ink) => `
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const log = [];
 
-async function newPage(light = 'day') {
+async function newPage(light = 'day', kind = 'sample') {
   const ctx = await browser.newContext({
     viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
@@ -145,7 +219,7 @@ async function newPage(light = 'day') {
       document.documentElement.classList.add('native-app');
       document.body.insertAdjacentHTML('beforeend', sb);
     });
-  }, { seed: seed(light), sb: STATUS_BAR(light === 'night' ? '#fff' : '#fff') });
+  }, { seed: seed(light, kind), sb: STATUS_BAR(light === 'night' ? '#fff' : '#fff') });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${m.type()}] ${m.text()}`); });
   page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
@@ -181,12 +255,12 @@ async function shot(page, name, ink) {
 
 // a fresh phone for each screen, so one slow screen can't hold up the rest
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
-async function scene(name, light, fn) {
-  if (ONLY.length && name !== 'settle' && !ONLY.includes(name)) return;
+async function scene(name, light, fn, kind) {
+  if (ONLY.length && name !== 'settle' && !ONLY.some((o) => name === o || name.startsWith(o + '-'))) return;
   const t0 = Date.now();
   let ctx;
   try {
-    const p = await newPage(light); ctx = p.ctx;
+    const p = await newPage(light, kind); ctx = p.ctx;
     await fn(p.page);
   } catch (e) { log.push(`[failed] ${name}: ${e.message.split('\n')[0]}`); }
   if (ctx) await ctx.close().catch(() => {});
@@ -246,6 +320,29 @@ await scene('night', 'night', async (page) => { await station(null)(page); await
 await scene('house-night', 'night', async (page) => { await station('house', 16000)(page); await shot(page, '16-dollhouse-night', WHITE); });
 await scene('desk-night', 'night', async (page) => { await station('desk')(page); await shot(page, '17-desk-night', WHITE); });
 await scene('nook-night', 'night', async (page) => { await station('nook')(page); await shot(page, '18-reading-corner-night', WHITE); });
+// ---------- the demo room ----------
+const wantDemo = !ONLY.length || ONLY.some((n) => n.startsWith('demo'));
+if (wantDemo) {
+  DEMO = await demoLibrary();
+  await scene('settle', 'day', async (page) => {
+    await openRoom(page); await page.waitForTimeout(6000);
+    const st = await page.evaluate(() => ({ prefs: localStorage.getItem('tomestead.prefs.v1'), books: localStorage.getItem('tomestead.books.v1') }));
+    SETTLED_DEMO.prefs = st.prefs; SETTLED_DEMO.books = st.books;
+    log.push('demo state ' + await page.evaluate(() => JSON.stringify(window.TomesteadRoom.state())));
+  }, 'demo');
+  for (const size of ['library', 'hall']) {
+    DEMO_SIZE = size;
+    await scene(`demo-${size}-house`, 'day', async (page) => { await station('house', 16000)(page); log.push(`${size} ` + await page.evaluate(() => JSON.stringify(window.TomesteadRoom.state()))); await shot(page, `20-demo-${size}-whole-room`, WHITE); }, 'demo');
+    await scene(`demo-${size}-house-night`, 'night', async (page) => { await station('house', 16000)(page); await shot(page, `21-demo-${size}-whole-room-night`, WHITE); }, 'demo');
+    await scene(`demo-${size}-inside`, 'day', async (page) => { await station(null)(page); await closeCards(page); await shot(page, `22-demo-${size}-inside`, WHITE); }, 'demo');
+    await scene(`demo-${size}-inside-night`, 'night', async (page) => { await station(null)(page); await closeCards(page); await shot(page, `23-demo-${size}-inside-night`, WHITE); }, 'demo');
+  }
+  DEMO_SIZE = 'library';
+  await scene('demo-shelf', 'day', async (page) => { await station('shelf')(page); await shot(page, '24-demo-shelf', WHITE); }, 'demo');
+  await scene('demo-display', 'night', async (page) => { await station('display')(page); await shot(page, '25-demo-display-night', WHITE); }, 'demo');
+  await scene('demo-desk-night', 'night', async (page) => { await station('desk')(page); await shot(page, '26-demo-desk-night', WHITE); }, 'demo');
+}
+
 await scene('night-hearth', 'night', async (page) => { await station('hearth')(page); await shot(page, '15-fireside-night', WHITE); });
 
 writeFileSync(`${OUT}/log.txt`, log.join('\n') + '\n');

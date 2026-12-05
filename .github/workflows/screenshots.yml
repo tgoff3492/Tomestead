@@ -12,7 +12,7 @@ concurrency: { group: screenshots, cancel-in-progress: true }
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +27,7 @@ jobs:
           python3 -m http.server 8080 >/dev/null 2>&1 &
           sleep 2
           cp .github/screenshots/capture.mjs "$RUNNER_TEMP/pw/"
-          ONLY=house-night,desk-night,nook-night OUT="$GITHUB_WORKSPACE/store/screenshots" node "$RUNNER_TEMP/pw/capture.mjs"
+          ONLY=demo OUT="$GITHUB_WORKSPACE/store/screenshots" node "$RUNNER_TEMP/pw/capture.mjs"
       - name: Save them to this branch
         if: always()
         run: |
