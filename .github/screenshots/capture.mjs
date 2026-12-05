@@ -96,6 +96,7 @@ const seed = (light) => ({
   'tomestead.books.v1': SETTLED.books || JSON.stringify(BOOKS),
   'tomestead.prefs.v1': SETTLED.prefs ? JSON.stringify(Object.assign(JSON.parse(SETTLED.prefs), { theme: Object.assign(JSON.parse(SETTLED.prefs).theme || {}, { light }) })) : JSON.stringify(prefs(light)),
   'tomestead.otd': new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }),
+  'tomestead.grow.v1': '1',
   'tomestead.intro.mode': 'never', 'tomestead.intro.v2': '1', 'tomestead.tour.v1': '1',
 });
 
@@ -223,8 +224,6 @@ await scene('hearth', 'day', async (page) => { await station('hearth')(page); aw
 await scene('tome', 'day', async (page) => { await station('tome', 16000)(page); await shot(page, '06-tome', WHITE); });
 await scene('house', 'day', async (page) => {
   await station('house', 16000)(page);
-  const ok = page.getByRole('button', { name: 'Lovely' });
-  if (await ok.count()) { await ok.first().click(); await page.waitForTimeout(5000); }
   await shot(page, '07-dollhouse', WHITE);
 });
 await scene('year', 'day', async (page) => {

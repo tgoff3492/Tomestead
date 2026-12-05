@@ -27,7 +27,7 @@ jobs:
           python3 -m http.server 8080 >/dev/null 2>&1 &
           sleep 2
           cp .github/screenshots/capture.mjs "$RUNNER_TEMP/pw/"
-          ONLY=book,house,year OUT="$GITHUB_WORKSPACE/store/screenshots" node "$RUNNER_TEMP/pw/capture.mjs"
+          ONLY=house OUT="$GITHUB_WORKSPACE/store/screenshots" node "$RUNNER_TEMP/pw/capture.mjs"
       - name: Save them to this branch
         if: always()
         run: |
