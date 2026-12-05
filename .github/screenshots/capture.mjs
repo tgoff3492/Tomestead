@@ -243,6 +243,9 @@ await scene('customize', 'day', async (page) => {
   await page.evaluate(() => document.getElementById('customizeBtn').click()); await page.waitForTimeout(12000); await shot(page, '12-customize', WHITE);
 });
 await scene('night', 'night', async (page) => { await station(null)(page); await closeCards(page); await shot(page, '14-room-night', WHITE); });
+await scene('house-night', 'night', async (page) => { await station('house', 16000)(page); await shot(page, '16-dollhouse-night', WHITE); });
+await scene('desk-night', 'night', async (page) => { await station('desk')(page); await shot(page, '17-desk-night', WHITE); });
+await scene('nook-night', 'night', async (page) => { await station('nook')(page); await shot(page, '18-reading-corner-night', WHITE); });
 await scene('night-hearth', 'night', async (page) => { await station('hearth')(page); await shot(page, '15-fireside-night', WHITE); });
 
 writeFileSync(`${OUT}/log.txt`, log.join('\n') + '\n');
