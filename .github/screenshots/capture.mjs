@@ -88,12 +88,13 @@ const BOOKS = [
   book({ title: 'Ulysses', author: 'James Joyce', status: 'dnf', pages: 730, progress: 120, stopped: `${Y}-03-30`, stopWhy: 'Not the right year for it' }),
 ];
 
-const theme = (light) => ({ v: 2, light, wall: 'room', wood: 'oak', vine: 'roses', bookend: 'brass', trinkets: ['pottedplant', 'bookstack', 'compass', 'bust', 'chinavase', 'stonecat'], table: 'walnut', tableItems: ['lamp', 'tea', 'glasses'] });
-const prefs = (light) => ({ view: 'room', roomV1: true, sort: 'added', year: 'all', iosTipDismissed: true, theme: theme(light), goals: { [Y1]: 12, [Y]: 24 } });
+const theme = (light) => ({ v: 2, light, seasons: 'off', wall: 'room', wood: 'oak', vine: 'roses', bookend: 'brass', trinkets: ['pottedplant', 'bookstack', 'compass', 'bust', 'chinavase', 'stonecat'], table: 'walnut', tableItems: ['lamp', 'tea', 'glasses'] });
+const prefs = (light) => ({ view: 'room', roomV1: true, sort: 'added', year: 'all', iosTipDismissed: true, theme: theme(light), goals: { [Y1]: 12, [Y]: 24 }, goalSince: { [Y1]: { since: `${Y1}-01-01`, skip: [] }, [Y]: { since: `${Y}-01-01`, skip: [] } } });
 
+const SETTLED = {};
 const seed = (light) => ({
-  'tomestead.books.v1': JSON.stringify(BOOKS),
-  'tomestead.prefs.v1': JSON.stringify(prefs(light)),
+  'tomestead.books.v1': SETTLED.books || JSON.stringify(BOOKS),
+  'tomestead.prefs.v1': SETTLED.prefs ? JSON.stringify(Object.assign(JSON.parse(SETTLED.prefs), { theme: Object.assign(JSON.parse(SETTLED.prefs).theme || {}, { light }) })) : JSON.stringify(prefs(light)),
   'tomestead.intro.mode': 'never', 'tomestead.intro.v2': '1', 'tomestead.tour.v1': '1',
 });
 
@@ -148,16 +149,15 @@ async function newPage(light = 'day') {
 }
 
 async function openRoom(page) {
-  await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.TomesteadRoom && window.TomesteadRoom.state, null, { timeout: 120000 });
+  await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction(() => window.TomesteadRoom && window.TomesteadRoom.state, null, { timeout: 180000 });
   // step past the title card
   for (let i = 0; i < 40; i++) {
-    const veil = await page.$('#veil');
-    if (!veil) break;
+    if (!(await page.$('#veil'))) break;
     await page.mouse.click(220, 600).catch(() => {});
     await page.waitForTimeout(1000);
   }
-  await page.waitForTimeout(6000);
+  await page.waitForTimeout(8000);
 }
 
 const closeCards = (page) => page.evaluate(() => {
@@ -171,51 +171,71 @@ async function shot(page, name, ink) {
     if (sb && ink) { sb.style.color = ink; sb.querySelectorAll('[fill]:not([fill="none"])').forEach((e) => e.setAttribute('fill', ink)); sb.querySelectorAll('[stroke]').forEach((e) => e.setAttribute('stroke', ink)); }
     if (hi && ink) hi.style.background = ink;
   }, ink || null);
-  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await page.screenshot({ path: `${OUT}/${name}.png`, timeout: 240000 });
   log.push(`shot ${name}`);
 }
 
-async function step(name, fn) {
-  try { await fn(); } catch (e) { log.push(`[failed] ${name}: ${e.message}`); }
+// a fresh phone for each screen, so one slow screen can't hold up the rest
+async function scene(name, light, fn) {
+  const t0 = Date.now();
+  let ctx;
+  try {
+    const p = await newPage(light); ctx = p.ctx;
+    await fn(p.page);
+  } catch (e) { log.push(`[failed] ${name}: ${e.message.split('\n')[0]}`); }
+  if (ctx) await ctx.close().catch(() => {});
+  log.push(`${name}: ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 
-const { page } = await newPage('day');
-const goRoom = async (st, wait = 6000) => { await page.evaluate((st) => window.TomesteadRoom.go(st), st); await page.waitForTimeout(wait); };
-const state = () => page.evaluate(() => JSON.stringify(window.TomesteadRoom.state()));
+// first visit: the app takes in what the library has earned (keepsakes, the vine, the cat); clear the
+// welcome-back cards that come with it so the shots show the room as a reader sees it every day after
+await scene('settle', 'day', async (page) => {
+  await openRoom(page);
+  const settled = await page.evaluate(() => ({ prefs: localStorage.getItem('tomestead.prefs.v1'), books: localStorage.getItem('tomestead.books.v1') }));
+  SETTLED.prefs = settled.prefs; SETTLED.books = settled.books;
+  log.push('state ' + await page.evaluate(() => JSON.stringify(window.TomesteadRoom.state())));
+});
 
-await step('room', async () => { await openRoom(page); log.push('state ' + await state()); await shot(page, '01-room'); });
-await step('house', async () => { await closeCards(page); await goRoom('house', 8000); await shot(page, '02-dollhouse'); });
-await step('shelf', async () => { await closeCards(page); await goRoom('shelf', 7000); await shot(page, '03-shelf'); });
-await step('book', async () => {
-  await closeCards(page); await goRoom('room', 4000);
+const station = (st, wait = 14000) => async (page) => {
+  await openRoom(page); await closeCards(page);
+  if (st) { await page.evaluate((st) => window.TomesteadRoom.go(st), st); await page.waitForTimeout(wait); }
+};
+const WHITE = '#fff', INK = '#2a1d12';
+
+await scene('room', 'day', async (page) => { await station(null)(page); await closeCards(page); await page.waitForTimeout(1500); await shot(page, '01-room', WHITE); });
+await scene('shelf', 'day', async (page) => { await station('shelf')(page); await shot(page, '02-shelf', WHITE); });
+await scene('book', 'day', async (page) => {
+  await openRoom(page); await closeCards(page);
   await page.evaluate(() => window.TomesteadRoom.openBook('smp1'));
-  await page.waitForTimeout(12000);
-  await shot(page, '04-open-book');
+  await page.waitForTimeout(20000);
+  await shot(page, '03-open-book', WHITE);
 });
-await step('desk', async () => { await page.keyboard.press('Escape'); await closeCards(page); await page.waitForTimeout(4000); await goRoom('desk', 7000); await shot(page, '05-desk'); });
-await step('hearth', async () => { await closeCards(page); await goRoom('hearth', 7000); await shot(page, '06-fireside'); });
-await step('tome', async () => { await closeCards(page); await goRoom('tome', 8000); await shot(page, '07-tome'); });
-await step('year', async () => { await closeCards(page); await goRoom('room', 3000); await page.evaluate(() => document.getElementById('yearBtn').click()); await page.waitForTimeout(5000); await shot(page, '08-year-in-review'); });
-await step('add', async () => {
-  await page.goto(BASE); await page.waitForTimeout(8000); await closeCards(page);
-  await page.evaluate(() => document.getElementById('addBtn').click()); await page.waitForTimeout(2500); await shot(page, '09-add-book');
+await scene('desk', 'day', async (page) => { await station('desk')(page); await shot(page, '04-desk', WHITE); });
+await scene('hearth', 'day', async (page) => { await station('hearth')(page); await shot(page, '05-fireside', WHITE); });
+await scene('tome', 'day', async (page) => { await station('tome', 16000)(page); await shot(page, '06-tome', WHITE); });
+await scene('house', 'day', async (page) => { await station('house', 16000)(page); await shot(page, '07-dollhouse', WHITE); });
+await scene('year', 'day', async (page) => {
+  await openRoom(page); await closeCards(page);
+  await page.evaluate(() => document.getElementById('yearBtn').click()); await page.waitForTimeout(6000);
+  await shot(page, '08-year-in-review', INK);
+  await page.evaluate(() => { const b = document.getElementById('yrBody'); if (b) b.scrollBy(0, 900); const pg = document.getElementById('yearPage'); if (pg) pg.scrollBy(0, 900); });
+  await page.waitForTimeout(2000); await shot(page, '09-year-in-review-2', INK);
 });
-await step('classic', async () => {
-  await page.keyboard.press('Escape'); await closeCards(page);
-  await page.evaluate(() => document.getElementById('viewClassicBtn').click()); await page.waitForTimeout(5000); await shot(page, '10-classic-shelf');
+await scene('classic', 'day', async (page) => {
+  await openRoom(page); await closeCards(page);
+  await page.evaluate(() => document.getElementById('viewClassicBtn').click()); await page.waitForTimeout(6000); await shot(page, '10-classic-shelf', INK);
+  await page.evaluate(() => document.getElementById('viewListBtn').click()); await page.waitForTimeout(3000); await shot(page, '11-list', INK);
 });
-await step('list', async () => { await page.evaluate(() => document.getElementById('viewListBtn').click()); await page.waitForTimeout(3000); await shot(page, '11-list'); });
-await step('customize', async () => {
-  await page.goto(BASE); await page.waitForTimeout(10000); await closeCards(page);
-  await page.evaluate(() => document.getElementById('customizeBtn').click()); await page.waitForTimeout(8000); await shot(page, '12-customize');
+await scene('customize', 'day', async (page) => {
+  await openRoom(page); await closeCards(page);
+  await page.evaluate(() => document.getElementById('customizeBtn').click()); await page.waitForTimeout(12000); await shot(page, '12-customize', WHITE);
 });
-
-// the room by moonlight
-await step('night', async () => {
-  const { page: p } = await newPage('night');
-  await openRoom(p); await shot(p, '13-room-night');
-  await p.evaluate(() => window.TomesteadRoom.go('hearth')); await p.waitForTimeout(7000); await shot(p, '14-fireside-night');
+await scene('add', 'day', async (page) => {
+  await openRoom(page); await closeCards(page);
+  await page.evaluate(() => document.getElementById('addBtn').click()); await page.waitForTimeout(2500); await shot(page, '13-add-book', INK);
 });
+await scene('night', 'night', async (page) => { await station(null)(page); await closeCards(page); await shot(page, '14-room-night', WHITE); });
+await scene('night-hearth', 'night', async (page) => { await station('hearth')(page); await shot(page, '15-fireside-night', WHITE); });
 
 writeFileSync(`${OUT}/log.txt`, log.join('\n') + '\n');
 console.log(log.join('\n'));
