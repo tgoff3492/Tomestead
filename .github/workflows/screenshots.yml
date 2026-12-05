@@ -1,0 +1,41 @@
+name: App Store screenshots
+# Photographs the app with a sample library at the 6.9-inch iPhone size (1320x2868) and commits the
+# pictures to this branch (store/screenshots/). Runs on every push to the screenshots branch.
+on:
+  push:
+    branches: [screenshots]
+    paths-ignore: ['store/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: screenshots, cancel-in-progress: true }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: Take the screenshots
+        run: |
+          python3 -m http.server 8080 >/dev/null 2>&1 &
+          sleep 2
+          cp .github/screenshots/capture.mjs "$RUNNER_TEMP/pw/"
+          OUT="$GITHUB_WORKSPACE/store/screenshots" node "$RUNNER_TEMP/pw/capture.mjs"
+      - name: Save them to this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add store
+          git commit -m "Screenshots from run ${{ github.run_number }}" || exit 0
+          git push
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: store/screenshots }
