@@ -1690,8 +1690,11 @@
   }
 
   // the same book, however it was typed ("The Hobbit" by J.R.R. Tolkien = "hobbit" by Tolkien)
-  const normTitle = (t) => String(t || '').toLowerCase().replace(/\s*[(:].*$/, '').replace(/^(the|a|an)\s+/, '').replace(/[^a-z0-9]+/g, '');
-  const dupKey = (b) => normTitle(b.title) + '|' + surname(String(b.author || '').split(/\s*(?:&|,| and )\s*/)[0]).replace(/[^a-z]/g, '');
+  // Letters in any script count (Cyrillic and Japanese titles used to reduce to nothing and all match each
+  // other), accents are folded, a trailing "(Series, #1)" is dropped, and a subtitle after ":" is kept.
+  const fold = (s) => String(s || '').normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase();
+  const normTitle = (t) => fold(t).replace(/\s*\(.*$/, '').replace(/^(the|a|an)\s+/, '').replace(/[^\p{L}\p{N}]+/gu, '');
+  const dupKey = (b) => normTitle(b.title) + '|' + fold(surname(String(b.author || '').split(/\s*(?:&|,| and )\s*/)[0])).replace(/[^\p{L}]+/gu, '');
   const findDuplicate = (title, author, except) => { const k = dupKey({ title, author }); return books.find(b => b.id !== except && dupKey(b) === k); };
 
   // ---------- add / edit a book ----------
@@ -3011,7 +3014,12 @@
 
     document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => btn.closest('dialog').close()));
     wireShowcasePicker();
-    document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+    // a tap outside closes a dialog, unless you've typed or changed something in it (use Cancel or Esc then)
+    document.querySelectorAll('dialog').forEach(d => {
+      d.addEventListener('input', () => { d.dataset.dirty = '1'; });
+      d.addEventListener('close', () => { delete d.dataset.dirty; });
+      d.addEventListener('click', e => { if (e.target === d && !d.dataset.dirty) d.close(); });
+    });
     $('#bookForm').addEventListener('submit', submitEditor);
     // the add / edit form
     $('#fStatus').addEventListener('click', e => { const b = e.target.closest('[data-status]'); if (b) setStatus(b.dataset.status); });
@@ -3395,10 +3403,10 @@
           const now = books.find(x => x.id === b.id);
           if (!up) break;
           if (now && now.art && now.art.status === 'upload' && !now.art.url) { Object.assign(now.art, up); save(); }
+          else { Sync.removeCover(up.path); continue; }   // the cover changed while it was uploading
           // a cover you photographed helps every reader who scans this book after you (if nobody has one yet)
           const isbn = Covers.isbnOf(b.isbn);
           if (isbn && Sync.shareCover) Sync.shareCover(isbn, blob, b.title, b.author).catch(() => {});
-          else Sync.removeCover(up.path);   // the cover changed while it was uploading
         } catch (e) { console.warn('Tomestead: photo upload failed', e); break; }
       }
     } finally { coversRunning = false; }

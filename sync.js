@@ -92,7 +92,7 @@
             <input id="gEmail" type="email" autocomplete="email" inputmode="email" required value="${esc(opts.email || '')}"></div>
           ${reset ? '' : `<div class="field"><label for="gPass">Password${create ? ' <span class="opt">(at least 6 characters)</span>' : ''}</label>
             <input id="gPass" type="password" autocomplete="${create ? 'new-password' : 'current-password'}" required minlength="6"></div>`}
-          ${create ? '<p class="gate-msg gate-tip">We’ll email you a link to confirm it’s you. If it isn’t there in a minute, check your spam or promotions folder. (Continue with Google skips this step.)</p>' : ''}
+          ${create ? `<p class="gate-msg gate-tip">We’ll email you a link to confirm it’s you. If it isn’t there in a minute, check your spam or promotions folder.${NATIVE.on && !NATIVE.googleReady() ? '' : ' (Continue with Google skips this step.)'}</p>` : ''}
           ${err}${note}
           <div class="actions">
             <button type="submit" class="btn btn-ink gate-submit">${create ? 'Create my account' : reset ? 'Send the link' : 'Sign in'}</button>
