@@ -42,10 +42,14 @@ window.TomesteadRecommend = function (api) {
   const genreOf = (subjects) => (window.TomesteadCovers && window.TomesteadCovers.genreFrom(subjects)) || '';
   const canon = (g) => Object.keys(GENRE_SUBJ).find(k => k.toLowerCase() === String(g || '').trim().toLowerCase()) || '';
 
+  // give up after 10 s so a weak signal never leaves a spinner turning forever
   async function getJSON(url) {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(r.status);
-    return r.json();
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+    try {
+      const r = await fetch(url, { signal: ac.signal });
+      if (!r.ok) throw new Error(r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
   }
 
   // how much each book tells us about your taste
@@ -264,7 +268,9 @@ window.TomesteadRecommend = function (api) {
       if (!trio.length) { body.innerHTML = `<p class="rec-empty">Nothing new turned up for your shelves this time. Rate a few more books and try again.</p>`; return; }
       show();
     } catch {
-      body.innerHTML = `<p class="rec-empty">The tome couldn’t find suggestions just now. Try again in a moment.</p>`;
+      body.innerHTML = navigator.onLine === false
+        ? `<p class="rec-empty">You’re offline. Suggestions need the internet, so try again once you’re connected.</p>`
+        : `<p class="rec-empty">The tome couldn’t find suggestions just now. Try again in a moment.</p>`;
     }
   }
 
