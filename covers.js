@@ -105,10 +105,14 @@
     return s;
   }
 
+  // give up after 10 s so a weak signal never leaves a spinner turning forever
   async function getJSON(url) {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(r.status);
-    return r.json();
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+    try {
+      const r = await fetch(url, { signal: ac.signal });
+      if (!r.ok) throw new Error(r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
   }
 
   // ---------- finding a book while you type (or from its barcode) ----------

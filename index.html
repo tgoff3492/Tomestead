@@ -73,31 +73,38 @@
           <button id="viewClassicBtn" class="room-only">Classic bookcase view</button>
           <button id="viewListBtn" class="room-only">List view</button>
           <hr class="room-only">
+          <button id="feedbackBtn">Send feedback</button>
+          <hr>
           <button id="recBtn">What should I read next?</button>
+          <button id="goalMenuBtn">Reading goals</button>
           <button id="yearBtn">Year in review</button>
           <button id="lifeBtn">Your reading life</button>
-          <button id="goalMenuBtn">Reading goals</button>
           <button id="calBtn">Reading calendar</button>
-          <button id="triviaBtn">Today’s question</button>
-          <button id="postcardBtn">Share my shelf</button>
-          <button id="tagsBtn">Tags</button>
           <button id="customizeBtn">Customize the room</button>
-          <button id="keepsBtn">Keepsakes</button>
-          <button id="tourBtn" hidden>Show me around</button>
-          <hr>
-          <button id="csvBtn">Import from Goodreads or StoryGraph</button>
-          <button id="exportBtn">Back up my library</button>
-          <button id="importBtn">Restore from backup</button>
-          <button id="csvExportBtn">Download as a spreadsheet (CSV)</button>
-          <hr>
-          <button id="feedbackBtn">Send feedback</button>
-          <a class="menu-link" href="https://tgoff3492.github.io/Tomestead/support.html" target="_blank" rel="noopener">Help and support</a>
-          <a class="menu-link" href="https://tgoff3492.github.io/Tomestead/privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+          <details class="menu-group">
+            <summary>More</summary>
+            <button id="triviaBtn">Today’s question</button>
+            <button id="postcardBtn">Share my shelf</button>
+            <button id="tagsBtn">Tags</button>
+            <button id="keepsBtn">Keepsakes</button>
+            <button id="tourBtn" hidden>Show me around</button>
+          </details>
+          <details class="menu-group">
+            <summary>Your library’s data</summary>
+            <button id="csvBtn">Import from Goodreads or StoryGraph</button>
+            <button id="exportBtn">Back up my library</button>
+            <button id="importBtn">Restore from backup</button>
+            <button id="csvExportBtn">Download as a spreadsheet (CSV)</button>
+          </details>
+          <details class="menu-group">
+            <summary>Help and account</summary>
+            <a class="menu-link" href="https://tgoff3492.github.io/Tomestead/support.html" target="_blank" rel="noopener">Help and support</a>
+            <a class="menu-link" href="https://tgoff3492.github.io/Tomestead/privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+            <p id="whoAmI" class="menu-who" hidden></p>
+            <button id="signOutBtn" class="signed-in-only" hidden>Sign out</button>
+            <button id="deleteAcctBtn" class="signed-in-only danger" hidden>Delete my account</button>
+          </details>
           <input id="importFile" type="file" accept="application/json,.json" hidden>
-          <hr class="signed-in-only" hidden>
-          <p id="whoAmI" class="menu-who" hidden></p>
-          <button id="signOutBtn" class="signed-in-only" hidden>Sign out</button>
-          <button id="deleteAcctBtn" class="signed-in-only danger" hidden>Delete my account</button>
         </div>
       </details>
     </div>

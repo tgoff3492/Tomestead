@@ -1496,7 +1496,7 @@
     $('#famPreview').innerHTML = `<img src="${u}" alt="">`;
     $('#famName').value = ''; $('#famError').hidden = true;
     $('#famDialog').showModal();
-    setTimeout(() => $('#famName').focus(), 30);
+    $('#famName').focus();   // (straight away: iOS only raises the keyboard inside the tap itself)
   }
   async function saveFamily(e) {
     e.preventDefault();
@@ -1579,7 +1579,8 @@
   }
   // (well after the room has opened and settled)
   setTimeout(() => idle(0).then(backfillDewey), 45000);
-  function lookup(b) {
+  // quiet: the background queue saves in batches instead of after every book
+  function lookup(b, quiet) {
     if (inflight.has(b.id)) return inflight.get(b.id);
     const p = (async () => {
       try {
@@ -1588,7 +1589,7 @@
         b.art = Object.assign({ status: keep || (r.ids.length ? 'found' : 'none'), ids: r.ids, i: 0, olKey: r.olKey }, photoFields(b.art));
         b.about = r.about;
         b.lookedUp = Date.now();
-        save();
+        if (quiet) saveHere(); else save();
         scheduleListRefresh();
       } catch {
         /* offline or the catalog is busy: try again another time */
@@ -1608,10 +1609,12 @@
     for (const b of snapshot) {
       if (n >= 600) break;
       if (b.lookedUp || (b.art && (b.art.status === 'upload' || b.art.status === 'plain'))) continue;
-      await lookup(b);
+      await lookup(b, true);
       n++;
+      if (n % 15 === 0) Sync.push();
       await new Promise(r => setTimeout(r, 450));
     }
+    if (n % 15) Sync.push();
     queueRunning = false;
     // books that arrived while this ran (an import) get their turn next
     if (books.some(b => !had.has(b.id) && !b.lookedUp)) setTimeout(runLookupQueue, 500);
@@ -1650,13 +1653,18 @@
     const clear = document.createElement('button');
     clear.type = 'button'; clear.className = 'clear'; clear.textContent = 'No rating'; clear.dataset.v = 0;
     sp.appendChild(clear);
-    // tap the left half of a star for a half star; tap a full star again to make it a half
+    // a tap is a whole star; tap the same star again for a half, and again to make it whole. With a
+    // mouse, a click on the left half of a star also gives a half. (On a phone the halves are too small
+    // to aim for: people got 3.5 when they meant 4.)
+    const touchStars = matchMedia('(pointer: coarse)').matches;
     sp.addEventListener('click', e => {
       const t = e.target.closest('button'); if (!t) return;
       let v = Number(t.dataset.v);
       if (v && e.detail) {
         const r = t.getBoundingClientRect();
-        if (e.clientX < r.left + r.width / 2 || pickedRating === v) v -= 0.5;
+        if (pickedRating === v) v -= 0.5;
+        else if (pickedRating === v - 0.5) v = v;
+        else if (!touchStars && e.clientX < r.left + r.width / 2) v -= 0.5;
       }
       setRating(v);
     });
@@ -1817,10 +1825,13 @@
     if (pick && findFrom === 'title') { pick = null; $('#fMatch').hidden = true; }
     const q = $('#fTitle').value.trim(), a = $('#fAuthor').value.trim();
     clearTimeout(findTimer);
-    if (editingId || navigator.onLine === false || (q.length < 3 && a.length < 3)) { closeSuggest(); return; }
+    if (editingId || (q.length < 3 && a.length < 3)) { closeSuggest(); return; }
     const ul = $('#fSuggest');
     const host = (findFrom === 'author' ? $('#fAuthor') : $('#fTitle')).closest('.field');
     if (ul.parentElement !== host) { ul.hidden = true; host.appendChild(ul); }
+    // say why nothing is coming instead of going quiet
+    const note = (msg) => { findItems = []; findActive = -1; ul.innerHTML = `<li class="sg-note">${msg}</li>`; ul.hidden = false; $('#fTitle').setAttribute('aria-expanded', 'false'); };
+    if (navigator.onLine === false) { ++findSeq; note('You’re offline, so the catalog can’t be searched. Fill in the details yourself and the cover can come later.'); return; }
     findTimer = setTimeout(async () => {
       const seq = ++findSeq;
       if (ul.hidden) { ul.innerHTML = '<li class="sg-note">Searching…</li>'; ul.hidden = false; }
@@ -1829,7 +1840,7 @@
         if (seq !== findSeq) return;
         findItems = res; findActive = -1;
         renderSuggest();
-      } catch { if (seq === findSeq) closeSuggest(); }
+      } catch { if (seq === findSeq) note(navigator.onLine === false ? 'You’re offline, so the catalog can’t be searched. Fill in the details yourself.' : 'Couldn’t reach the book catalog just now. Keep typing to try again, or fill in the details yourself.'); }
     }, 320);
   }
   function renderSuggest() {
@@ -1937,7 +1948,7 @@
     $('#fDetails').open = false;
     $('#scanBtn').hidden = !!b || !(window.TomesteadScan && window.TomesteadScan.supported());
     $('#editor').showModal();
-    setTimeout(() => (finishing ? $('#starPicker button') : $('#fTitle')).focus(), 30);
+    (finishing ? $('#starPicker button') : $('#fTitle')).focus();   // (straight away: iOS only raises the keyboard inside the tap itself)
   }
 
   function submitEditor(e) {
@@ -2181,7 +2192,7 @@
     $('#prValue').max = print ? 5000 : 100;
     progressChanged('value');
     $('#progressDialog').showModal();
-    setTimeout(() => { $('#prValue').focus(); $('#prValue').select(); }, 30);
+    $('#prValue').focus(); $('#prValue').select();
   }
   function progressChanged(from) {
     const b = books.find(x => x.id === progressId);
@@ -2250,7 +2261,7 @@
     $('#qRemove').hidden = !q;
     $('#qRemove').textContent = 'Delete'; delete $('#qRemove').dataset.confirm;
     $('#quoteDialog').showModal();
-    setTimeout(() => $('#qText').focus(), 30);
+    $('#qText').focus();
   }
   function saveQuote(e) {
     e.preventDefault();
@@ -2544,7 +2555,7 @@
     yearBtn.hidden = !!(goalEdit.kind === 'custom' && goalEdit.id);
     document.querySelectorAll('#gSpans [data-span]').forEach(b => { if (b !== yearBtn) b.hidden = false; });
     $('#goalDialog').showModal();
-    setTimeout(() => $('#gCount').value ? null : $('#gCount').focus(), 30);
+    if (!$('#gCount').value) $('#gCount').focus();
   }
   function goalError(msg) { $('#goalError').textContent = msg; $('#goalError').hidden = false; }
   function saveGoal(e) {
@@ -2731,7 +2742,7 @@
     document.querySelectorAll('#fbKind [data-kind]').forEach(b => b.setAttribute('aria-checked', 'false'));
     $('#fbError').hidden = true;
     $('#feedbackDialog').showModal();
-    setTimeout(() => $('#fbText').focus(), 30);
+    $('#fbText').focus();
   }
   async function sendFeedback(e) {
     e.preventDefault();
@@ -2805,6 +2816,7 @@
   function importBooks(file) {
     const reader = new FileReader();
     reader.onload = async () => {
+      const before = libSnapshot();
       try {
         const parsed = JSON.parse(reader.result);
         const incoming = Array.isArray(parsed) ? parsed : parsed.books;
@@ -2854,7 +2866,11 @@
           D.applyTheme(prefs.theme);
         }
         save(); render(); syncCovers();
-        toast(`Restored ${n} ${n === 1 ? 'book' : 'books'}${st ? ' and your library settings' : ''}.`);
+        toast(`Restored ${n} ${n === 1 ? 'book' : 'books'}${st ? ' and your library settings' : ''}.`, { label: 'Undo', run: () => {
+          books = before.books; prefs = before.prefs;
+          savePrefs(); D.applyTheme(prefs.theme); save(); render();
+          toast('Your library is back as it was.');
+        } });
       } catch {
         toast('That file isn’t a Tomestead backup. Choose a .json file made with “Back up my library”.');
       }
@@ -2915,28 +2931,41 @@
     if (!incoming || !incoming.length) return;
     const now = Date.now();
     let n = 0;
+    const added = new Set();
     incoming.forEach((raw, i) => {
       const b = cleanBook(Object.assign({}, raw, { id: '', addedAt: raw.addedAt || now - i }));
-      books.push(b); n++;
+      books.push(b); added.add(b.id); n++;
     });
     incoming = null;
     save();
     $('#importDialog').close();
     prefs.year = 'all'; caseIndex = 0; savePrefs();
     render();
-    toast(`Added ${plural(n, 'book')} to your library. Covers are on their way.`);
+    toast(`Added ${plural(n, 'book')} to your library. Covers are on their way.`, { label: 'Undo', run: () => {
+      books = books.filter(b => !added.has(b.id));
+      save(); render(); toast('Took that import back out.');
+    } });
     setTimeout(runLookupQueue, 400);
   }
 
   // ---------- toast ----------
   let toastTimer;
-  function toast(msg) {
+  // toast(msg) or toast(msg, { label: 'Undo', run }) for a note with one button (stays up longer)
+  function toast(msg, action) {
     const t = $('#toast');
     t.textContent = msg;
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label;
+      b.addEventListener('click', () => { clearTimeout(toastTimer); t.classList.remove('show', 'has-act'); action.run(); }, { once: true });
+      t.append(' ', b);
+    }
+    t.classList.toggle('has-act', !!action);
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+    toastTimer = setTimeout(() => t.classList.remove('show', 'has-act'), action ? 8000 : 3000);
   }
+  const libSnapshot = () => ({ books: JSON.parse(JSON.stringify(books)), prefs: JSON.parse(JSON.stringify(prefs)) });
 
   // ---------- install (iPhone: a one-time tip on adding it to the home screen) ----------
   function setupIosTip() {
@@ -2957,11 +2986,13 @@
       prefs.view = btn.dataset.view; savePrefs(); render();
     }));
     $('#sort').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); caseIndex = 0; render(); });
-    $('#search').addEventListener('input', e => { query = e.target.value; caseIndex = 0; render(); });
+    // wait for a pause in typing so a big library doesn't redraw on every letter
+    let searchTimer;
+    $('#search').addEventListener('input', e => { query = e.target.value; caseIndex = 0; clearTimeout(searchTimer); searchTimer = setTimeout(render, books.length > 150 ? 180 : 60); });
     const openSearch = (on) => {
       $('.toolbar').classList.toggle('searching', on);
       $('#searchBtn').setAttribute('aria-expanded', String(on));
-      if (on) setTimeout(() => $('#search').focus(), 0);
+      if (on) $('#search').focus();
     };
     $('#searchBtn').addEventListener('click', () => openSearch(!$('.toolbar').classList.contains('searching')));
     $('#search').addEventListener('blur', () => { if (!query.trim()) openSearch(false); });
@@ -3242,7 +3273,7 @@
       $('#delGo').disabled = false;
       $('#delGo').textContent = 'Delete everything';
       $('#deleteDialog').showModal();
-      if (pw) setTimeout(() => $('#delPass').focus(), 30);
+      if (pw) $('#delPass').focus();
     });
     $('#deleteForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3761,12 +3792,17 @@
     lookup,
     onEdit: (id) => openEditor(id),
     onRemove: (id) => {
-      const b = books.find(x => x.id === id);
+      const at = books.findIndex(x => x.id === id), b = books[at];
       books = books.filter(x => x.id !== id);
-      Covers.delUpload(id);
-      if (b && b.art) Sync.removeCover(b.art.path);
       save(); render();
-      toast(b ? `Removed “${b.title}”.` : 'Removed.');
+      // its photo cover waits until Undo has gone, so Undo brings that back too
+      let undone = false;
+      const forget = setTimeout(() => { if (undone) return; Covers.delUpload(id); if (b && b.art) Sync.removeCover(b.art.path); }, 9000);
+      toast(b ? `Removed “${b.title}”.` : 'Removed.', b && { label: 'Undo', run: () => {
+        undone = true; clearTimeout(forget);
+        if (!books.some(x => x.id === id)) books.splice(Math.min(at, books.length), 0, b);
+        save(); render(); toast(`“${b.title}” is back on your shelf.`);
+      } });
     },
   });
   const recommender = window.TomesteadRecommend({
