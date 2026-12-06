@@ -1,6 +1,8 @@
 /* Privacy policy and support pages (privacy.html, support.html) */
 :root { color-scheme: light; }
 body { margin: 0; background: #f4ecdc; color: #2a1e16; font: 17px/1.6 Georgia, 'Iowan Old Style', 'Times New Roman', serif; }
+.hero { margin: 0; background: #1d2e27; line-height: 0; }
+.hero img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: cover; object-position: center 55%; }
 .legal { max-width: 680px; margin: 0 auto; padding: 32px 22px 64px; }
 .brand { margin: 0 0 8px; font-variant: small-caps; letter-spacing: .06em; font-size: 1.05rem; }
 .brand a { color: #6b4a22; text-decoration: none; }
