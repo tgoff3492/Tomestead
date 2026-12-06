@@ -1,0 +1,15 @@
+ok   first paint: Add is not shown before sign-in is ready
+ok   sign-in screen is up
+ok   #addBtn is not shown
+ok   .topbar is not shown
+ok   #stage is not shown
+ok   #room3d is not shown
+ok   the page behind can't scroll (height 739 vs 739)
+ok   nothing but the sign-in screen is drawn (none)
+ok   only the sign-in screen is under a tap anywhere (gate, gate, gate, gate)
+ok   Add can't be pressed
+ok   no add-a-book form opened
+ok   no page errors ()
+ok   accounts off: no sign-in screen
+ok   accounts off: the app is drawn
+ok   accounts off: no page errors ()
