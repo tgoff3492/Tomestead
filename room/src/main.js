@@ -184,6 +184,29 @@ pmrem.dispose();
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 30);
 
+// iOS can take the 3D view away under memory pressure (often after the app has been in the background).
+// Pause while it's gone; when it comes back, redo the two things three.js can't rebuild by itself (the
+// reflections and the once-drawn shadows). If it doesn't come back, the app shows the classic shelf.
+let glLost = false, glLostTimer = 0;
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); glLost = true;
+  clearTimeout(glLostTimer);
+  glLostTimer = setTimeout(() => { if (glLost && HOST && HOST.unavailable) HOST.unavailable(); }, 5000);
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  glLost = false; clearTimeout(glLostTimer);
+  try {
+    const pm = new THREE.PMREMGenerator(renderer);
+    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    pm.dispose();
+    scene.environment = env;
+    if (world && world.K) world.K.envMap = env;
+    if (world && world.fam) world.fam.scene.environment = env;
+  } catch (err) { console.warn('Tomestead: room reflections not rebuilt', err && err.message); }
+  renderer.shadowMap.needsUpdate = true;
+  kick(1500);
+});
+
 // ---------------------------------------------------------------- textures
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 function canvasTex(c, { repeat = true, srgb = true } = {}) {
@@ -309,7 +332,15 @@ function loadPiece(path, spec = {}) {
       for (const o of [...m.children]) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); o.position.x -= c.x; o.position.z -= c.z; }
     }
     if (spec.lie) m.rotation.x = -Math.PI / 2;
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.dyn = true; } });
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true; o.userData.dyn = true;
+      // see-through glass (reading glasses, magnifier, lantern, camera lens): three.js draws the whole
+      // room a second time for every frame it's in view. A faint clear glass looks the same at this size.
+      for (const mat of [].concat(o.material || [])) {
+        if (mat && mat.transmission > 0) { mat.transmission = 0; mat.transparent = true; mat.opacity = Math.min(mat.opacity ?? 1, 0.22); mat.depthWrite = false; mat.needsUpdate = true; }
+      }
+    });
     const turnG = new THREE.Group(); turnG.add(m); turnG.rotation.y = spec.ry || 0;
     const inner = new THREE.Group(); inner.add(turnG);
     let b = new THREE.Box3().setFromObject(inner);
@@ -4830,6 +4861,18 @@ async function coverFor(id) {
 let world = null, last = performance.now(), lastRender = 0, activeUntil = 0, firstFrameAt = 0;
 const perf = { busy: [], fpsMoving: 0, frames: 0, fpsNow: 0, tick: performance.now() };
 function kick(ms = 1200) { activeUntil = performance.now() + ms; }
+// Saving the battery: with nothing moving the room draws 30 times a second for the fire and the dust.
+// After a while with no touch it slows to 8, then to 1 (the fire still flickers, just lazily); less
+// motion slows it sooner. Any touch, key or change (kick) brings it straight back.
+let lastTouch = performance.now();
+for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, () => { lastTouch = performance.now(); }, { passive: true, capture: true });
+function restInterval(now) {
+  if (document.querySelector('dialog[open]') || document.documentElement.classList.contains('reading')) return 500;
+  const still = now - Math.max(lastTouch, activeUntil);
+  if (still > (calm.matches ? 8000 : 45000)) return 1000;
+  if (still > (calm.matches ? 3000 : 12000)) return 125;
+  return settled ? 66 : 32;
+}
 function resize() {
   camera.aspect = viewW() / viewH();
   if (!tween) camera.fov = fovFor(station);
@@ -4857,10 +4900,10 @@ async function warmUp() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!active) return;
+  if (!active || glLost) return;
   const busy = !!tween || !!drag || !!turning || (outBook && outBook.phase !== 'desk' && outBook.phase !== 'held') || !!cam.vx || Math.abs(cam.vyaw) + Math.abs(cam.vpitch) > 1e-4 || now < activeUntil;
   // when nothing is moving, only the dust and candles drift: 30 frames a second is plenty
-  if (!busy && now - lastRender < (settled ? 66 : 32)) return;   // reading mode: the fire still flickers, at 15 fps
+  if (!busy && now - lastRender < restInterval(now)) return;   // reading mode: the fire still flickers, at 15 fps
   const dt = Math.min(tween ? 1 / 30 : 0.1, (now - last) / 1000) / SLOWMO; last = now;
   const t = now / 1000;
   if (turning && (turning.t += dt) > 0.34) finishTurn();
