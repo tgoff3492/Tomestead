@@ -24,7 +24,8 @@
   };
   const uid = enabled ? ls.get(UID_KEY) : null;
   // nobody signed in on this device yet: hold the opening scene until they are
-  if (enabled && !uid) document.documentElement.classList.add('auth-gate');
+  // (index.html already set this in <head>, so nothing of the app shows first; take it back off if accounts are off or someone is signed in)
+  document.documentElement.classList.toggle('auth-gate', enabled && !uid);
 
   // ---------- fingerprints ----------
   const plain = (o) => JSON.parse(JSON.stringify(o ?? null));   // what Firestore can store (no undefined)
@@ -77,6 +78,7 @@
     const g = gateEl();
     g.hidden = false;
     document.documentElement.classList.add('gate-on');
+    for (const el of document.body.children) if (el !== g) el.inert = true;
     const body = g.querySelector('.gate-body');
     const err = opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : '';
     const note = opts.note ? `<p class="gate-note" role="status">${esc(opts.note)}</p>` : '';
@@ -128,6 +130,7 @@
   function hide() {
     if (gate) gate.hidden = true;
     document.documentElement.classList.remove('gate-on');
+    for (const el of document.body.children) el.inert = false;
   }
   function busy(on) {
     if (!gate) return;

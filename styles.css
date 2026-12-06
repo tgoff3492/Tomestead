@@ -1032,6 +1032,11 @@ dialog.paper.rec-dialog { width: min(860px, calc(100vw - 24px)); padding: 0; }
 }
 .gate[hidden] { display: none; }
 html.gate-on, html.gate-on body { overflow: hidden; }
+/* The sign-in screen is a screen of its own, not a card over the app: until someone is signed in,
+   none of the app is drawn behind it, so no scroll, bounce or keyboard shift can reach the menu or Add */
+html.auth-gate body > :not(#gate), html.gate-on body > :not(#gate) { display: none !important; }
+html.auth-gate, html.auth-gate body { background: #080604; }
+.gate { overscroll-behavior: contain; }
 .gate-card {
   width: min(400px, 100%); padding: 26px 26px 18px; text-align: center;
   box-shadow: 0 30px 80px rgba(0,0,0,.6);
