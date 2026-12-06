@@ -2030,3 +2030,13 @@ html.room-mode .more summary { width: 44px; height: 44px; background: rgba(25,16
 @supports (-webkit-touch-callout: none) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: max(16px, 1em) !important; }
 }
+
+/* ---------- a change that hasn't reached the account yet (sync.js) ---------- */
+.sync-stuck {
+  position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 60; transform: translateX(-50%);
+  width: min(420px, calc(100% - 24px)); min-height: 44px; padding: 10px 14px; border-radius: 10px;
+  border: 1px solid rgba(167,122,38,.6); background: var(--paper); color: var(--ink);
+  font: inherit; font-size: .9rem; line-height: 1.35; text-align: left; cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45);
+}
+.sync-stuck[hidden] { display: none; }

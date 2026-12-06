@@ -68,7 +68,10 @@
     gate.addEventListener('click', onGateClick);
     return gate;
   }
-  let mode = 'signin';     // signin | create | reset
+  // A device nobody has ever signed in on opens on "Create an account" (most people there are new);
+  // anyone who has signed in here before, or has an account already, gets "Sign in"
+  const SEEN_KEY = 'tomestead.signedInBefore';
+  let mode = uid || ls.get(SEEN_KEY) ? 'signin' : 'create';     // signin | create | reset
   let pendingUser = null;
   function show(view, opts = {}) {
     const g = gateEl();
@@ -138,7 +141,7 @@
     if (NATIVE.on && /cancel/i.test(String((e && e.message) || ''))) return '';   // closed the Google sheet
     if (c === 'tomestead/no-google' || c === 'tomestead/no-token') return e.message;
     if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials') return 'That email and password don’t match. Check them, or tap “Forgot password?”.';
-    if (c === 'auth/email-already-in-use') return 'That email already has an account. Sign in instead.';
+    if (c === 'auth/email-already-in-use') return 'That email already has an account. Enter its password to sign in.';
     if (c === 'auth/weak-password') return 'Choose a password with at least 6 characters.';
     if (c === 'auth/invalid-email' || c === 'auth/missing-email') return 'That doesn’t look like an email address.';
     if (c === 'auth/missing-password') return 'Enter your password.';
@@ -229,6 +232,7 @@
     }
     user = u;
     pendingUser = null;
+    ls.set(SEEN_KEY, '1');
     hide();
     listen();
     loadFamily();
@@ -254,9 +258,21 @@
         await A.signInWithEmailAndPassword(auth, email, pass);
       }
     } catch (err) {
+      if (err && err.code === 'auth/email-already-in-use') mode = 'signin';
       show('signin', { email, error: friendly(err) });
     } finally { busy(false); }
   }
+
+  // back from the mail app after tapping the link: check straight away, no need to tap Continue
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || !fb || !pendingUser || !gate || gate.hidden) return;
+    const u = fb.auth.currentUser;
+    if (!u || u.uid !== pendingUser.uid) return;
+    try {
+      await u.reload();
+      if (u.emailVerified) { await u.getIdToken(true); await onUser(u); }
+    } catch {}
+  });
 
   async function onGateClick(e) {
     const b = e.target.closest('[data-g]');
@@ -377,8 +393,46 @@
   const bookDoc = (id) => fb.F.doc(fb.db, 'users', user.uid, 'books', id);
   let booksSeen = false, settingsSeen = false, serverBooksSeen = false;
 
+  // ---------- when the cloud won't take something ----------
+  // Writes that fail for a reason the cloud gives (not just being offline: those wait and go by
+  // themselves) are kept here, retried, reported once, and shown in a small note so nobody thinks
+  // their library is backed up when it isn't.
+  const stuck = new Map();   // book id or 'settings' -> error code
+  let stuckEl = null, retryTimer = null, retryDelay = 15000;
+  function syncTrouble(key, err, where) {
+    const code = (err && err.code) || 'unknown';
+    stuck.set(key, code);
+    reportError({ msg: `sync: ${where} failed (${code})`.slice(0, 1000), where: 'sync' });
+    showStuck();
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => { retryDelay = Math.min(retryDelay * 2, 600000); flush(); }, retryDelay);
+  }
+  function syncOk(key) {
+    if (!stuck.delete(key)) return;
+    if (!stuck.size) { retryDelay = 15000; clearTimeout(retryTimer); }
+    showStuck();
+  }
+  function showStuck() {
+    const keys = [...stuck.keys()].filter(k => k !== 'wipe');   // (a held-back wipe is reported, not shown)
+    if (!keys.length) { if (stuckEl) stuckEl.hidden = true; return; }
+    if (!stuckEl) {
+      stuckEl = document.createElement('button');
+      stuckEl.type = 'button';
+      stuckEl.className = 'sync-stuck';
+      stuckEl.setAttribute('role', 'status');
+      stuckEl.addEventListener('click', () => { retryDelay = 15000; stuckEl.textContent = 'Trying again…'; flush(); setTimeout(showStuck, 4000); });
+      document.body.appendChild(stuckEl);
+    }
+    const n = keys.filter(k => k !== 'settings').length;
+    stuckEl.textContent = (n ? `${n} ${n === 1 ? 'change hasn’t' : 'changes haven’t'} saved to your account yet.` : 'Your settings haven’t saved to your account yet.') + ' They’re safe on this device. Tap to try again.';
+    stuckEl.hidden = false;
+  }
+
+  let unsubs = [];
   function listen() {
     const { F } = fb;
+    unsubs.forEach(u => { try { u(); } catch {} });
+    unsubs = [];
     const markReady = (force) => {
       if (ready || !(force || (booksSeen && settingsSeen))) return;
       ready = true;
@@ -387,12 +441,20 @@
       flushNotes();
       hooks.onReady && hooks.onReady();
     };
-    F.onSnapshot(F.collection(fb.db, 'users', user.uid, 'books'), { includeMetadataChanges: true },
+    // a listener that stops (the cloud refused, the sign-in lapsed) starts again after a pause
+    let relisten = null;
+    const stopped = (what) => (err) => {
+      console.warn(`Tomestead: ${what} sync stopped`, err);
+      reportError({ msg: `sync: ${what} listener stopped (${(err && err.code) || 'unknown'})`, where: 'sync' });
+      if (relisten || leaving || !user) return;
+      relisten = setTimeout(() => { if (user && !leaving) listen(); }, 30000);
+    };
+    unsubs.push(F.onSnapshot(F.collection(fb.db, 'users', user.uid, 'books'), { includeMetadataChanges: true },
       (snap) => { onBooks(snap); booksSeen = true; markReady(); },
-      (err) => console.warn('Tomestead: book sync stopped', err));
-    F.onSnapshot(userDoc(), { includeMetadataChanges: true },
+      stopped('book')));
+    unsubs.push(F.onSnapshot(userDoc(), { includeMetadataChanges: true },
       (snap) => { onSettings(snap); markReady(); },
-      (err) => console.warn('Tomestead: settings sync stopped', err));
+      stopped('settings')));
     // offline on a fresh device: don't keep the app waiting
     // (settings stay unsent until the server has answered once, so a new device can't overwrite them)
     setTimeout(() => markReady(true), 8000);
@@ -487,21 +549,39 @@
       const fp = fingerprint(b);
       if (state.books[b.id] !== fp) ops.push({ id: b.id, put: b, fp, prev: state.books[b.id] });
     }
-    for (const id of Object.keys(state.books)) if (!here.has(id)) ops.push({ id, prev: state.books[id] });
-    for (let i = 0; i < ops.length; i += 400) {
-      const chunk = ops.slice(i, i + 400);
+    const gone = Object.keys(state.books).filter(id => !here.has(id));
+    // This device's copy is empty but the cloud has books: that's a wiped or unreadable copy here, not
+    // a reader who deleted their whole library one book at a time. Don't pass the wipe on.
+    if (here.size === 0 && gone.length > 3) {
+      if (!stuck.has('wipe')) reportError({ msg: `sync: held back deleting ${gone.length} books (empty library on this device)`, where: 'sync' });
+      stuck.set('wipe', 'held');
+    } else {
+      stuck.delete('wipe');
+      for (const id of gone) ops.push({ id, prev: state.books[id] });
+    }
+    const toDoc = (b) => {
+      const data = plain(b); delete data.id;
+      if (typeof data.title !== 'string') data.title = String(data.title ?? '');
+      if (data.title.length > 500) data.title = data.title.slice(0, 500);   // (the cloud's limit)
+      return data;
+    };
+    const commit = (chunk) => {
       const batch = F.writeBatch(db);
       chunk.forEach(op => {
-        if (op.put) { const data = plain(op.put); delete data.id; batch.set(bookDoc(op.id), data); state.books[op.id] = op.fp; }
+        if (op.put) { batch.set(bookDoc(op.id), toDoc(op.put)); state.books[op.id] = op.fp; }
         else { batch.delete(bookDoc(op.id)); delete state.books[op.id]; }
       });
-      batch.commit().catch(err => {
+      batch.commit().then(() => chunk.forEach(op => syncOk(op.id))).catch(err => {
         // the cloud said no: mark these as unsent again so nothing is lost here
         console.warn('Tomestead: couldn’t save to the cloud', err);
         chunk.forEach(op => { if (op.put) { if (state.books[op.id] === op.fp) delete state.books[op.id]; } else if (op.prev !== undefined) state.books[op.id] = op.prev; });
         saveState();
+        // one book the cloud won't take mustn't hold up the rest: send them one at a time
+        if (chunk.length > 1 && !leaving) chunk.forEach(op => commit([op]));
+        else chunk.forEach(op => syncTrouble(op.id, err, 'saving a book'));
       });
-    }
+    };
+    for (let i = 0; i < ops.length; i += 400) commit(ops.slice(i, i + 400));
     // settings (goals, trophies, look)
     if (settingsSeen) {
       const s = settingsNow();
@@ -509,10 +589,11 @@
       if (fp !== state.settings) {
         const prev = state.settings;
         state.settings = fp;
-        F.setDoc(userDoc(), { settings: s, updatedAt: F.serverTimestamp() }).catch(err => {
+        F.setDoc(userDoc(), { settings: s, updatedAt: F.serverTimestamp() }).then(() => syncOk('settings')).catch(err => {
           console.warn('Tomestead: couldn’t save settings to the cloud', err);
           if (state.settings === fp) state.settings = prev;
           saveState();
+          syncTrouble('settings', err, 'saving settings');
         });
       }
     }
@@ -739,8 +820,13 @@
     const cfg = window.TOMESTEAD_FIREBASE || {};
     const url = `https://us-central1-${cfg.projectId}.cloudfunctions.net/hardcover?${new URLSearchParams(q)}`;
     let r;
-    try { r = await fetch(url, { headers: { Authorization: 'Bearer ' + (await user.getIdToken()) } }); } catch { hcOff = true; return null; }
-    if (r.status === 404 || r.status >= 500) { hcOff = true; return null; }
+    // (a slow or cold lookup gives up after 8 s, so adding a book never waits on it)
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ctl && setTimeout(() => ctl.abort(), 8000);
+    try { r = await fetch(url, { headers: { Authorization: 'Bearer ' + (await user.getIdToken()) }, signal: ctl ? ctl.signal : undefined }); }
+    catch (e) { if (!(e && e.name === 'AbortError')) hcOff = true; return null; }
+    finally { clearTimeout(t); }
+    if (r.status === 403 || r.status === 404 || r.status >= 500) { hcOff = true; return null; }   // (403: not open to this account)
     if (!r.ok) return null;
     const j = await r.json().catch(() => null);
     return j && j.book && j.book.title ? Object.assign(j.book, { src: 'Hardcover' }) : null;
