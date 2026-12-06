@@ -230,13 +230,16 @@ const STATUS_BAR = (ink) => `
 </div>
 <div id="__hi" style="position:fixed;left:50%;bottom:8px;width:144px;height:5px;margin-left:-72px;border-radius:3px;background:${ink};opacity:.85;z-index:2147483647;pointer-events:none"></div>`;
 
+// for the site's artwork: only the room itself, no buttons, labels or cards
+const ART_CSS = `<style>*{visibility:hidden!important}#rm-scene{visibility:visible!important}</style>`;
+
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const log = [];
 
-async function newPage(light = 'day', kind = 'sample') {
+async function newPage(light = 'day', kind = 'sample', vp = null) {
   const ctx = await browser.newContext({
-    viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
-    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+    ...(vp ? { viewport: vp, deviceScaleFactor: 2, isMobile: false, hasTouch: false } : { viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' }),
     locale: 'en-US', timezoneId: 'America/Chicago', colorScheme: light === 'night' ? 'dark' : 'light',
   });
   // accounts off for the shots (the library lives in the browser), no outside lookups
@@ -263,7 +266,7 @@ async function newPage(light = 'day', kind = 'sample') {
       document.documentElement.classList.add('native-app');
       document.body.insertAdjacentHTML('beforeend', sb);
     });
-  }, { seed: seed(light, kind), sb: STATUS_BAR(light === 'night' ? '#fff' : '#fff') });
+  }, { seed: seed(light, kind), sb: vp ? ART_CSS : STATUS_BAR(light === 'night' ? '#fff' : '#fff') });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${m.type()}] ${m.text()}`); });
   page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
@@ -299,12 +302,12 @@ async function shot(page, name, ink) {
 
 // a fresh phone for each screen, so one slow screen can't hold up the rest
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
-async function scene(name, light, fn, kind) {
+async function scene(name, light, fn, kind, vp) {
   if (ONLY.length && name !== 'settle' && !ONLY.some((o) => name === o || name.startsWith(o + '-'))) return;
   const t0 = Date.now();
   let ctx;
   try {
-    const p = await newPage(light, kind); ctx = p.ctx;
+    const p = await newPage(light, kind, vp); ctx = p.ctx;
     await fn(p.page);
   } catch (e) { log.push(`[failed] ${name}: ${e.message.split('\n')[0]}`); }
   if (ctx) await ctx.close().catch(() => {});
@@ -371,7 +374,7 @@ await scene('house-night', 'night', async (page) => { await station('house', 160
 await scene('desk-night', 'night', async (page) => { await station('desk')(page); await shot(page, '17-desk-night', WHITE); });
 await scene('nook-night', 'night', async (page) => { await station('nook')(page); await shot(page, '18-reading-corner-night', WHITE); });
 // ---------- the demo room ----------
-const wantDemo = !ONLY.length || ONLY.some((n) => n.startsWith('demo'));
+const wantDemo = !ONLY.length || ONLY.some((n) => n.startsWith('demo') || n.startsWith('art'));
 if (wantDemo) {
   DEMO = await demoLibrary();
   await scene('settle', 'day', async (page) => {
@@ -391,6 +394,13 @@ if (wantDemo) {
   await scene('demo-shelf', 'day', async (page) => { await station('shelf')(page); await shot(page, '24-demo-shelf', WHITE); }, 'demo');
   await scene('demo-display', 'night', async (page) => { await station('display')(page); await shot(page, '25-demo-display-night', WHITE); }, 'demo');
   await scene('demo-desk-night', 'night', async (page) => { await station('desk')(page); await shot(page, '26-demo-desk-night', WHITE); }, 'demo');
+  // the site's header and share pictures: the demo Library, wide, with nothing drawn over it
+  for (const [tag, vp] of [['wide', { width: 1200, height: 630 }], ['banner', { width: 1500, height: 500 }]]) {
+    for (const light of ['day', 'night']) {
+      await scene(`art-${tag}-house-${light}`, light, async (page) => { await station('house', 16000)(page); await shot(page, `art-${tag}-house-${light}`); }, 'demo', vp);
+      await scene(`art-${tag}-inside-${light}`, light, async (page) => { await station(null)(page); await closeCards(page); await page.waitForTimeout(4000); await shot(page, `art-${tag}-inside-${light}`); }, 'demo', vp);
+    }
+  }
 }
 
 await scene('night-hearth', 'night', async (page) => { await station('hearth')(page); await shot(page, '15-fireside-night', WHITE); });
