@@ -232,6 +232,15 @@ export function buildShell(K, tier) {
   // ---------------------------------------------------------------- galleries
   const GD = 0.85;
   const iron = M.iron, rail = M.trim;
+  // the spiral stair in the front-left corner (built further down): it climbs in the open well and
+  // arrives on a landing that fills the corner at the gallery's level, so nothing runs under the
+  // walkway or pokes up through it. A is where its top step meets the left walkway, B where the
+  // landing meets the front walkway (angles as the stair draws them: 0 into the room, π/2 to the back)
+  const STAIR = (tier === 'library' || tier === 'hall') ? { x: -X + 1.16, z: zF - 1.15, r: 0.78 } : null;
+  if (STAIR) {
+    STAIR.A = Math.acos((-X + GD - STAIR.x) / STAIR.r);
+    STAIR.B = 2 * Math.PI - Math.asin((zF - GD - STAIR.z) / STAIR.r);
+  }
   const balusters = { keep: [], cut: [] };
   function gallery(yT, y1Cases) {
     const T = 0.14, yb = yT - T / 2;
@@ -259,9 +268,29 @@ export function buildShell(K, tier) {
       mesh(g2, iron, isCut, { cast: false });
     };
     const xl = -X + GD, xr = X - GD, zb = ZB + GD, zf = zF - GD;
-    // (on the lower gallery the railing stops where the spiral stair comes up, in the front-left corner)
-    if (yT < 3.5) edge(xl, zb, xl, zF - 1.75, false); else edge(xl, zb, xl, zf, false);
-    edge(xl, zb, xr, zb, false); edge(xr, zb, xr, zf, true); edge(xl, zf, xr, zf, true);
+    // (on the lower gallery the spiral stair comes up in the front-left corner, onto a landing)
+    const landing = STAIR && yT < 3.5;
+    if (landing) {
+      const { x: cx, z: cz, r, A, B } = STAIR;
+      const zA = cz - Math.sin(A) * r, xB = cx + Math.cos(B) * r;
+      edge(xl, zb, xl, zA, false);
+      edge(xB, zf, xr, zf, true);
+      // the landing: a slice of floor from the top step round to the front walkway
+      const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 0, r, A, B, false); s.lineTo(0, 0);
+      const lg = new THREE.ExtrudeGeometry(s, { depth: T, bevelEnabled: false, curveSegments: 24 }).rotateX(-Math.PI / 2).translate(cx, yT - T, cz);
+      K.worldUV(mesh(lg, M.beam).geometry);
+      // a railing along its open edge, from the newel to the front walkway
+      const L = Math.hypot(xB - cx, zf - cz), n = Math.max(2, Math.round(L / 0.15)), ry = Math.atan2(-(zf - cz), xB - cx);
+      for (let i = 1; i < n; i++) balusters.keep.push([cx + (xB - cx) * i / n, yT, cz + (zf - cz) * i / n]);
+      for (const [hy, hh, hd] of [[yT + RH, 0.05, 0.06], [yT + 0.08, 0.025, 0.02]]) {
+        const g = new THREE.BoxGeometry(L, hh, hd).rotateY(ry).translate((cx + xB) / 2, hy, (cz + zf) / 2);
+        mesh(g, hy > yT + 0.5 ? rail : iron, false, hy > yT + 0.5 ? undefined : { cast: false });
+      }
+    } else {
+      edge(xl, zb, xl, zf, false);
+      edge(xl, zf, xr, zf, true);
+    }
+    edge(xl, zb, xr, zb, false); edge(xr, zb, xr, zf, true);
     // bookcases up here along the back wall (the side walls keep their windows and paintings)
     if (ROSE && ROSE.y - ROSE.r - 0.2 < y1Cases) {
       caseRun({ axis: 'x', a0: -X, a1: ROSE.x - ROSE.r - 0.3, wall: ZB, dir: 1, y0: yT, y1: y1Cases, rowH: SHELF });
@@ -309,14 +338,16 @@ export function buildShell(K, tier) {
     }
 
     // a spiral stair up to the gallery, in the front-left corner
-    if (tier !== 'den') {
+    if (STAIR) {
       const from = G.children.length;
-      const cx = -X + 1.16, cz = zF - 1.15, r = 0.78, n = 18, rise = 3.12 / n;
-      K.mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.12, 14).translate(cx, 3.12 / 2, cz), M.iron, G);
-      K.mesh(new THREE.SphereGeometry(0.07, 14, 10).translate(cx, 3.16, cz), M.brass, G);
+      const { x: cx, z: cz, r } = STAIR, n = 18, rise = 3.12 / n, a0 = STAIR.A - Math.PI * 1.75;
+      // (the newel runs on up through the landing to carry its railing)
+      const NH = 3.12 + 0.95;
+      K.mesh(new THREE.CylinderGeometry(0.06, 0.07, NH, 14).translate(cx, NH / 2, cz), M.iron, G);
+      K.mesh(new THREE.SphereGeometry(0.07, 14, 10).translate(cx, NH + 0.04, cz), M.brass, G);
       const pts = [];
       for (let i = 0; i < n; i++) {
-        const a = -Math.PI * 0.5 + i * (Math.PI * 1.75 / n);
+        const a = a0 + i * (Math.PI * 1.75 / n);
         const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 0, r, 0, Math.PI * 1.75 / n + 0.02, false); s.lineTo(0, 0);
         const g = new THREE.ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2).rotateY(a).translate(cx, (i + 1) * rise, cz);
         mesh(g, M.caseShelf);
