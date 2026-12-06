@@ -1,0 +1,39 @@
+# Uploads store/appstore/*.png to Tomestead's 6.9-inch iPhone screenshot slot in App Store Connect.
+# Adds only: stops if the slot already holds screenshots. Never submits for review.
+name: App Store screenshots → App Store Connect
+on:
+  push:
+    branches: [asc-upload]
+    paths: ['store/appstore/**', '.github/asc/**', '.github/workflows/asc-screenshots.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: App Store Connect key
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import os, re, base64, textwrap
+          raw = os.environ.get("P8", "").replace("\\r", "").replace("\\n", "\n").strip().strip("'\"")
+          body = re.sub(r"-+\s*(BEGIN|END)[A-Z ]*PRIVATE KEY\s*-+", "", raw)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(body, 64)) + "\n-----END PRIVATE KEY-----\n"
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "AuthKey.p8"), "w") as f:
+              f.write(pem)
+          PY
+          openssl pkey -in "$RUNNER_TEMP/AuthKey.p8" -noout
+      - run: pip install --quiet "pyjwt[crypto]==2.10.1"
+      - name: Upload
+        env:
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+        run: python3 .github/asc/upload_screenshots.py
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
