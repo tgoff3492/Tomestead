@@ -1,0 +1,30 @@
+# The sign-in screen check (.github/gatecheck): on a fresh iPhone, nothing of the app is reachable before sign-in.
+name: Sign-in screen check
+on:
+  push:
+    branches: ['fix/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Playwright WebKit
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps webkit >/dev/null
+          cp "$GITHUB_WORKSPACE/.github/gatecheck/check.mjs" .
+      - name: Check
+        run: |
+          python3 -m http.server 8080 >/dev/null 2>&1 &
+          sleep 2
+          OUT="$GITHUB_WORKSPACE/gatecheck-out" node "$RUNNER_TEMP/pw/check.mjs"
+      - name: Keep the pictures on this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gatecheck-out && git commit -m "Sign-in screen check: pictures [skip ci]" && git push || true

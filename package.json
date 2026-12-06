@@ -6,7 +6,7 @@
   "scripts": {
     "www": "node scripts/build-www.mjs",
     "ios:sync": "node scripts/build-www.mjs && npx cap sync ios",
-    "test": "node tests/goals.test.js"
+    "test": "node tests/goals.test.js && node tests/gate.test.js"
   },
   "dependencies": {
     "@capacitor/core": "^8.3.7",
