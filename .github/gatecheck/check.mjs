@@ -30,8 +30,7 @@ async function phone(accountsOff) {
   ok(m.kids.filter((k) => k !== 'SCRIPT').length === 0, `nothing but the sign-in screen is drawn (${m.kids.join(', ') || 'none'})`);
   // scroll every way, with the keyboard up, then see what's under the top of the screen
   await page.focus('#gEmail'); await page.keyboard.type('a');
-  await page.mouse.wheel(0, -2000); await page.evaluate(() => { scrollTo(0, -2000); document.scrollingElement.scrollTop = 0; }); await page.waitForTimeout(400);
-  await page.mouse.wheel(0, 2000); await page.waitForTimeout(400);
+  for (const y of [-2000, 2000, -5000]) { await page.evaluate((y) => { scrollBy(0, y); document.scrollingElement.scrollTop += y; const g = document.getElementById('gate'); if (g) g.scrollTop += y; }, y); await page.waitForTimeout(300); }
   const hits = await page.evaluate(() => [[20, 20], [innerWidth - 30, 60], [innerWidth / 2, 10], [innerWidth / 2, innerHeight - 20]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || e.closest('#gate') || e === document.body || e === document.documentElement ? 'gate' : (e.id || e.className || e.tagName); }));
   ok(hits.every((h) => h === 'gate'), `only the sign-in screen is under a tap anywhere (${hits.join(', ')})`);
   const add = await page.locator('#addBtn').click({ timeout: 2000, force: true }).then(() => 'clicked').catch(() => 'blocked');
