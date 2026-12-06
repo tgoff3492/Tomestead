@@ -35,7 +35,11 @@
     return t;
   };
   const yearOf = (d) => { const m = String(d || '').match(/(\d{3,4})(?!.*\d{3,4})/); return m ? m[1] : ''; };
-  async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+  async function getJSON(url) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+    try { const r = await fetch(url, { signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    finally { clearTimeout(t); }
+  }
 
   async function fromOpenLibrary(name) {
     const j = await getJSON(`${OL}/search/authors.json?${new URLSearchParams({ q: name, limit: '5' })}`);

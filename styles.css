@@ -93,11 +93,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .danger { color: var(--danger); }
 
 .more { position: relative; }
-.more summary {
-  list-style: none; cursor: pointer; width: 38px; height: 38px; border-radius: 50%;
+.more > summary {
+  list-style: none; cursor: pointer; width: 44px; height: 44px; border-radius: 50%;
   display: grid; place-items: center; fill: #cdbf9f; background: rgba(0,0,0,.25);
 }
-.more summary::-webkit-details-marker { display: none; }
+.more > summary::-webkit-details-marker { display: none; }
 .more .menu {
   position: absolute; right: 0; top: 44px; z-index: 20; min-width: 210px;
   max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain;
@@ -116,6 +116,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-danger:disabled { opacity: .6; cursor: progress; }
 .menu hr { border: 0; border-top: 1px solid rgba(42,30,22,.15); margin: 4px 6px; }
+/* the menu's quieter rows, folded away until you want them */
+.menu-group { border-top: 1px solid rgba(42,30,22,.15); margin: 4px 0 0; }
+.menu-group > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  min-height: 44px; padding: 0 12px; border-radius: 5px; color: var(--ink-soft); font-weight: 500;
+}
+.menu-group > summary::-webkit-details-marker { display: none; }
+.menu-group > summary::after { content: "▸"; transition: transform .15s ease; }
+.menu-group[open] > summary::after { transform: rotate(90deg); }
+.menu-group > summary:hover { background: var(--paper-2); }
+.menu-group > :not(summary) { margin-left: 8px; width: calc(100% - 8px); }
 
 .toolbar {
   display: flex; gap: 8px; align-items: center; flex-wrap: nowrap;
@@ -509,7 +520,6 @@ dialog h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 1
 .hstar { position: relative; display: inline-block; }
 .hstar > .on { position: absolute; left: 0; top: 0; width: 50%; overflow: hidden; white-space: nowrap; }
 .book .s-stars .hstar > .on { width: auto; height: 50%; }
-.star-picker button:hover { transform: scale(1.12); }
 .star-picker .clear { font-size: .9rem; margin-left: 10px; color: var(--ink-soft); text-decoration: underline; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1009,7 +1019,6 @@ dialog.paper.rec-dialog { width: min(860px, calc(100vw - 24px)); padding: 0; }
   .rec-why { margin: 8px 0 4px; }
   .rec-head h2 { font-size: 1.45rem; }
 }
-}
 
 /* =========================================================
    Sign-in card (only when accounts are switched on)
@@ -1133,7 +1142,7 @@ html[data-chrome="light"] body::before {
 .years button[aria-selected="true"] { background: var(--chrome-accent); color: var(--chrome-on-ink); }
 html[data-chrome="dark"] .years button[aria-selected="true"] { background: var(--brass-lt); color: var(--ink); }
 .pills button:hover:not([aria-selected="true"]) { color: var(--chrome-ink); }
-.more summary { fill: var(--chrome-soft); background: var(--chrome-pill); box-shadow: var(--chrome-pill-shadow); }
+.more > summary { fill: var(--chrome-soft); background: var(--chrome-pill); box-shadow: var(--chrome-pill-shadow); }
 .icon-pill { color: var(--chrome-soft); background: var(--chrome-pill); box-shadow: var(--chrome-pill-shadow); }
 .icon-pill:hover { color: var(--chrome-ink); }
 .goalbar { color: var(--chrome-soft); }
@@ -2026,3 +2035,39 @@ html.room-mode .more summary { width: 44px; height: 44px; background: rgba(25,16
 .ed-row button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--ink); background: rgba(255,255,255,.85); }
 .ed-row .dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
 .ed-hint { font-size: .82rem; opacity: .8; margin: 2px 0 6px; }
+
+/* iPhone and iPad zoom the page into any field under 16px when it gets focus */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: max(16px, 1em) !important; }
+}
+
+/* ---------- a change that hasn't reached the account yet (sync.js) ---------- */
+.sync-stuck {
+  position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 60; transform: translateX(-50%);
+  width: min(420px, calc(100% - 24px)); min-height: 44px; padding: 10px 14px; border-radius: 10px;
+  border: 1px solid rgba(167,122,38,.6); background: var(--paper); color: var(--ink);
+  font: inherit; font-size: .9rem; line-height: 1.35; text-align: left; cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45);
+}
+.sync-stuck[hidden] { display: none; }
+
+/* ---------- touch: every control at least 44 points to hit, without changing how it looks ---------- */
+@media (pointer: coarse) {
+  .pills button, .icon-pill, .spans button, .linkbtn, .why-chip, .tag-toggle { position: relative; }
+  .pills button::after, .icon-pill::after, .spans button::after, .linkbtn::after, .why-chip::after, .tag-toggle::after {
+    content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 44px; transform: translateY(-50%);
+  }
+  .icon-pill::after { left: 50%; width: 44px; right: auto; transform: translate(-50%, -50%); }
+  .menu button, .menu .menu-link { padding-top: 12px; padding-bottom: 12px; }
+  .star-picker { flex-wrap: wrap; }
+  .star-picker button[role="radio"] { min-width: 42px; min-height: 44px; }
+  .book, .book img, .reader img, #scene { -webkit-touch-callout: none; }
+}
+@media (hover: hover) { .star-picker button:hover { transform: scale(1.12); } }
+
+/* a toast with one button (Undo) takes taps */
+.toast.has-act { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); }
+.toast-act {
+  flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px;
+  background: var(--ink); color: var(--paper); font: 700 .95rem var(--sans); cursor: pointer;
+}

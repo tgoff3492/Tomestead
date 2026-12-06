@@ -1,6 +1,6 @@
 /* Tomestead · a book lookup on Hardcover (hardcover.app), for ISBNs Open Library and Google Books
    don't know or have no cover for. It runs here so Hardcover's token never sits in the public app.
-   Only signed-in readers on the guest list can use it.
+   Any signed-in reader with a confirmed email can use it (sign-ups are open).
    Deploy (once): see SETUP-ACCOUNTS.md → "Finding more books". */
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
@@ -30,13 +30,11 @@ const QUERY = `query Edition($isbn: String!) {
 
 exports.hardcover = onRequest({ secrets: [HARDCOVER_TOKEN], cors: ORIGINS, maxInstances: 2, memory: '256MiB', timeoutSeconds: 20 }, async (req, res) => {
   try {
-    // signed in, email confirmed, on the guest list
+    // signed in, email confirmed (the guest list now only marks family, so it isn't checked here)
     const m = String(req.get('Authorization') || '').match(/^Bearer (.+)$/);
     if (!m) return res.status(401).json({ error: 'sign-in' });
     const who = await admin.auth().verifyIdToken(m[1]);
     if (!who.email_verified || !who.email) return res.status(403).json({ error: 'unverified' });
-    const invite = await admin.firestore().doc(`invites/${who.email.toLowerCase()}`).get();
-    if (!invite.exists) return res.status(403).json({ error: 'not-invited' });
 
     const isbn = String(req.query.isbn || '').replace(/[^0-9X]/gi, '').toUpperCase();
     if (!/^(\d{9}[\dX]|\d{13})$/.test(isbn)) return res.status(400).json({ error: 'isbn' });

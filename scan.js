@@ -68,7 +68,9 @@
           stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
         } catch (e) {
           say(e && e.name === 'NotAllowedError'
-            ? 'Tomestead isn’t allowed to use the camera. Turn it on in your browser or phone settings, or type the ISBN instead.'
+            ? (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
+              ? 'Tomestead isn’t allowed to use the camera. Turn it on in Settings › Tomestead › Camera, or type the ISBN instead.'
+              : 'Tomestead isn’t allowed to use the camera. Turn it on in your browser settings, or type the ISBN instead.')
             : 'No camera is available here. Type the title or the ISBN instead.', true);
           return;
         }

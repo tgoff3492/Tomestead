@@ -159,7 +159,12 @@ export function buildFamilyRoom(K, shelves, page = 0) {
       lamp.intensity = night ? 4.2 : 2.2; fire.intensity = night ? 2.4 : 1.1; fill.intensity = night ? 0.5 : 1.6; key.intensity = night ? 0.15 : 1.4;
       ember.emissiveIntensity = night ? 1.4 : 0.5;
     },
-    dispose() { scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } }); },
+    dispose() {
+      scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
+      // each case's painted spines (a 2048-wide canvas) and its material, and the key light's shadow
+      for (const sm of spineMeshes) { if (sm.material.map) sm.material.map.dispose(); sm.material.dispose(); }
+      if (key.shadow && key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
+    },
   };
 }
 
