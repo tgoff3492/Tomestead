@@ -2720,8 +2720,9 @@ function buildMotes(WIN, dir) {
 const STATIONS = {
   // the dollhouse: the whole room from outside, its ceiling and two walls lifted away, on a long lens
   house: { p: [9.6, 9.0, 11.0], t: [-0.3, 0.5, -0.2], w: 9.4, h: 6.8, max: 90, fov: 24, free: true },
-  // in the room: standing just inside the door
-  room: { p: [1.0, 1.65, 2.55], t: [-0.7, 1.05, -1.5], w: 4.4, h: 2.6, max: 5.2 },
+  // in the room: standing out on the rug, near the middle of the room (not by the door, where a look
+  // round put you inside the wreath)
+  room: { p: [0.75, 1.65, 1.55], t: [-0.75, 1.1, -1.9], w: 4.4, h: 2.6, max: 3.8 },
   shelf: { p: [0, 1.4, -0.95], t: [0, 1.2, -2.4], w: 1.25, h: 1.0, max: 2.15 },
   desk: { p: [-1.25, 1.55, 0.55], t: [-2.65, 0.82, -0.6], w: 1.5, h: 1.2, max: 2.4 },
   // the cottage's front wall: the door and the painting beside it
@@ -2770,10 +2771,11 @@ function applyTierStations(sh) {
     : T === 'library' ? { p: [10.6, 11.0, 15.5], t: [-0.4, 2.1, 1.7], w: 10.8, h: 9.6, max: 100 }
     : T === 'den' ? { p: [10.6, 9.6, 15.2], t: [-0.4, 1.0, 1.7], w: 10.4, h: 7.6, max: 100 }
     : { p: [9.6, 9.0, 11.6], t: [-0.3, 0.5, 0.2], w: 9.4, h: 7.2, max: 90 });
-  Object.assign(STATIONS.room, T === 'hall' ? { p: [1.55, 1.7, 9.9], t: [-0.25, 3.1, -1.5], w: 4.4, h: 2.6, max: 13.5 }
-    : T === 'library' ? { p: [1.45, 1.7, 5.95], t: [-0.45, 2.35, -1.6], w: 4.4, h: 2.6, max: 9.6 }
-    : T === 'den' ? { p: [1.45, 1.65, 5.95], t: [-0.45, 1.25, -1.6], w: 4.4, h: 2.6, max: 9.6 }
-    : { p: [1.0, 1.65, 3.3], t: [-0.7, 1.05, -1.5], w: 4.4, h: 2.6, max: 5.9 });
+  // standing in the room: a good two metres in from the front wall, out where you can look all round
+  Object.assign(STATIONS.room, T === 'hall' ? { p: [1.3, 1.7, 7.6], t: [-0.25, 3.1, -1.5], w: 4.4, h: 2.6, max: 11.2 }
+    : T === 'library' ? { p: [1.2, 1.7, 3.9], t: [-0.45, 2.35, -1.6], w: 4.4, h: 2.6, max: 7.6 }
+    : T === 'den' ? { p: [1.2, 1.65, 3.9], t: [-0.45, 1.25, -1.6], w: 4.4, h: 2.6, max: 7.6 }
+    : { p: [0.75, 1.65, 1.55], t: [-0.75, 1.1, -1.9], w: 4.4, h: 2.6, max: 3.8 });
   // the cottage's painting by the front door
   canvasMats.door = sh.doorArt || null;
   if (canvasMats.door) hangPainting('door');
@@ -2835,7 +2837,7 @@ function framing(name) {
   const pos = t.clone().addScaledVector(dir, -d);
   if (name === 'shelf' && world && world.books.page > 0) return bayFraming(world.books.slot(world.books.page));
   if (name === 'shelf' && shelfSpan) return shelfFraming(dir);
-  pos.x = THREE.MathUtils.clamp(pos.x, -2.75, 2.75); pos.z = Math.min(pos.z, (where === 'family' ? 2.05 : dims.zF - 0.1));
+  pos.x = THREE.MathUtils.clamp(pos.x, -2.75, 2.75); pos.z = Math.min(pos.z, (where === 'family' ? 2.05 : dims.zF - (name === 'room' ? 2.0 : 0.1)));
   return { pos, dir: t.clone().sub(pos).normalize(), dist: t.distanceTo(pos) };
 }
 // The dollhouse sits in the clear band between the header and what's along the bottom (the stations,

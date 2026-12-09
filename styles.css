@@ -2076,3 +2076,52 @@ html.room-mode .more summary { width: 44px; height: 44px; background: rgba(25,16
   flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px;
   background: var(--ink); color: var(--paper); font: 700 .95rem var(--sans); cursor: pointer;
 }
+
+/* =========================================================
+   Classic in the room's look (Dec 9): the flat bookcase stands in the same room as the 3D one.
+   The room's amber plaster lit by lamplight, the beamed ceiling's shade over the header, the room's
+   lettering and buttons, a lamplit grade on the wood and the room's herringbone parquet underfoot.
+   ========================================================= */
+html:not(.room-mode)[data-wall="room"][data-light="day"] body {
+  background-color: #8f6a40;
+  background-image:
+    radial-gradient(ellipse 120vw 70vh at 92% 4%, rgba(255,206,130,.38), rgba(255,180,96,.1) 45%, transparent 72%),
+    radial-gradient(ellipse 140% 90% at 50% 40%, transparent 55%, rgba(30,16,6,.5)),
+    linear-gradient(180deg, transparent 50%, rgba(40,22,8,.42)),
+    var(--wall-img, none);
+  background-size: 100% 100%, 100% 100%, 100% 100%, var(--wall-size, 512px 512px);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-blend-mode: normal, normal, normal, multiply;
+  background-attachment: fixed, fixed, fixed, scroll;
+}
+/* the ceiling's shade over the header, as in the room */
+html:not(.room-mode) #stage::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 230px); pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(12,7,3,.82), rgba(12,7,3,.5) 50%, rgba(12,7,3,0));
+}
+html:not(.room-mode) .topbar, html:not(.room-mode) .toolbar { position: relative; z-index: 1; }
+/* the room's lettering and controls */
+html:not(.room-mode) {
+  --chrome-title: #f1d9a4; --chrome-title-shadow: 0 2px 12px rgba(0,0,0,.7);
+  --chrome-dim: rgba(244,234,212,.95); --chrome-ink: #fff4dc; --chrome-soft: rgba(239,227,200,.85);
+  --chrome-pill: rgba(20,12,6,.6); --chrome-pill-shadow: 0 0 0 1px rgba(230,200,134,.28);
+  --chrome-on: #efe3c8; --chrome-on-ink: #2a1e16; --chrome-accent: #e6c886; --chrome-text-shadow: 0 1px 6px rgba(0,0,0,.7);
+  --chrome-meter: rgba(239,227,200,.22);
+}
+html:not(.room-mode) .topbar .brand h1 { font-weight: 500; letter-spacing: .01em; }
+html:not(.room-mode) .stats { font-family: var(--serif); font-style: italic; font-size: 1.02rem; color: #e8dcc4; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+html:not(.room-mode) .controls { gap: 10px; align-items: center; }
+html:not(.room-mode) #addBtn { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+html:not(.room-mode) #addBtn .add-text { display: none; }
+html:not(.room-mode) #addBtn .add-plus { display: block; }
+html:not(.room-mode) .more summary { width: 44px; height: 44px; background: rgba(25,16,10,.55); box-shadow: inset 0 0 0 1px rgba(239,227,200,.32); fill: #efe3c8; }
+html:not(.room-mode) .pills, html:not(.room-mode) .icon-pill { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+html:not(.room-mode) .search input { background: rgba(20,12,6,.6); color: #fff4dc; border-color: rgba(230,200,134,.3); }
+/* the wood in the same late-afternoon light as the room's bookcase */
+html:not(.room-mode)[data-light="day"] .bookcase { filter: brightness(.9) saturate(1.08) sepia(.08); }
+html:not(.room-mode)[data-light="day"] .bookcase::after {
+  content: ""; position: absolute; inset: var(--arch-h) 0 0 0; pointer-events: none; z-index: 3; mix-blend-mode: multiply;
+  background: linear-gradient(100deg, rgba(120,70,30,.28), rgba(255,255,255,0) 40%, rgba(255,255,255,0) 70%, rgba(90,50,20,.3));
+}
+/* the room's floor */
+html:not(.room-mode) .floor-plane { background: url(room/tex/herringbone_parquet_diff.webp) repeat 0 0 / 300px 300px; filter: brightness(.8) sepia(.15); }

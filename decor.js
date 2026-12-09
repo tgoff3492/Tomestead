@@ -204,7 +204,8 @@
     html.dataset.light = light;
     html.dataset.wall = wall.key;
     // dark lettering only where the wall itself is light (sunlit plaster)
-    html.dataset.chrome = wall.light && !night ? 'light' : 'dark';
+    // light lettering everywhere: Classic now wears the room's dark header shade (Dec 9), so the wall never sits behind dark text
+    html.dataset.chrome = 'dark';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', look.color);
     if (before !== light) window.dispatchEvent(new CustomEvent('tomestead:light', { detail: light }));
