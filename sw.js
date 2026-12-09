@@ -22,6 +22,8 @@ const SHELL = [
   'recommend.js',
   'importer.js',
   'scan.js',
+  'letters.js',
+  'wrapped.js',
   'yearreview.js',
   'share.js',
   'calendar.js',

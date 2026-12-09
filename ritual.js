@@ -185,15 +185,60 @@ window.TomesteadRitual = function (api) {
     }
     wake();
   }
+  // ---------------------------------------------------------------- the room's own quiet sounds
+  // In the room (not just in reading mode) the fire and the clock play softly, on from the start and
+  // off with the speaker button (kept per device). They follow the phone's silent switch.
+  let ambient = false;
+  const AMB_LEVEL = 0.32;
+  const AMB_LAYERS = ['fire', 'clock'];
+  function ambientOn() {
+    if (!audio()) return;
+    ambient = true;
+    if (isOpen()) return;   // reading mode has the sound already
+    if (ctx.state === 'suspended') ctx.resume();
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setTargetAtTime(AMB_LEVEL, ctx.currentTime, 0.9);
+    for (const [k] of SOUNDS) setLayer(k, AMB_LAYERS.includes(k));
+    if (!sched) sched = setInterval(() => { const t0 = ctx.currentTime, t1 = t0 + 0.35; for (const k in layers) layers[k].tick(t0, t1); }, 120);
+  }
+  function ambientOff() {
+    ambient = false;
+    if (isOpen() || !ctx) return;
+    soundOff(0.8);
+  }
+  // a page turning: the open book on the desk, a page of the Wrapped
+  function page() {
+    if (!ambient && !isOpen()) return;
+    if (!audio()) return;
+    const t = ctx.currentTime + 0.01, s = ctx.createBufferSource(); s.buffer = noise.pink;
+    const f = filt('bandpass', 1800, 0.9), g = ctx.createGain();
+    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(3800, t + 0.22);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, rnd(0, 7), 0.4);
+    burst(t + 0.3, { f: 2400, q: 1.2, dur: 0.03, gain: 0.12, out: master, wet: 0.3 });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx || isOpen()) return;
+    if (document.visibilityState === 'hidden') ctx.suspend();
+    else if (ambient) ctx.resume();
+  });
+
   function soundOff(fade = 1.2) {
     if (!ctx) return;
+    if (ambient && !isOpen()) {   // leaving reading mode: back to the room's quiet fire and clock
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setTargetAtTime(AMB_LEVEL, ctx.currentTime, fade / 3);
+      for (const [k] of SOUNDS) setLayer(k, AMB_LAYERS.includes(k));
+      unwake();
+      return;
+    }
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
     setTimeout(() => {
-      if (isOpen()) return;
+      if (isOpen() || ambient) return;
       for (const k of Object.keys(layers)) setLayer(k, false);
       clearInterval(sched); sched = null;
-      setTimeout(() => { if (!isOpen() && ctx && ctx.state === 'running') ctx.suspend(); }, 2200);
+      setTimeout(() => { if (!isOpen() && !ambient && ctx && ctx.state === 'running') ctx.suspend(); }, 2200);
     }, fade * 1000 + 200);
     unwake();
   }
@@ -320,5 +365,5 @@ window.TomesteadRitual = function (api) {
   // the timer changed somewhere else (stopped from the chip, switched to another book)
   function refresh() { if (!isOpen()) return; const t = api.timer(); if (!t) close(); else { bookId = t.id; paint(); } }
 
-  return { open, close, isOpen, refresh };
+  return { open, close, isOpen, refresh, ambientOn, ambientOff, page };
 };

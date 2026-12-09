@@ -180,7 +180,8 @@ window.TomesteadYear = function (api) {
         <div class="yr-tiles">${tiles}</div>
         ${goal}
         ${extras.length ? `<p class="yr-extras">${extras.join(' · ')}</p>` : ''}
-        ${window.TomesteadShare ? `<button type="button" class="btn btn-brass yr-share" data-share>${all ? 'Share my reading life' : `Share my ${esc(sel)}`}</button>` : ''}
+        ${!all && api.wrappedReady && api.wrappedReady(sel) ? `<button type="button" class="btn btn-brass yr-play" data-wrapped="${esc(sel)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor"/></svg> Play your ${esc(sel)}, bound</button>` : ''}
+        ${window.TomesteadShare ? `<button type="button" class="btn ${!all && api.wrappedReady && api.wrappedReady(sel) ? 'btn-ghost' : 'btn-brass'} yr-share" data-share>${all ? 'Share my reading life' : `Share my ${esc(sel)}`}</button>` : ''}
       </section>
       ${timeline}
       ${ratings || highlights ? `<section class="yr-sec yr-grid">${ratings}${highlights}</section>` : ''}
@@ -305,6 +306,8 @@ window.TomesteadYear = function (api) {
   });
   $('#yrBody').addEventListener('click', (e) => {
     if (e.target.closest('[data-share]')) { shareYear(); return; }
+    const w = e.target.closest('[data-wrapped]');
+    if (w && api.playWrapped) { api.playWrapped(w.dataset.wrapped); return; }
     const go = e.target.closest('[data-yr-go]');
     if (go) { sel = go.dataset.yrGo; render(); document.getElementById('yearPage').scrollIntoView({ block: 'start' }); return; }
     const b = e.target.closest('[data-open]'); if (!b) return;

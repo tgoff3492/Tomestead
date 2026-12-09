@@ -3604,6 +3604,7 @@ $('card-body').addEventListener('click', (e) => {
     if (a === 'arrange-done') { arrange(false); return; }
     if (a === 'arrange-reset') { setArrange({}); arrangeCard('The room has set them out again. Pick one up to move it, or tap Done.'); return; }
     if (a === 'arrange') { closeCard(); arrange(true); return; }
+    if (a === 'letter' && HOST && HOST.openLetter) { closeCard(); HOST.openLetter(); return; }
     if (a === 'keeps' && HOST) { closeCard(); if (HOST.openCustomize) HOST.openCustomize('trinkets'); return; }
     if (a === 'keep-away' && HOST && HOST.keepAway) { closeCard(); HOST.keepAway(act.dataset.k); return; }
     if (a === 'fam-page') { const n = world.fam ? world.fam.pages : 1; famPage = (famPage + Number(act.dataset.d) + n) % n; closeCard(); crossTo('family', true); return; }
@@ -4096,6 +4097,7 @@ function handOff() {
   const o = outBook;
   o.phase = 'desk';
   haptic('soft');
+  if (window.TomesteadSound) window.TomesteadSound.page();
   renderer.shadowMap.needsUpdate = true;
   kick();
   if (HOST && HOST.openOnDesk) {
@@ -4204,8 +4206,10 @@ function deskCard() {
       : `<div class="acts"><button type="button" data-act="timer-start" data-id="${esc(b.id)}">${t ? 'Switch timer here' : 'Start reading'}</button><button type="button" class="quiet" data-act="progress" data-id="${esc(b.id)}">Update progress</button><button type="button" class="quiet" data-act="open" data-id="${esc(b.id)}">Open</button></div>`;
     return `<li${on ? ' class="timing"' : ''}><b>${esc(b.title)}</b>${b.author ? ` · <i>${esc(b.author)}</i>` : ''}${pr ? `<div class="bar"><i style="width:${pr.pct}%"></i></div><span class="meta">${esc(pr.text)}</span>` : ''}${acts}</li>`;
   };
+  const letter = HOST && HOST.letter ? HOST.letter() : null;
+  const mail = letter ? `<div class="desk-letter"><span class="seal" aria-hidden="true"></span><div><b>A letter has come for you</b><span class="meta">${esc(letter.title)}</span></div><button type="button" data-act="letter">Open it</button></div>` : '';
   if (HOST) {
-    return openCard(`<div class="eyebrow">On the desk</div><h2>${reading.length ? 'Reading now' : 'Nothing open yet'}</h2>
+    return openCard(`${mail}<div class="eyebrow">On the desk</div><h2>${reading.length ? 'Reading now' : 'Nothing open yet'}</h2>
       ${reading.length ? `<ul>${reading.map(row).join('')}</ul><div class="meta desk-tip">${t ? 'When you stop, tap Stop and tell it where you got to.' : 'Start reading dims the room, starts a timer and lights the fire. Stop it to log your time and page.'}</div>` : deskPile()}`, 'desk');
   }
   openCard(`<div class="eyebrow">On the desk</div><h2>${reading.length ? 'Reading now' : 'Nothing open yet'}</h2>
@@ -4982,8 +4986,32 @@ const cupSig = () => JSON.stringify(lib.trophies || {});
 const deskSig = () => JSON.stringify(lib.theme.tableItems || null);
 let lastSig = '', lastPaint = '', lastCups = '', lastDesk = '', lastWood = '', lastVine = '';
 // the app calls this after anything changes (a book added or edited, settings, a sync)
+// a letter waiting (letters.js): a cream envelope with a red wax seal on the desk
+let envelope = null;
+function syncLetter() {
+  const want = !!(HOST && HOST.letter && HOST.letter());
+  if (want && !envelope) {
+    envelope = new THREE.Group(); envelope.userData.dyn = true;
+    const paper = std({ color: 0xefe3c6, roughness: 0.85 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.004, 0.115), paper); body.castShadow = true; body.receiveShadow = true;
+    envelope.add(body);
+    const flap = new THREE.Mesh(new THREE.CylinderGeometry(0.0001, 0.085, 0.002, 3), std({ color: 0xe4d4b0, roughness: 0.85 }));
+    flap.rotation.y = Math.PI / 2; flap.scale.set(1, 1, 0.75); flap.position.set(0, 0.0031, -0.012); envelope.add(flap);
+    const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.004, 20), std({ color: 0x8e1820, roughness: 0.35, metalness: 0.05 }));
+    seal.position.set(0, 0.005, 0.012); envelope.add(seal);
+    envelope.position.set(-2.32, 0.761, -0.17); envelope.rotation.y = 0.35;
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.25), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.userData.station = 'desk'; envelope.add(hit);
+    scene.add(envelope);
+    renderer.shadowMap.needsUpdate = true; kick();
+  } else if (!want && envelope) {
+    scene.remove(envelope); envelope.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    envelope = null; renderer.shadowMap.needsUpdate = true; kick();
+  }
+}
 function refresh() {
   if (!HOST || !world) return;
+  syncLetter();
   lib = fromHost();
   const sig = libSig();
   if (sig !== lastSig) {

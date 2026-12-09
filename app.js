@@ -108,7 +108,7 @@
     prefs.trivia = Trivia.clean(prefs.trivia);
     Trivia.use({ get: () => prefs.trivia || {}, set: (v) => { prefs.trivia = Trivia.clean(v); savePrefs(); } });
   }
-  let calendar = null, memories = null, ritual = null, openLife = () => {};
+  let calendar = null, memories = null, ritual = null, letters = null, wrapped = null, openLife = () => {};
   // tags: a starter set you can change, plus any you make yourself
   const TAG_PRESETS = ['Favorite', 'Comfort read', 'Book club', 'Cozy', 'Dark', 'Funny', 'Hopeful', 'Emotional', 'Mysterious', 'Adventurous', 'Thought-provoking', 'Fast-paced'];
   function cleanTags(arr) {
@@ -1204,6 +1204,9 @@
     $('#tab-list').setAttribute('aria-selected', String(view === 'list'));
     $('#sort').value = prefs.sort;
     if (room) roomShow(); else { roomHide(); if (shelf) renderShelf(); else renderList(); }
+    if (window.TomesteadSound) window.TomesteadSound.sync();
+    if (letters) renderLetterChip();
+    if (typeof wrappedMenu === 'function') wrappedMenu();
     placeFloor();
     justAdded = null;
   }
@@ -2143,6 +2146,7 @@
       }
     }
     finishedSeen = n;
+    if (letters && letters.check()) { roomRefresh(); renderLetterChip(); }
     clearTimeout(widgetTimer); widgetTimer = setTimeout(pushWidget, 800);
     const t = timerNow(), tb = t && books.find(x => x.id === t.id);
     if (tb && NATIVE.live) NATIVE.live.update({ page: Number(tb.progress) || 0, pages: formatOf(tb) === 'print' ? (tb.pages || 0) : 0 });
@@ -2153,6 +2157,80 @@
     if (viewNow() !== 'room') return;
     if (window.TomesteadRoom && ['desk', 'fireside', 'hearth', 'shelf'].includes(place)) window.TomesteadRoom.go(place === 'fireside' ? 'hearth' : place);
   });
+
+
+  // ---------- closing time: in the evening, one gentle "How far did you get?" ----------
+  // Only inside the app (never a notification), at most once an evening, only for a book you're
+  // reading that hasn't had its page logged today. Save logs the page; "Not tonight" just closes it.
+  const EVE_KEY = 'tomestead.evening';
+  let eveEl = null;
+  function eveningBook() {
+    const h = new Date().getHours();
+    if (h < 18 && h >= 3) return null;
+    let seen = ''; try { seen = localStorage.getItem(EVE_KEY) || ''; } catch {}
+    const evening = (h < 3 ? new Date(Date.now() - 86400000) : new Date()).toDateString();
+    if (seen === evening) return null;
+    const td = new Date().toDateString();
+    const reading = books.filter(b => statusOf(b) === 'reading' && !(b.progressAt && new Date(b.progressAt).toDateString() === td))
+      .sort((a, b) => (b.progressAt || b.updatedAt || 0) - (a.progressAt || a.updatedAt || 0));
+    return reading[0] ? { b: reading[0], evening } : null;
+  }
+  function maybeEvening() {
+    if (Sync.gated || document.visibilityState !== 'visible' || timerNow() || document.querySelector('dialog[open]') || (ritual && ritual.isOpen())) return;
+    if (onCustomize() || onYear() || (eveEl && !eveEl.hidden)) return;
+    const hit = eveningBook();
+    if (!hit) return;
+    const { b, evening } = hit, print = formatOf(b) === 'print';
+    try { localStorage.setItem(EVE_KEY, evening); } catch {}
+    if (!eveEl) {
+      eveEl = document.createElement('section');
+      eveEl.className = 'evening'; eveEl.setAttribute('role', 'dialog'); eveEl.setAttribute('aria-labelledby', 'eveQ');
+      document.body.appendChild(eveEl);
+      eveEl.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-eve]'); if (!a) return;
+        if (a.dataset.eve === 'no') return closeEvening();
+      });
+      eveEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const bk = books.find(x => x.id === eveEl.dataset.id); if (!bk) return closeEvening();
+        const pr = formatOf(bk) === 'print';
+        let v = Math.max(0, Number(eveEl.querySelector('input').value) || 0);
+        v = pr ? Math.round(bk.pages ? Math.min(v, bk.pages) : v) : Math.min(100, v);
+        bk.progress = v; bk.progressAt = Date.now(); bk.updatedAt = Date.now();
+        logRead(bk, { p: v }); save();
+        if (calendar) calendar.refresh();
+        render(); closeEvening();
+        const done = pr ? (bk.pages && v >= bk.pages) : v >= 100;
+        if (done) openEditor(bk.id, null, null, { finish: true });
+        else toast(`Saved: ${progressText(bk)}. Sleep well.`);
+      });
+    }
+    eveEl.dataset.id = b.id;
+    eveEl.innerHTML = `<form class="eve-card">
+        <p class="eve-eyebrow">Closing time</p>
+        <h2 id="eveQ">How far did you get in <em>${esc(b.title)}</em>?</h2>
+        <div class="eve-row"><label>${print ? 'Page' : 'Percent'} <input type="number" inputmode="numeric" min="0" ${print && b.pages ? `max="${b.pages}"` : print ? '' : 'max="100"'} value="${Number(b.progress) || ''}" aria-label="${print ? 'Page you reached' : 'Percent read'}"></label>${print && b.pages ? `<span class="eve-of">of ${b.pages}</span>` : ''}</div>
+        <div class="eve-acts"><button type="button" class="btn btn-ghost" data-eve="no">Not tonight</button><button type="submit" class="btn btn-brass">Save</button></div>
+      </form>`;
+    eveEl.hidden = false;
+    requestAnimationFrame(() => eveEl.classList.add('show'));
+  }
+  // a letter waiting: a dot on the room's Desk button, and in the classic views a small envelope by the title
+  function renderLetterChip() {
+    const L = letters && !Sync.gated ? letters.pending() : null;
+    const d = document.querySelector('.stations [data-go="desk"]');
+    if (d) d.classList.toggle('fresh', !!L);
+    let chip = $('#letterChip');
+    if (!chip) {
+      chip = document.createElement('button'); chip.type = 'button'; chip.id = 'letterChip'; chip.className = 'letter-chip'; chip.hidden = true;
+      chip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m3.5 7 8.5 6.5L20.5 7" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13.4" r="2.3" fill="#9e1b24"/></svg><span>A letter for you</span>';
+      chip.addEventListener('click', () => { letters.open(); });
+      const st = $('#stats'); if (st && st.parentNode) st.parentNode.insertBefore(chip, st.nextSibling);
+    }
+    chip.hidden = !L || viewNow() === 'room';
+  }
+  function closeEvening() { if (!eveEl) return; eveEl.classList.remove('show'); setTimeout(() => { eveEl.hidden = true; }, 350); }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(maybeEvening, 1500); });
 
   // ---------- reading timer: start it when you sit down, stop it when you're done ----------
   let timerTick = null;
@@ -3305,6 +3383,7 @@
     $('#tcSettle').addEventListener('click', () => { const t = timerNow(); if (t && ritual) ritual.open(t.id); });
     $('#recBtn').addEventListener('click', () => { more.open = false; recommender.open(); });
     $('#yearBtn').addEventListener('click', () => { more.open = false; location.hash = 'year'; });
+    $('#wrappedBtn').addEventListener('click', () => { more.open = false; const ys = wrapped.years(); if (ys.length) wrapped.open(ys[0]); });
     $('#lifeBtn').addEventListener('click', () => { more.open = false; openLife(); });
     // over the room, the view switch lives in this menu
     $('#viewClassicBtn').addEventListener('click', () => { more.open = false; prefs.view = 'shelf'; savePrefs(); render(); });
@@ -3773,6 +3852,8 @@
     return el;
   }
   window.TomesteadRoomHost = {
+    letter: () => (letters && !Sync.gated ? letters.pending() : null),
+    openLetter: () => { if (letters) letters.open(); },
     data: () => ({ books, theme: prefs.theme, trophies: prefs.trophies, earned: prefs.earned || {}, keeps: prefs.keeps || {}, showcase: showcaseIds(), showcaseChosen: chosenShowcase() }),
     setArrange: (map) => { setTheme({ arrange: map }); roomRefresh(); },
     keepAway: (k) => { const off = new Set(prefs.theme.keepsOff || []); off.add(k); setTheme({ keepsOff: [...off] }); roomRefresh(); toast('Put away. Bring it back out in Customize → Trinkets.'); },
@@ -3822,7 +3903,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261209154330';
+  const ROOM_SRC = './room/room.js?v=20261209162401';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {
@@ -3899,7 +3980,21 @@
     addBook: (p) => openEditor(null, null, p),
     wantBook: (p) => addWant(p),
   });
+  // your year, bound (wrapped.js): the year in books as a story, with music; ready from Dec 1
+  wrapped = window.TomesteadWrapped({
+    esc, books: () => books, datesOf, statusOf, formatOf, pagesOf, tagsOf, thisYear,
+    coverSrc: (b) => Covers.coverSrc(b, 'L'),
+    haptic: (k) => nativeHaptic(k),
+    readMarks: () => prefs.readMarks || [],
+    toast,
+    saveFile: async (blob, name) => {
+      if (NATIVE.on && NATIVE.saveFile) return NATIVE.saveFile(blob, name, name.replace(/\.\w+$/, ''));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); return true;
+    },
+  });
   const yearReview = window.TomesteadYear({
+    wrappedReady: (y) => wrapped.ready(y), playWrapped: (y) => wrapped.open(y),
     esc, plural, fmtDate, starsHTML, thumbHTML, wireThumbs, colorOf,
     books: () => books, datesOf, statusOf, formatOf, pagesOf, tagsOf, isRead, goalFor, goalDone: countForGoal, thisYear, yearsAvailable,
     trophies: () => prefs.trophies,
@@ -3937,12 +4032,76 @@
     progressText: (b) => (statusOf(b) === 'reading' && Number(b.progress) ? progressText(b) : ''),
     room: () => (viewNow() === 'room' && !$('#room3d').hidden && window.TomesteadRoom ? window.TomesteadRoom : null),
   });
+  // the room's own sounds (the fire and the clock, quietly): on unless switched off on this device.
+  // Web audio may only start after a tap, so they begin with the first touch in the room.
+  const ROOMSND = 'tomestead.roomsound';
+  const roomSoundPref = () => { try { return localStorage.getItem(ROOMSND) !== '0'; } catch { return true; } };
+  const roomShowing = () => viewNow() === 'room' && $('#room3d') && !$('#room3d').hidden;
+  function syncRoomSound() {
+    const btn = $('#rmSound');
+    if (btn) btn.setAttribute('aria-pressed', String(roomSoundPref()));
+    if (!ritual) return;
+    if (roomSoundPref() && roomShowing() && soundTouched) ritual.ambientOn(); else ritual.ambientOff();
+  }
+  let soundTouched = false;
+  document.addEventListener('pointerdown', () => { if (!soundTouched) { soundTouched = true; syncRoomSound(); } }, { capture: true, passive: true });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#rmSound')) return;
+    try { localStorage.setItem(ROOMSND, roomSoundPref() ? '0' : '1'); } catch {}
+    nativeHaptic('select');
+    syncRoomSound();
+  });
+  window.TomesteadSound = { page: () => ritual && ritual.page(), sync: () => syncRoomSound() };
+  // letters for milestones (letters.js): they wait on the room's desk
+  letters = window.TomesteadLetters({
+    esc, haptic: (k) => nativeHaptic(k), page: () => window.TomesteadSound.page(),
+    finishedCount: () => readBooks().length,
+    goalsMet: () => Object.keys(prefs.goals || {}).filter(y => goalFor(y) && countForGoal(y) >= goalFor(y)).map(y => ({ year: y, target: goalFor(y) })),
+    bestStreak: () => (calendar ? calendar.streaks().best : 0),
+    firstAdded: () => books.reduce((m, b) => (b.addedAt && b.addedAt < m ? b.addedAt : m), Infinity) || null,
+    get: () => prefs.letters, set: (v) => { prefs.letters = v; savePrefs(); },
+    changed: () => { roomRefresh(); renderLetterChip(); },
+  });
   // props on the reading table
   wire();
   render();
   renderTimer();
   if (!Sync.gated) memories.maybeShow();
   if (NATIVE.on) setTimeout(pushWidget, 2500);
+  setTimeout(maybeEvening, 6000);
+  // offline: a quiet note that everything is still being kept on this device, then a word when it's synced
+  let offEl = null, wasOff = false;
+  function paintOffline() {
+    const off = navigator.onLine === false && !Sync.gated && Sync.enabled;
+    if (!offEl) {
+      offEl = document.createElement('div'); offEl.className = 'offline-note'; offEl.setAttribute('role', 'status'); offEl.hidden = true;
+      offEl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.6 4.7 4.7 0 0 1 17.4 18H7Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m4 4 16 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Offline. Everything you log is saved on this device and will sync when you’re back online.</span>';
+      document.body.appendChild(offEl);
+    }
+    offEl.hidden = !off;
+    if (off) wasOff = true;
+    else if (wasOff) { wasOff = false; toast('Back online. Your library is syncing.'); }
+  }
+  window.addEventListener('online', paintOffline); window.addEventListener('offline', paintOffline);
+  paintOffline();
+  if (!Sync.gated && letters) { letters.check(); renderLetterChip(); }
+  // your year, bound: in the menu whenever there's a year to play; from Dec 1, a one-time invitation
+  function wrappedMenu() {
+    const ys = wrapped ? wrapped.years() : [];
+    const b = $('#wrappedBtn'); if (!b) return;
+    b.hidden = !ys.length || Sync.gated;
+    if (ys.length) b.textContent = `Your ${ys[0]}, bound`;
+  }
+  wrappedMenu();
+  const WR_KEY = 'tomestead.wrapped.offered';
+  setTimeout(() => {
+    const y = thisYear();
+    if (Sync.gated || !wrapped || !wrapped.ready(y)) return;
+    let seen = ''; try { seen = localStorage.getItem(WR_KEY) || ''; } catch {}
+    if (seen === y) return;
+    try { localStorage.setItem(WR_KEY, y); } catch {}
+    toast(`Your ${y} in books is ready.`, { label: 'Play it', run: () => wrapped.open(y) });
+  }, 4500);
   document.addEventListener('click', e => { if (e.target.closest('[data-cal-open]')) calendar.open(); });
   setupIosTip();
   setTimeout(runLookupQueue, 1500);
