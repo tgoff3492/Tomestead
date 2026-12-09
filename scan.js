@@ -123,5 +123,20 @@
     });
   }
 
-  window.TomesteadScan = { scan, supported };
+  // in the iPhone app: the iPhone's own scanner when this phone has it (iOS 16, A12 or newer)
+  async function scanAny() {
+    const NATIVE = window.TomesteadNative || {};
+    if (NATIVE.on && NATIVE.canScan && await NATIVE.canScan()) {
+      try {
+        const code = await NATIVE.scan();
+        if (!code) return null;
+        const isbn = String(code).replace(/\D/g, '');
+        if (/^97[89]\d{10}$/.test(isbn)) return isbn;
+        return 'not-isbn';
+      } catch (e) { console.warn('Tomestead: native scanner', e); }
+    }
+    return scan();
+  }
+
+  window.TomesteadScan = { scan: scanAny, supported: () => supported() || !!(window.TomesteadNative && window.TomesteadNative.on) };
 })();

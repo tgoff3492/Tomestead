@@ -43,20 +43,67 @@
   const iosCfg = () => window.TOMESTEAD_IOS || {};
   const googleReady = () => !!iosCfg().googleClientId;
   let started = null;
+  // one start-up for both sign-ins: Apple always, Google when its client ID is set
+  function startSocial() {
+    if (!started) {
+      const cfg = iosCfg(), opts = { apple: {} };
+      if (cfg.googleClientId) {
+        opts.google = { iOSClientId: cfg.googleClientId, mode: 'online' };
+        if (cfg.googleWebClientId) opts.google.iOSServerClientId = cfg.googleWebClientId;
+      }
+      started = SocialLogin.initialize(opts).catch((e) => { started = null; throw e; });
+    }
+    return started;
+  }
   async function googleIdToken() {
     const cfg = iosCfg();
     if (!cfg.googleClientId) throw Object.assign(new Error('Google sign-in isn’t set up in the app yet.'), { code: 'tomestead/no-google' });
-    if (!started) {
-      const google = { iOSClientId: cfg.googleClientId, mode: 'online' };
-      if (cfg.googleWebClientId) google.iOSServerClientId = cfg.googleWebClientId;
-      started = SocialLogin.initialize({ google }).catch((e) => { started = null; throw e; });
-    }
-    await started;
+    await startSocial();
     const res = await SocialLogin.login({ provider: 'google', options: { scopes: ['email', 'profile'] } });
     const token = res && res.result && res.result.idToken;
     if (!token) throw Object.assign(new Error('Google didn’t send a sign-in token. Please try again.'), { code: 'tomestead/no-token' });
     return token;
   }
 
-  window.TomesteadNative = { on, saveFile, googleReady, googleIdToken };
+  // Sign in with Apple (the iPhone's own sheet). Firebase checks a one-time code: Apple gets its
+  // SHA-256, Firebase gets the code itself.
+  async function appleCredential() {
+    await startSocial();
+    const raw = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))), (b) => b.toString(16).padStart(2, '0')).join('');
+    const res = await SocialLogin.login({ provider: 'apple', options: { scopes: ['name', 'email'], nonce: hash } });
+    const r = (res && res.result) || {};
+    const token = r.idToken || (r.accessToken && r.accessToken.idToken);
+    if (!token) throw Object.assign(new Error('Apple didn’t send a sign-in token. Please try again.'), { code: 'tomestead/no-token' });
+    const p = r.profile || {};
+    return { idToken: token, rawNonce: raw, code: r.authorizationCode || '', name: [p.givenName, p.familyName].filter(Boolean).join(' ') };
+  }
+
+  // ---------- Tomestead's own native plugin (ios/App/App/TomesteadKit.swift) ----------
+  const Kit = plugin('TomesteadKit');
+  const quiet = (p) => Promise.resolve(p).catch(() => null);
+  // haptics: light | medium | heavy | soft | select | success | warning
+  const haptic = (kind = 'light') => { quiet(Kit.haptic({ kind })); };
+  // the iPhone's own barcode scanner (VisionKit); resolves with the code, or null when closed
+  let scanOk = null;
+  const canScan = async () => (scanOk !== null ? scanOk : (scanOk = !!((await quiet(Kit.canScan())) || {}).ok));
+  const scan = async () => { const r = await Kit.scan(); return (r && r.code) || null; };
+  const review = () => quiet(Kit.review());
+  const setWidget = (data) => quiet(Kit.setWidget(data));
+  const live = {
+    start: (o) => quiet(Kit.liveStart(o)),
+    update: (o) => quiet(Kit.liveUpdate(o)),
+    end: () => quiet(Kit.liveEnd()),
+  };
+  // the phone's text size: scales the app's lettering with it (a little, so layouts hold)
+  const applyScale = (s) => { if (s && isFinite(s)) document.documentElement.style.setProperty('--type-scale', String(Math.max(0.88, Math.min(1.4, s)))); };
+  quiet(Kit.textScale()).then((r) => r && applyScale(r.scale));
+  quiet(Kit.addListener('textScale', (r) => applyScale(r && r.scale)));
+  // tomestead://desk (a widget, the Live Activity): go there in the room
+  quiet(Kit.addListener('openUrl', (r) => {
+    const place = r && r.place;
+    window.dispatchEvent(new CustomEvent('tomestead:open', { detail: place }));
+  }));
+
+  window.TomesteadNative = { on, saveFile, googleReady, googleIdToken, appleCredential, haptic, canScan, scan, review, setWidget, live };
 })();

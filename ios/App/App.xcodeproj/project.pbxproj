@@ -16,6 +16,15 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		6D240905EDE54FCF880F0FD6 /* TomesteadKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BD3A7234BDA4B79B52F865F /* TomesteadKit.swift */; };
+		49097596B73640389CAF1934 /* TomesteadViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F151F7F9C74E2F935B7F65 /* TomesteadViewController.swift */; };
+		8A57704E5B9E41FBBB6F28D8 /* ReadingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5A8BBE461C43578A011E35 /* ReadingActivity.swift */; };
+		EFB926424D724FC39610E5B7 /* TomesteadWidgets.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = DD37467312CE479EB5296FA6 /* TomesteadWidgets.appex */; };
+		73CD33434BBB4F53A93316BE /* TomesteadWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62E32D4745A64E978E025C01 /* TomesteadWidgets.swift */; };
+		8A3D6E8D3BE5403AB6A4432B /* TomesteadWidgets.entitlements in Resources */ = {isa = PBXBuildFile; fileRef = C342D0C8821D43A2BD01C0D4 /* TomesteadWidgets.entitlements */; };
+		7538046DACE042A48E1D3EA3 /* ReadingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5A8BBE461C43578A011E35 /* ReadingActivity.swift */; };
+		290FC5752BD24E83AA09F316 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98C12A6FB5644CAB88D1A116 /* WidgetKit.framework */; };
+		EE425C9B2B2D44FEAF244522 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EFDB4397387F4341953ECB31 /* SwiftUI.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +39,15 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		6BD3A7234BDA4B79B52F865F /* TomesteadKit.swift */ = {isa = PBXFileReference; name = "TomesteadKit.swift"; path = "TomesteadKit.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		F7F151F7F9C74E2F935B7F65 /* TomesteadViewController.swift */ = {isa = PBXFileReference; name = "TomesteadViewController.swift"; path = "TomesteadViewController.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		BF5A8BBE461C43578A011E35 /* ReadingActivity.swift */ = {isa = PBXFileReference; name = "ReadingActivity.swift"; path = "ReadingActivity.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		99A1EE78B1DE455C91E1D25A /* App.entitlements */ = {isa = PBXFileReference; name = "App.entitlements"; path = "App.entitlements"; sourceTree = "<group>"; lastKnownFileType = text.plist.entitlements; includeInIndex = 0; };
+		DD37467312CE479EB5296FA6 /* TomesteadWidgets.appex */ = {isa = PBXFileReference; name = "TomesteadWidgets.appex"; path = "TomesteadWidgets.appex"; sourceTree = BUILT_PRODUCTS_DIR; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; };
+		62E32D4745A64E978E025C01 /* TomesteadWidgets.swift */ = {isa = PBXFileReference; name = "TomesteadWidgets.swift"; path = "TomesteadWidgets.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		C342D0C8821D43A2BD01C0D4 /* TomesteadWidgets.entitlements */ = {isa = PBXFileReference; name = "TomesteadWidgets.entitlements"; path = "TomesteadWidgets.entitlements"; sourceTree = "<group>"; lastKnownFileType = text.plist.entitlements; includeInIndex = 0; };
+		98C12A6FB5644CAB88D1A116 /* WidgetKit.framework */ = {isa = PBXFileReference; name = "WidgetKit.framework"; path = "System/Library/Frameworks/WidgetKit.framework"; sourceTree = SDKROOT; lastKnownFileType = wrapper.framework; includeInIndex = 0; };
+		EFDB4397387F4341953ECB31 /* SwiftUI.framework */ = {isa = PBXFileReference; name = "SwiftUI.framework"; path = "System/Library/Frameworks/SwiftUI.framework"; sourceTree = SDKROOT; lastKnownFileType = wrapper.framework; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -38,6 +56,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E2218A4549CB4BF4B389A933 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				290FC5752BD24E83AA09F316 /* WidgetKit.framework in Frameworks */,
+				EE425C9B2B2D44FEAF244522 /* SwiftUI.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -50,6 +77,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				4F6D0CBF33FB4FF2951D2309 /* TomesteadWidgets */,
 			);
 			sourceTree = "<group>";
 		};
@@ -57,6 +85,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				DD37467312CE479EB5296FA6 /* TomesteadWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,8 +102,23 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				6BD3A7234BDA4B79B52F865F /* TomesteadKit.swift */,
+				F7F151F7F9C74E2F935B7F65 /* TomesteadViewController.swift */,
+				BF5A8BBE461C43578A011E35 /* ReadingActivity.swift */,
+				99A1EE78B1DE455C91E1D25A /* App.entitlements */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		4F6D0CBF33FB4FF2951D2309 /* TomesteadWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				62E32D4745A64E978E025C01 /* TomesteadWidgets.swift */,
+				504EC3131FED79650016851F /* Info.plist */,
+				C342D0C8821D43A2BD01C0D4 /* TomesteadWidgets.entitlements */,
+			);
+			name = TomesteadWidgets;
+			path = TomesteadWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -87,10 +131,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				DED07499865E4473BF040031 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				882DA34F08F744EDB6B04472 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -100,14 +146,31 @@
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
 		};
+		4BBC6E0A7AC748949B319ECC /* TomesteadWidgets */ = {
+			isa = PBXNativeTarget;
+			name = TomesteadWidgets;
+			productName = "TomesteadWidgets";
+			productReference = DD37467312CE479EB5296FA6;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = 9CB7E441A1D54748B62012D1;
+			buildPhases = (
+				F379D669E358471AA09F94EB /* Sources */,
+				76B30F9B96DE4E9082DE7B38 /* Resources */,
+				E2218A4549CB4BF4B389A933 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		504EC2FC1FED79650016851F /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				LastSwiftUpdateCheck = 0920;
-				LastUpgradeCheck = 0920;
+				LastSwiftUpdateCheck = 920;
+				LastUpgradeCheck = 920;
 				TargetAttributes = {
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
@@ -133,6 +196,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				4BBC6E0A7AC748949B319ECC /* TomesteadWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -151,6 +215,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		76B30F9B96DE4E9082DE7B38 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -160,6 +231,18 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				6D240905EDE54FCF880F0FD6 /* TomesteadKit.swift in Sources */,
+				49097596B73640389CAF1934 /* TomesteadViewController.swift in Sources */,
+				8A57704E5B9E41FBBB6F28D8 /* ReadingActivity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F379D669E358471AA09F94EB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				73CD33434BBB4F53A93316BE /* "TomesteadWidgets.swift" in Sources */,
+				7538046DACE042A48E1D3EA3 /* ReadingActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,6 +266,14 @@
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
+
+/* Begin PBXTargetDependency section */
+		882DA34F08F744EDB6B04472 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4BBC6E0A7AC748949B319ECC /* TomesteadWidgets */;
+			targetProxy = 5DDB0F24673048779A4CF408 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		504EC3141FED79650016851F /* Debug */ = {
@@ -315,6 +406,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 			};
 			name = Debug;
 		};
@@ -337,8 +429,55 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 			};
 			name = Release;
+		};
+		A20F195857134D1992DA93B0 /* Debug */ = {
+			name = Debug;
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				INFOPLIST_FILE = TomesteadWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tomestead.tomestead.widgets;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_ENTITLEMENTS = TomesteadWidgets/TomesteadWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+		};
+		DEC71B0D53264021991CDC6D /* Release */ = {
+			name = Release;
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = TomesteadWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tomestead.tomestead.widgets;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_ENTITLEMENTS = TomesteadWidgets/TomesteadWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
 		};
 /* End XCBuildConfiguration section */
 
@@ -361,6 +500,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		9CB7E441A1D54748B62012D1 /* Build configuration list for PBXNativeTarget "TomesteadWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20F195857134D1992DA93B0 /* Debug */,
+				DEC71B0D53264021991CDC6D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -377,6 +525,30 @@
 			productName = "CapApp-SPM";
 		};
 /* End XCSwiftPackageProductDependency section */
+
+/* Begin PBXContainerItemProxy section */
+		5DDB0F24673048779A4CF408 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4BBC6E0A7AC748949B319ECC;
+			remoteInfo = TomesteadWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		DED07499865E4473BF040031 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFB926424D724FC39610E5B7 /* TomesteadWidgets.appex in Copy Files */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Embed Foundation Extensions";
+			dstPath = "";
+			dstSubfolderSpec = 13;
+		};
+/* End PBXCopyFilesBuildPhase section */
 	};
 	rootObject = 504EC2FC1FED79650016851F /* Project object */;
 }

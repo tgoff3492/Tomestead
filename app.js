@@ -140,7 +140,7 @@
     try { localStorage.setItem(STORE, JSON.stringify(books)); }
     catch { toast('Couldn’t save. Your browser storage may be full.'); }
   }
-  function save() { saveHere(); Sync.push(); }
+  function save() { saveHere(); Sync.push(); if (typeof afterSave === 'function') afterSave(); }
   function savePrefsHere() { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch {} }
   function savePrefs() { savePrefsHere(); Sync.push(); }
   const validId = (id) => /^[A-Za-z0-9_-]{1,120}$/.test(id);
@@ -1148,7 +1148,26 @@
   const onYear = () => location.hash === '#year';
 
   let czWas = false;
+  // VoiceOver can't see into the 3D room, so the room's books are also a plain list it can read
+  // (and open, on the room's desk)
+  let rmListKey = '';
+  function renderRoomList() {
+    const ul = document.querySelector('#rmBooks ul');
+    if (!ul) return;
+    const order = { reading: 0, want: 1, read: 2, dnf: 3 };
+    const list = books.slice().sort((a, b) => (order[statusOf(a)] ?? 2) - (order[statusOf(b)] ?? 2) || String(a.title).localeCompare(b.title));
+    const key = list.map(b => b.id + statusOf(b) + (b.rating || 0)).join();
+    if (key === rmListKey) return;
+    rmListKey = key;
+    const note = { reading: 'reading now', want: 'want to read', dnf: 'set aside', read: 'read' };
+    ul.innerHTML = list.map(b => `<li><button type="button" data-rm-open="${esc(b.id)}">${esc(b.title)}${b.author ? ` by ${esc(b.author)}` : ''}, ${note[statusOf(b)] || 'read'}${b.rating ? `, ${starWords(b.rating)}` : ''}</button></li>`).join('');
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-rm-open]');
+    if (t) openDetail(t.dataset.rmOpen, null);
+  });
   function render() {
+    renderRoomList();
     adoptOldGoals();
     syncTrophies();
     syncEarned(); syncKeeps();
@@ -1881,6 +1900,7 @@
   async function scanBarcode() {
     closeSuggest();
     const got = await window.TomesteadScan.scan();
+    if (got === 'not-isbn') { toast('That barcode isn’t a book’s ISBN. Try the one on the back cover, usually above the price.'); return; }
     if (got === 'type') { $('#fTitle').placeholder = 'Type the title, the author or the ISBN'; $('#fTitle').focus(); return; }
     if (!got) return;
     $('#fTitle').value = got;
@@ -2072,6 +2092,68 @@
     if (b.log.length > 500) b.log = b.log.slice(-500);
   }
 
+
+  // ---------- the iPhone app's native touches (native.js / TomesteadKit.swift) ----------
+  // Widgets get the book on the desk, the streak and this year's goal whenever the library changes;
+  // finishing a book gives a little "success" tap; after the third finished book, Apple's own
+  // rating sheet is asked for once (Apple decides whether it shows).
+  var NATIVE = window.TomesteadNative || { on: false };   // (var: save() may run before this point)
+  const nativeHaptic = (k) => { if (NATIVE.on && NATIVE.haptic) NATIVE.haptic(k); };
+  window.TomesteadHaptic = nativeHaptic;   // (the room and the shelf use it too)
+  var finishedSeen = readBooks().length, widgetTimer = null;
+  let widgetCoverFor = '', widgetCover = '';
+  const REVIEW_KEY = 'tomestead.reviewAsked';
+  async function coverBase64(b) {
+    const src = await Covers.coverSrc(b, 'M').catch(() => null);
+    if (!src) return '';
+    return new Promise((res) => {
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const h = 300, w = Math.round(h * img.naturalWidth / img.naturalHeight) || 200, c = document.createElement('canvas');
+          c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+          res(c.toDataURL('image/jpeg', 0.85).split(',')[1] || '');
+        } catch { res(''); }
+      };
+      img.onerror = () => res('');
+      img.src = src;
+    });
+  }
+  async function pushWidget() {
+    if (!NATIVE.on || !NATIVE.setWidget || Sync.gated) return;
+    const now = books.filter(b => statusOf(b) === 'reading').sort((a, b) => (b.progressAt || b.updatedAt || 0) - (a.progressAt || a.updatedAt || 0))[0];
+    const y = thisYear(), sk = calendar ? calendar.streaks() : null;
+    let reading = null;
+    if (now) {
+      const print = formatOf(now) === 'print', pages = print ? (now.pages || 0) : 100;
+      if (widgetCoverFor !== now.id + JSON.stringify(now.art || {})) { widgetCoverFor = now.id + JSON.stringify(now.art || {}); widgetCover = await coverBase64(now); }
+      reading = { title: now.title, author: now.author || '', page: Number(now.progress) || 0, pages, cover: widgetCover || undefined };
+    }
+    NATIVE.setWidget({ reading, streak: sk ? sk.cur : 0, goal: { done: goalFor(y) ? countForGoal(y) : countInYear(y), target: goalFor(y), year: Number(y) }, readThisYear: countInYear(y) });
+  }
+  function afterSave() {
+    if (finishedSeen === undefined) return;   // still starting up
+    const n = readBooks().length;
+    if (n > finishedSeen) {
+      nativeHaptic('success');
+      let asked = false; try { asked = !!localStorage.getItem(REVIEW_KEY); } catch {}
+      if (NATIVE.on && n >= 3 && !asked) {
+        try { localStorage.setItem(REVIEW_KEY, String(Date.now())); } catch {}
+        setTimeout(() => NATIVE.review && NATIVE.review(), 2500);
+      }
+    }
+    finishedSeen = n;
+    clearTimeout(widgetTimer); widgetTimer = setTimeout(pushWidget, 800);
+    const t = timerNow(), tb = t && books.find(x => x.id === t.id);
+    if (tb && NATIVE.live) NATIVE.live.update({ page: Number(tb.progress) || 0, pages: formatOf(tb) === 'print' ? (tb.pages || 0) : 0 });
+  }
+  // tomestead://desk, tomestead://fireside: from a widget or the Live Activity
+  window.addEventListener('tomestead:open', (e) => {
+    const place = e.detail;
+    if (viewNow() !== 'room') return;
+    if (window.TomesteadRoom && ['desk', 'fireside', 'hearth', 'shelf'].includes(place)) window.TomesteadRoom.go(place === 'fireside' ? 'hearth' : place);
+  });
+
   // ---------- reading timer: start it when you sit down, stop it when you're done ----------
   let timerTick = null;
   const timerNow = () => (prefs.timer && books.some(b => b.id === prefs.timer.id) ? prefs.timer : null);
@@ -2090,12 +2172,15 @@
     if (cur) stopTimer({ quiet: true });
     prefs.timer = { id, start: Date.now() };
     savePrefs(); renderTimer(); roomRefresh();
+    nativeHaptic('medium');
+    if (NATIVE.live) NATIVE.live.start({ title: b.title, author: b.author || '', startedAt: prefs.timer.start, page: Number(b.progress) || 0, pages: formatOf(b) === 'print' ? (b.pages || 0) : 0 });
     if (settle && ritual && ritual.open(id)) return;
     toast(`Timer’s running for “${b.title}”. Tap it at the top when you stop.`);
   }
   function stopTimer({ quiet = false, discard = false } = {}) {
     const t = timerNow();
     prefs.timer = null; savePrefs(); renderTimer();
+    if (NATIVE.live) NATIVE.live.end();
     if (!t) { roomRefresh(); return; }
     const b = books.find(x => x.id === t.id);
     const m = Math.min(720, Math.round((Date.now() - t.start) / 60000));
@@ -3012,7 +3097,7 @@
       const ghost = e.target.closest('.book.ghost');
       if (ghost) { const y = ghost.dataset.ghost; return openEditor(null, y === thisYear() ? today() : `${y}-12-31`); }
       const b = e.target.closest('.book');
-      if (b) return openDetail(b.dataset.id, b);
+      if (b) { nativeHaptic('light'); return openDetail(b.dataset.id, b); }
       const it = e.target.closest('.ledger-item');
       if (it) return openDetail(it.dataset.id, it.querySelector('.thumb, .chip'));
       const now = e.target.closest('[data-now]');
@@ -3857,6 +3942,7 @@
   render();
   renderTimer();
   if (!Sync.gated) memories.maybeShow();
+  if (NATIVE.on) setTimeout(pushWidget, 2500);
   document.addEventListener('click', e => { if (e.target.closest('[data-cal-open]')) calendar.open(); });
   setupIosTip();
   setTimeout(runLookupQueue, 1500);

@@ -2915,7 +2915,9 @@ function shelfPan() {
 }
 // people who ask their phone for less motion get short, flat moves and no flicks
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const haptic = (k) => { if (window.TomesteadHaptic) window.TomesteadHaptic(k); };
 function go(name, dur = 1.5, { arrive = true } = {}) {
+  if (!outBook && name !== station) haptic('select');
   if (name !== 'shelf' && asideNow.length) { for (const o of asideNow) o.visible = true; asideNow = []; }
   if (outBook && outBook.phase === 'held') dropOutBook();     // going somewhere else: the book you're holding goes home
   if (outBook) return;              // the book is open: closing it brings you back
@@ -3365,7 +3367,7 @@ function selectBook(i, { focus = true } = {}) {
   browseIdx = i;
   const m = meshAt(i);
   if (!m) return false;
-  if (pulled !== m) { if (pulled) pulled.userData.anim = -1; pulled = m; m.userData.anim = 0; glowFor(m); coverImage(m.userData.book); }   // (fetch its cover now, for the trip to the desk)
+  if (pulled !== m) { if (pulled) pulled.userData.anim = -1; pulled = m; m.userData.anim = 0; glowFor(m); coverImage(m.userData.book); haptic('light'); }   // (fetch its cover now, for the trip to the desk)
   if (focus) focusOn(m);
   kick(900);
   return true;
@@ -4093,6 +4095,7 @@ function hitsHeld(px, py) {
 function handOff() {
   const o = outBook;
   o.phase = 'desk';
+  haptic('soft');
   renderer.shadowMap.needsUpdate = true;
   kick();
   if (HOST && HOST.openOnDesk) {
