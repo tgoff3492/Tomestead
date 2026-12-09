@@ -4910,6 +4910,8 @@ async function warmUp() {
 function frame(now) {
   requestAnimationFrame(frame);
   if (!active || glLost) return;
+  // something full-screen over the room (the year story, a letter): rest until it closes
+  if (document.documentElement.classList.contains('wrapped-on')) return;
   const busy = !!tween || !!drag || !!turning || (outBook && outBook.phase !== 'desk' && outBook.phase !== 'held') || !!cam.vx || Math.abs(cam.vyaw) + Math.abs(cam.vpitch) > 1e-4 || now < activeUntil;
   // when nothing is moving, only the dust and candles drift: 30 frames a second is plenty
   if (!busy && now - lastRender < restInterval(now)) return;   // reading mode: the fire still flickers, at 15 fps
