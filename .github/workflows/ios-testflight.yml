@@ -177,6 +177,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/distlogs"
           find /var/folders "$TMPDIR" -maxdepth 4 -name "*.xcdistributionlogs" -exec cp -R {} "$RUNNER_TEMP/distlogs/" \; 2>/dev/null || true
           ls -R "$RUNNER_TEMP/distlogs" | head -40
+          P=$(find "$RUNNER_TEMP/distlogs" -name IDEDistributionProvisioning.log | head -1)
+          [ -n "$P" ] && { echo "== requests Apple refused"; grep -nE '"status" : "4[0-9][0-9]"' -B40 -A12 "$P" | grep -E 'status|detail|title|code"|https://|method|POST|PATCH|DELETE' | head -60; }
           for f in $(find "$RUNNER_TEMP/distlogs" -name "IDEDistribution*.log" -o -name "*.log" | head -5); do echo "== $f"; grep -iE "error|fail|denied|forbidden|capabilit|group|profile|status" "$f" | tail -60; done
 
       - name: Keep the build log
