@@ -2225,3 +2225,21 @@ body { font-size: calc(17px * var(--type-scale, 1)); }
 .wr-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #b8862e, #f3d58e); transition: width .3s linear; }
 .yr-play { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; }
 html.wrapped-on, html.wrapped-on body { overflow: hidden; }
+
+/* ---------- reports (admin only) ---------- */
+dialog.reports { width: min(680px, calc(100vw - 20px)); max-height: 86vh; overflow-y: auto; }
+.reports h3 { margin: 18px 0 6px; font: 400 1.15rem var(--serif); }
+.rep-days { display: flex; gap: 6px; margin: 6px 0 10px; }
+.rep-days button { border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; background: rgba(42,30,22,.08); color: var(--ink); font: inherit; font-size: .9rem; }
+.rep-days button.on { background: var(--ink); color: var(--paper); }
+.rep-sum { margin: 0 0 6px; color: var(--ink-soft); }
+.rep-list { list-style: none; margin: 0; padding: 0; }
+.rep-list li { padding: 10px 0; border-bottom: 1px solid rgba(42,30,22,.12); }
+.rep-top { display: flex; gap: 10px; align-items: baseline; }
+.rep-n { flex: 0 0 auto; font: 700 .95rem var(--sans); color: #8a3d17; }
+.rep-m { font-size: .95rem; overflow-wrap: anywhere; }
+.rep-meta { margin-top: 3px; font-size: .8rem; color: var(--ink-soft); }
+.rep-src { margin-top: 2px; font: .75rem ui-monospace, Menlo, monospace; color: var(--ink-soft); overflow-wrap: anywhere; }
+.rep-msg { color: var(--ink-soft); }
+
+.menu-note { margin: 2px 12px 6px; font-size: .8rem; line-height: 1.35; color: var(--ink-soft, #6b5a48); }

@@ -166,6 +166,7 @@
   let hooks = null;
   let ready = false;
   let family = false;   // on the guest list with family: true (see the family paintings)
+  let admin = false;    // admin: true on the guest list: can read the error reports and feedback
   let leaving = false;  // deleting the account: nothing more goes up to the cloud
 
   async function load() {
@@ -206,6 +207,7 @@
     try {
       const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'invites', email));
       family = snap.exists() && (snap.data() || {}).family === true;
+      admin = snap.exists() && (snap.data() || {}).admin === true;
       return true;
     } catch (e) {
       if (e && e.code === 'permission-denied') return true;
@@ -241,6 +243,7 @@
     ls.set(SEEN_KEY, '1');
     hide();
     listen();
+    if (admin) window.dispatchEvent(new CustomEvent('tomestead:admin'));
     loadFamily();
     loadFamilyShelves();
   }
@@ -426,7 +429,9 @@
     clearTimeout(retryTimer);
     retryTimer = setTimeout(() => { retryDelay = Math.min(retryDelay * 2, 600000); flush(); }, retryDelay);
   }
+  const SYNCED_KEY = 'tomestead.lastSynced';
   function syncOk(key) {
+    try { localStorage.setItem(SYNCED_KEY + (uid ? ':' + uid : ''), String(Date.now())); } catch {}
     if (!stuck.delete(key)) return;
     if (!stuck.size) { retryDelay = 15000; clearTimeout(retryTimer); }
     showStuck();
@@ -899,6 +904,18 @@
     push: () => { if (ready) schedule(); },
     isReady: () => ready,
     signedIn: () => !!user,
+    isAdmin: () => !!(user && admin),
+    // when this device last saw its changes safely in the account (and whether any are still waiting)
+    syncStatus: () => { let t = 0; try { t = Number(localStorage.getItem(SYNCED_KEY + (uid ? ':' + uid : ''))) || 0; } catch {} return { at: t, waiting: stuck.size, signedIn: !!user }; },
+    // the last few days of error reports and feedback (admin only)
+    reports: async (days = 7) => {
+      if (!user || !admin) return null;
+      const { F, db } = fb, since = F.Timestamp.fromMillis(Date.now() - days * 86400000);
+      const get = async (kind) => (await F.getDocs(F.query(F.collection(db, kind), F.where('at', '>=', since), F.orderBy('at', 'desc'), F.limit(500))))
+        .docs.map((d) => ({ id: d.id, ...d.data(), at: d.data().at && d.data().at.toMillis ? d.data().at.toMillis() : 0 }));
+      const [errors, feedback] = await Promise.all([get('errors'), get('feedback')]);
+      return { errors, feedback };
+    },
     email: () => (user && user.email) || '',
     signOut,
     deleteAccount,

@@ -2860,6 +2860,7 @@
     const clean = books;
     const payload = { app: 'Tomestead', version: 4, exportedAt: new Date().toISOString(), books: clean, settings: { theme: prefs.theme, goals: prefs.goals, goalSince: prefs.goalSince, trophies: prefs.trophies, customGoals: prefs.customGoals, tagList: prefs.tagList, readMarks: prefs.readMarks, trivia: prefs.trivia || {} }, uploads };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    try { localStorage.setItem('tomestead.lastBackup' + Sync.suffix, String(Date.now())); } catch {}
     if (nativeSave(blob, `tomestead-backup-${today()}.json`, 'Tomestead backup', 'Backup ready. Keep it somewhere safe, like Files or iCloud Drive.')) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -3980,6 +3981,64 @@
     addBook: (p) => openEditor(null, null, p),
     wantBook: (p) => addWant(p),
   });
+  // ---------- reports: the week's errors and feedback, for whoever runs Tomestead ----------
+  window.addEventListener('tomestead:admin', () => { const b = $('#reportsBtn'); if (b) b.hidden = false; });
+  if (Sync.isAdmin && Sync.isAdmin()) $('#reportsBtn').hidden = false;
+  let repEl = null;
+  async function openReports() {
+    if (!repEl) {
+      repEl = document.createElement('dialog'); repEl.className = 'paper reports'; repEl.setAttribute('aria-labelledby', 'repH');
+      document.body.appendChild(repEl);
+      repEl.addEventListener('click', (e) => { if (e.target.closest('[data-rep-close]') || e.target === repEl) repEl.close(); const d = e.target.closest('[data-rep-days]'); if (d) fill(Number(d.dataset.repDays)); });
+    }
+    const fill = async (days) => {
+      repEl.innerHTML = `<h2 id="repH">Reports</h2><p class="rep-msg">Loading the last ${days} days…</p>`;
+      let r = null; try { r = await Sync.reports(days); } catch (e) { r = { err: e && e.code }; }
+      if (!r || r.err) { repEl.innerHTML = `<h2 id="repH">Reports</h2><p class="rep-msg">${r && r.err === 'permission-denied' ? 'The Firebase rules haven’t been updated yet, so reports can’t be read from the app.' : 'Couldn’t load the reports. Check your connection and try again.'}</p><div class="actions"><button class="btn btn-ink" data-rep-close>Close</button></div>`; return; }
+      // errors: the same message grouped together, most common first
+      const groups = new Map();
+      for (const x of r.errors) {
+        const key = String(x.msg || '').replace(/\d{3,}/g, '#').slice(0, 160);
+        const g = groups.get(key) || { msg: x.msg, n: 0, users: new Set(), builds: new Set(), devices: new Set(), last: 0, where: x.where, src: x.src };
+        g.n++; g.users.add(x.uid); if (x.build) g.builds.add(x.build); if (x.device) g.devices.add(String(x.device).slice(0, 40)); g.last = Math.max(g.last, x.at);
+        groups.set(key, g);
+      }
+      const errs = [...groups.values()].sort((a, b) => b.n - a.n);
+      const when = (t) => t ? new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      repEl.innerHTML = `<h2 id="repH">Reports</h2>
+        <div class="rep-days">${[1, 7, 30].map(d => `<button type="button" class="${d === days ? 'on' : ''}" data-rep-days="${d}">${d === 1 ? 'Today' : `${d} days`}</button>`).join('')}</div>
+        <p class="rep-sum"><b>${r.errors.length}</b> error ${r.errors.length === 1 ? 'report' : 'reports'} (${errs.length} different), from <b>${new Set(r.errors.map(x => x.uid)).size}</b> ${new Set(r.errors.map(x => x.uid)).size === 1 ? 'person' : 'people'} · <b>${r.feedback.length}</b> feedback</p>
+        <h3>Errors</h3>
+        ${errs.length ? `<ul class="rep-list">${errs.slice(0, 40).map(g => `<li><div class="rep-top"><span class="rep-n">${g.n}×</span><span class="rep-m">${esc(g.msg)}</span></div>
+          <div class="rep-meta">${g.users.size} ${g.users.size === 1 ? 'person' : 'people'} · last ${esc(when(g.last))}${g.where ? ` · in ${esc(g.where)}` : ''}${g.builds.size ? ` · build ${esc([...g.builds].slice(0, 3).join(', '))}` : ''}</div>
+          ${g.src ? `<div class="rep-src">${esc(String(g.src).slice(0, 140))}</div>` : ''}</li>`).join('')}</ul>` : '<p class="rep-msg">No errors. Lovely.</p>'}
+        <h3>Feedback</h3>
+        ${r.feedback.length ? `<ul class="rep-list">${r.feedback.slice(0, 60).map(f => `<li><div class="rep-m">${esc(f.text)}</div><div class="rep-meta">${esc(f.email || 'someone')} · ${esc(when(f.at))}${f.where ? ` · in ${esc(f.where)}` : ''}${f.kind ? ` · ${esc(f.kind)}` : ''}</div></li>`).join('')}</ul>` : '<p class="rep-msg">No feedback in this stretch.</p>'}
+        <div class="actions"><button class="btn btn-ink" data-rep-close>Close</button></div>`;
+    };
+    if (!repEl.open) repEl.showModal();
+    fill(7);
+  }
+  // in ••• → Your library's data: when it last synced, and the last backup file
+  function paintSyncNote() {
+    const el = $('#syncNote'); if (!el) return;
+    const ago = (t) => {
+      if (!t) return '';
+      const m = Math.round((Date.now() - t) / 60000);
+      if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`;
+      const d = new Date(t), td = new Date();
+      return d.toDateString() === td.toDateString() ? `today at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    };
+    const st = Sync.syncStatus ? Sync.syncStatus() : null;
+    let bk = 0; try { bk = Number(localStorage.getItem('tomestead.lastBackup' + Sync.suffix)) || 0; } catch {}
+    const lines = [];
+    if (st && Sync.enabled) lines.push(st.waiting ? `${st.waiting} ${st.waiting === 1 ? 'change' : 'changes'} waiting to sync` : navigator.onLine === false ? 'Offline: changes are kept on this device' : st.at ? `Synced to your account ${ago(st.at)}` : 'Synced to your account');
+    lines.push(bk ? `Last backup file: ${ago(bk)}` : 'No backup file yet');
+    el.textContent = lines.join(' · ');
+  }
+  $('.more').addEventListener('toggle', () => { if ($('.more').open) paintSyncNote(); });
+  $('#reportsBtn').addEventListener('click', () => { $('.more').open = false; openReports(); });
+
   // your year, bound (wrapped.js): the year in books as a story, with music; ready from Dec 1
   wrapped = window.TomesteadWrapped({
     esc, books: () => books, datesOf, statusOf, formatOf, pagesOf, tagsOf, thisYear,

@@ -118,13 +118,20 @@ jobs:
             MARKETING_VERSION="${{ inputs.version || '1.0.0' }}" \
             CURRENT_PROJECT_VERSION="$BUILD_NO" \
             GOOGLE_REVERSED_CLIENT_ID="$GOOGLE_REV" \
-            CODE_SIGN_STYLE=Automatic \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$KID" \
-            -authenticationKeyIssuerID "$ISS" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=YES \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            PROVISIONING_PROFILE_SPECIFIER= \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*deprecated|ARCHIVE (SUCCEEDED|FAILED)" || true
           test -d "$RUNNER_TEMP/Tomestead.xcarchive" || { tail -80 "$RUNNER_TEMP/archive.log"; exit 1; }
+          # (an ad-hoc signature carries the entitlements, Sign in with Apple and the App Group, into
+          # the export, where Apple's cloud signing re-signs the app and the widget for the App Store)
+          APP="$RUNNER_TEMP/Tomestead.xcarchive/Products/Applications/App.app"
+          echo "== app entitlements"; codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - || true
+          echo "== widget entitlements"; codesign -d --entitlements - --xml "$APP/PlugIns/TomesteadWidgets.appex" 2>/dev/null | plutil -p - || true
+          ls "$APP/PlugIns" || echo "::warning::no widget extension in the app" 
 
       - name: Sign and upload to TestFlight
         env:
@@ -154,7 +161,14 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$KID" \
             -authenticationKeyIssuerID "$ISS"
-          if [ "$DEST" = export ]; then echo "Test build $BUILD_NO signed and exported (not uploaded)."; ls -la "$RUNNER_TEMP/export"; exit 0; fi
+          if [ "$DEST" = export ]; then
+            echo "Test build $BUILD_NO signed and exported (not uploaded)."; ls -la "$RUNNER_TEMP/export"
+            cd "$RUNNER_TEMP" && rm -rf ipa && mkdir ipa && cd ipa && unzip -q ../export/*.ipa
+            A=$(ls -d Payload/*.app)
+            echo "== signed app entitlements"; codesign -d --entitlements - --xml "$A" 2>/dev/null | plutil -p -
+            echo "== signed widget entitlements"; codesign -d --entitlements - --xml "$A/PlugIns/TomesteadWidgets.appex" 2>/dev/null | plutil -p -
+            exit 0
+          fi
           echo "Uploaded build $BUILD_NO. It shows in App Store Connect → TestFlight after Apple processes it (usually 5–30 minutes)."
 
       - name: Keep the build log
