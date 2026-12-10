@@ -864,31 +864,88 @@ export function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, 
   return { pts, set(kind) { mat.uniforms.uKind.value = { snow: 0, petals: 1, leaves: 2, fireflies: 3 }[kind] ?? 0; }, tick(t) { mat.uniforms.uTime.value = t; }, night(n) { mat.uniforms.uNight.value = n ? 1 : 0; } };
 }
 
-// a Christmas wreath for the front door: a ring of fir tufts with red berries, little gold baubles and a
-// red velvet bow at the bottom. Faces +z, centred on its middle, about 0.5 m across.
+// a Christmas wreath for the front door, about 0.55 m across, facing +z and centred on its middle: a ring of
+// fir sprigs (thousands of instanced needles, laid clockwise in three tiers the way a real wreath is wired),
+// holly with clustered berries, pine cones, a few gold baubles, and a velvet bow with notched tails.
 export function doorWreath() {
   const g = new THREE.Group(), r = rng(57);
-  const fir = new THREE.MeshStandardMaterial({ color: '#2c4a2a', roughness: 0.85 });
-  const fir2 = new THREE.MeshStandardMaterial({ color: '#3a5e33', roughness: 0.85 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 10, 36), fir); g.add(ring);
-  const tuft = new THREE.ConeGeometry(0.035, 0.11, 5);
-  for (let i = 0; i < 70; i++) {
-    const a = r() * Math.PI * 2, rad = 0.2 + (r() - 0.5) * 0.08, o = new THREE.Mesh(tuft, r() < 0.5 ? fir : fir2);
-    o.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0.02 + r() * 0.03);
-    o.rotation.set((r() - 0.5) * 1.2, (r() - 0.5) * 1.2, a + Math.PI / 2 + (r() - 0.5) * 1.4);
-    g.add(o);
+  const R = 0.2;
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(R, 0.045, 10, 40), new THREE.MeshStandardMaterial({ color: '#1c3020', roughness: 1 })));
+  // ---- fir sprigs: twigs with needles both sides, curving a little; every needle in one InstancedMesh
+  const needles = [];
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
+  const tiers = [[R - 0.035, 0.035, 46], [R + 0.035, 0.03, 46], [R, 0.06, 54]];      // inner, outer, top: radius, z, count
+  for (const [tr, tz, n] of tiers) for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r() * 0.12, rad = tr + (r() - 0.5) * 0.03;
+    const len = 0.11 + r() * 0.05;
+    const dir = a - Math.PI / 2 + (rad - R) * 4 + (r() - 0.5) * 0.3;                   // clockwise along the ring, fanned by tier
+    const base = new THREE.Vector3(Math.cos(a) * rad, Math.sin(a) * rad, tz + (r() - 0.5) * 0.015);
+    const steps = 12, bendS = r() < 0.5 ? 1 : -1;
+    for (let k = 0; k < steps; k++) {
+      const t = k / (steps - 1), d = dir + t * t * 0.25 * bendS;
+      const pos = base.clone().add(new THREE.Vector3(Math.cos(d) * len * t, Math.sin(d) * len * t, -t * len * 0.12));
+      const nl = 0.028 * (1 - t * 0.45);
+      for (const side of [-1, 1]) for (const up of [0.45, 0.05, -0.3]) {
+        E.set(up + (r() - 0.5) * 0.3, 0, d + side * (0.85 + (r() - 0.5) * 0.35)); Q.setFromEuler(E);
+        P.copy(pos).add(new THREE.Vector3(nl / 2, 0, 0).applyQuaternion(Q)); S.set(nl, 0.0019, 0.0013);
+        needles.push({ m: M4.clone().compose(P, Q.clone(), S), c: r() });
+      }
+    }
   }
-  const berry = new THREE.MeshStandardMaterial({ color: '#b3121c', roughness: 0.35 });
-  const gold = new THREE.MeshStandardMaterial({ color: '#d9ad55', metalness: 0.8, roughness: 0.3 });
-  const bg = new THREE.SphereGeometry(0.014, 8, 6), gg = new THREE.SphereGeometry(0.022, 10, 8);
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.3; for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(bg, berry); b.position.set(Math.cos(a) * 0.2 + (r() - 0.5) * 0.04, Math.sin(a) * 0.2 + (r() - 0.5) * 0.04, 0.07); g.add(b); } }
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 1.0; const b = new THREE.Mesh(gg, gold); b.position.set(Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0.06); g.add(b); }
-  // the bow
-  const red = new THREE.MeshStandardMaterial({ color: '#9e1b24', roughness: 0.6 });
+  const nm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 }), needles.length);
+  const greens = ['#1f3d24', '#2a4d2b', '#335c31', '#284a33', '#3d6a3a', '#1a3322'].map((c) => new THREE.Color(c));
+  needles.forEach((n, i) => { nm.setMatrixAt(i, n.m); nm.setColorAt(i, greens[Math.floor(n.c * greens.length)].clone().multiplyScalar(0.85 + n.c * 0.3)); });
+  nm.instanceMatrix.needsUpdate = true; g.add(nm);
+  // ---- holly: spiky glossy leaves in pairs, each with a cluster of berries
+  const leaf = new THREE.Shape(), pts = 5, L = 0.075, W = 0.022; leaf.moveTo(0, 0);
+  for (let i = 1; i <= pts; i++) { const x = (i / pts) * L, y = Math.sin((i / pts) * Math.PI) * W; leaf.quadraticCurveTo(x - L / pts / 2, y * 0.55, x, y + (i < pts ? 0.006 : 0)); }
+  for (let i = pts - 1; i >= 0; i--) { const x = (i / pts) * L, y = -Math.sin((i / pts) * Math.PI) * W; leaf.quadraticCurveTo(x + L / pts / 2, y * 0.55, x, y - (i > 0 ? 0.006 : 0)); }
+  const leafGeo = new THREE.ExtrudeGeometry(leaf, { depth: 0.002, bevelEnabled: false });
+  const holly = new THREE.MeshStandardMaterial({ color: '#1d4424', roughness: 0.42, envMapIntensity: 0.4 });
+  const berry = new THREE.MeshPhysicalMaterial({ color: '#b0101a', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 });
+  const bGeo = new THREE.SphereGeometry(0.011, 12, 10);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.55; if (Math.abs((a % (Math.PI * 2)) - Math.PI * 1.5) < 0.45) continue;   // (not under the bow)
+    const cx = Math.cos(a) * (R + 0.01), cy = Math.sin(a) * (R + 0.01);
+    for (const s of [-1, 1]) { const lf = new THREE.Mesh(leafGeo, holly); lf.position.set(cx, cy, 0.088); lf.rotation.set(0.12 * s, 0.08, a + Math.PI / 2 + s * 0.7 + (r() - 0.5) * 0.3); g.add(lf); }
+    for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(bGeo, berry); b.scale.setScalar(0.8 + r() * 0.4); b.position.set(cx + (r() - 0.5) * 0.028, cy + (r() - 0.5) * 0.028, 0.095 + r() * 0.01); g.add(b); }
+  }
+  // ---- pine cones: spirals of woody scales round a little core
+  const coneMat = new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.9 }), tipMat = new THREE.MeshStandardMaterial({ color: '#8a6440', roughness: 0.9 });
+  const scaleGeo = new THREE.SphereGeometry(0.5, 8, 6).scale(0.013, 0.0045, 0.01).translate(0.005, 0, 0);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 1.15, c = new THREE.Group(); g.add(c);
+    c.position.set(Math.cos(a) * (R + 0.015), Math.sin(a) * (R + 0.015), 0.08); c.rotation.set(1.25, 0, a + Math.PI * 0.6);
+    c.add(new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8).scale(1, 2.1, 1), coneMat));
+    for (let k = 0; k < 40; k++) {
+      const t = k / 40, y = -0.024 + t * 0.05, rr = Math.sin(t * Math.PI) * 0.014 + 0.004, ang = k * 2.4;
+      const sc = new THREE.Mesh(scaleGeo, k % 3 ? coneMat : tipMat); sc.position.set(Math.cos(ang) * rr, y, Math.sin(ang) * rr); sc.rotation.set(0, -ang, -0.6); c.add(sc);
+    }
+  }
+  // ---- a few small gold baubles tucked in
+  const gold = new THREE.MeshStandardMaterial({ color: '#d9ad55', metalness: 0.9, roughness: 0.22 }), gGeo = new THREE.SphereGeometry(0.016, 16, 12);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.05; const b = new THREE.Mesh(gGeo, gold); b.position.set(Math.cos(a) * (R - 0.02), Math.sin(a) * (R - 0.02), 0.075); g.add(b); }
+  // ---- the bow: velvet ribbon swept along curves (two loops, two tails with V-notched ends, a knot)
+  const velvet = new THREE.MeshPhysicalMaterial({ color: '#8e1420', roughness: 0.75, sheen: 1, sheenColor: new THREE.Color('#ff7a7a'), sheenRoughness: 0.45, side: THREE.DoubleSide });
+  const up = new THREE.Vector3(0, 0, 1);
+  const ribbon = (curve, w, notch = false, n = 48) => {
+    const pos = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = curve.getPointAt(t), T = curve.getTangentAt(t), side = new THREE.Vector3().crossVectors(T, up);
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize().multiplyScalar(w / 2 * (0.92 + 0.08 * Math.sin(t * 9)));
+      const mid = notch && i === n ? p.clone().addScaledVector(T, -w * 0.45) : p;
+      pos.push(p.x + side.x, p.y + side.y, p.z + side.z, mid.x, mid.y, mid.z, p.x - side.x, p.y - side.y, p.z - side.z);
+      if (i < n) { const o = i * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    return new THREE.Mesh(geo, velvet);
+  };
+  const by = -R - 0.005, bz = 0.1, V = (x, y, z) => new THREE.Vector3(x, by + y, bz + z);
   for (const sx of [-1, 1]) {
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 6, 16), red); loop.scale.set(1.3, 0.8, 0.6); loop.position.set(sx * 0.05, -0.2, 0.08); loop.rotation.z = sx * 0.25; g.add(loop);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.14, 0.008), red); tail.position.set(sx * 0.04, -0.27, 0.075); tail.rotation.z = sx * -0.3; g.add(tail);
+    g.add(ribbon(new THREE.CatmullRomCurve3([V(0, 0, 0.012), V(sx * 0.04, 0.038, 0.022), V(sx * 0.085, 0.032, 0.004), V(sx * 0.092, -0.004, -0.008), V(sx * 0.05, -0.02, 0.002)], true), 0.034));
+    g.add(ribbon(new THREE.CatmullRomCurve3([V(0, -0.005, 0.012), V(sx * 0.02, -0.05, 0.01), V(sx * 0.035, -0.1, 0.0), V(sx * 0.03, -0.15, -0.005), V(sx * 0.045, -0.19, -0.01)]), 0.03, true));
   }
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), red); knot.position.set(0, -0.2, 0.09); g.add(knot);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12).scale(1, 1.15, 0.6), velvet); knot.position.copy(V(0, 0, 0.02)); g.add(knot);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }

@@ -90,11 +90,10 @@ export function buildShell(K, tier) {
     const walnut = K.std({ color: '#6e4426', roughness: 0.5, map: M.caseDark.map || null });
     const panelM = K.std({ color: '#5c3820', roughness: 0.55, map: M.caseDark.map || null });
     const brass = K.std({ color: '#c9a25a', metalness: 0.85, roughness: 0.28 });
-    box(DW + 0.34, DH + 0.2, 0.03, mats.wall, x, (DH + 0.2) / 2, fz + 0.002, true);   // (a clean patch of wall behind the frame: no wainscot showing through)
-    box(0.12, DH + 0.1, 0.07, M.trim, x - DW / 2 - 0.06, (DH + 0.1) / 2, fz - 0.03, true);
-    box(0.12, DH + 0.1, 0.07, M.trim, x + DW / 2 + 0.06, (DH + 0.1) / 2, fz - 0.03, true);
-    box(DW + 0.34, 0.12, 0.09, M.trim, x, DH + 0.12, fz - 0.04, true);
-    box(DW, DH, 0.05, walnut, x, DH / 2, fz - 0.03, true);
+    box(0.12, DH + 0.06, 0.07, M.trim, x - DW / 2 - 0.05, (DH + 0.06) / 2, fz - 0.03, true);
+    box(0.12, DH + 0.06, 0.07, M.trim, x + DW / 2 + 0.05, (DH + 0.06) / 2, fz - 0.03, true);
+    box(DW + 0.34, 0.12, 0.09, M.trim, x, DH + 0.05, fz - 0.04, true);   // (the head sits right on the leaf: no gap)
+    box(DW + 0.02, DH + 0.01, 0.05, walnut, x, (DH + 0.01) / 2, fz - 0.03, true);
     for (const [y0, y1] of [[0.18, 0.62], [0.9, 1.3], [1.5, 1.95]]) for (const c of [-1, 1]) {
       box(DW / 2 - 0.16, y1 - y0, 0.02, panelM, x + c * (DW / 4 - 0.01), (y0 + y1) / 2, fz - 0.06, true);
       box(DW / 2 - 0.22, y1 - y0 - 0.06, 0.012, walnut, x + c * (DW / 4 - 0.01), (y0 + y1) / 2, fz - 0.072, true);
@@ -115,13 +114,13 @@ export function buildShell(K, tier) {
       box(b - a, 0.045, 0.06, M.trim, (a + b) / 2, 0.92, zF - 0.03, true);
     }
     // the door: a frame of trim, a leaf of vertical planks on two battens, iron strap hinges, a ring latch
-    box(0.09, DH + 0.09, 0.07, M.trim, DX - DW / 2 - 0.045, (DH + 0.09) / 2, zF - 0.035, true);
-    box(0.09, DH + 0.09, 0.07, M.trim, DX + DW / 2 + 0.045, (DH + 0.09) / 2, zF - 0.035, true);
-    box(DW + 0.3, 0.1, 0.08, M.trim, DX, DH + 0.09, zF - 0.04, true);
+    box(0.09, DH + 0.05, 0.07, M.trim, DX - DW / 2 - 0.04, (DH + 0.05) / 2, zF - 0.035, true);
+    box(0.09, DH + 0.05, 0.07, M.trim, DX + DW / 2 + 0.04, (DH + 0.05) / 2, zF - 0.035, true);
+    box(DW + 0.3, 0.1, 0.08, M.trim, DX, DH + 0.04, zF - 0.04, true);
     const planks = 5, pw = DW / planks, pr = rng(41);
     for (let i = 0; i < planks; i++) {
       const pm = K.std({ color: new THREE.Color('#5a3a22').multiplyScalar(0.85 + pr() * 0.3), roughness: 0.7, map: M.caseDark.map || null });
-      box(pw - 0.006, DH, 0.04, pm, DX - DW / 2 + pw * (i + 0.5), DH / 2, zF - 0.025, true);
+      box(pw - 0.004 + (i === 0 || i === planks - 1 ? 0.012 : 0), DH + 0.01, 0.04, pm, DX - DW / 2 + pw * (i + 0.5) + (i === 0 ? -0.006 : i === planks - 1 ? 0.006 : 0), (DH + 0.01) / 2, zF - 0.025, true);
     }
     for (const y of [0.4, DH - 0.4]) box(DW - 0.06, 0.12, 0.025, M.caseDark, DX, y, zF - 0.055, true);
     const iron = K.std({ color: '#1b1917', metalness: 0.6, roughness: 0.55 });

@@ -415,8 +415,8 @@ function placeFurniture(MOD, M) {
     // the cup and its saucer sit apart in the source file: stack them
     MOD.teacup.updateMatrixWorld(true);
     for (const o of [...MOD.teacup.children]) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); o.position.x -= c.x; o.position.z -= c.z; }
-    placeModel(MOD.teacup, 2.47, 0.762, -2.3, 2.2, 1);
-    steam = buildSteam(); steam.position.set(2.47, 0.83, -2.3); scene.add(steam);
+    placeModel(MOD.teacup, 2.39, 0.762, -2.3, 2.2, 1);   // (beside the lamp, so its steam doesn't rise through it)
+    steam = buildSteam(); steam.position.set(2.39, 0.83, -2.3); scene.add(steam);
   }
   placeModel(MOD.sidetable, 2.55, 0, -2.38, 0, 1);
   if (placeModel(MOD.painting, 1.85, 1.78, -2.69, 0, 1.6, { cast: false })) {
@@ -2692,29 +2692,36 @@ function buildPlant(M, px, pz) {
 
 // ---------------------------------------------------------------- light through the window
 function buildBeam(WIN, dir) {
-  const L = 3.9, c = [[WIN.y0, WIN.z0], [WIN.y1, WIN.z0], [WIN.y1, WIN.z1], [WIN.y0, WIN.z1]].map(([y, z]) => new THREE.Vector3(-3.0, y, z));
-  const far = c.map((v) => v.clone().addScaledVector(dir, L));
-  const pos = [], along = [];
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    for (const [v, a] of [[c[i], 0], [c[j], 0], [far[j], 1], [c[i], 0], [far[j], 1], [far[i], 1]]) { pos.push(v.x, v.y, v.z); along.push(a); }
+  // a soft volume of light: a stack of thin sheets through the beam (rather than its four outer faces, which
+  // drew hard-edged wedges where they met the walls and curtains). Each sheet is masked by where its light
+  // came through the window, feathered at the edges, so the beam has no outline at all.
+  const L = 3.9, F = 0.22, N = 7, pos = [], along = [];
+  const quad = (a, b) => { const fa = a.clone().addScaledVector(dir, L), fb = b.clone().addScaledVector(dir, L);
+    for (const [v, t] of [[a, 0], [b, 0], [fb, 1], [a, 0], [fb, 1], [fa, 1]]) { pos.push(v.x, v.y, v.z); along.push(t); } };
+  const P = (y, z) => new THREE.Vector3(-3.0, y, z);
+  for (let i = 0; i < N; i++) {
+    const t = (i + 0.5) / N;
+    const y = WIN.y0 + (WIN.y1 - WIN.y0) * t, z = WIN.z0 + (WIN.z1 - WIN.z0) * t;
+    quad(P(y, WIN.z0 - F), P(y, WIN.z1 + F));
+    quad(P(WIN.y0 - F, z), P(WIN.y1 + F, z));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
-  g.computeVertexNormals();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Vector3(1, 0.8, 0.5) }, uA: { value: 0.14 }, uTime: { value: 0 }, uDir: { value: dir } },
-    vertexShader: `attribute float along; varying float vAl; varying vec3 vN; varying vec3 vV; varying vec3 vW;
-      void main(){ vAl = along; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - w.xyz);
-        gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform vec3 uColor, uDir; uniform float uA, uTime; varying float vAl; varying vec3 vN; varying vec3 vV; varying vec3 vW;
-      void main(){ float facing = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
-        float fade = pow(1.0 - vAl, 1.4) * smoothstep(0.0, 0.08, vAl + 0.02);
+    uniforms: { uColor: { value: new THREE.Vector3(1, 0.8, 0.5) }, uA: { value: 0.14 }, uTime: { value: 0 }, uDir: { value: dir },
+      uWin: { value: new THREE.Vector4(WIN.y0, WIN.y1, WIN.z0, WIN.z1) }, uN: { value: N } },
+    vertexShader: `attribute float along; varying float vAl; varying vec3 vW;
+      void main(){ vAl = along; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform vec3 uColor, uDir; uniform vec4 uWin; uniform float uA, uTime, uN; varying float vAl; varying vec3 vW;
+      void main(){
+        float fade = pow(1.0 - vAl, 1.6) * smoothstep(0.0, 0.1, vAl + 0.02);
         vec3 q = vW - uDir*((vW.x + 3.0)/uDir.x);   // where this bit of light came through the window
+        float m = smoothstep(uWin.x - 0.05, uWin.x + 0.22, q.y) * (1.0 - smoothstep(uWin.y - 0.22, uWin.y + 0.05, q.y))
+                * smoothstep(uWin.z - 0.05, uWin.z + 0.22, q.z) * (1.0 - smoothstep(uWin.w - 0.22, uWin.w + 0.05, q.z));
         float shafts = 0.65 + 0.35*sin(q.z*13.0 + 1.3*sin(q.y*5.0)) * sin(q.z*5.3 - q.y*2.1 + 0.7);
         float shimmer = shafts * (0.9 + 0.1*sin(q.z*9.0 + uTime*0.35));
-        float a = uA * facing * fade * shimmer; gl_FragColor = vec4(uColor*a, a); }`,
+        float a = uA * 0.16 * m * fade * shimmer; gl_FragColor = vec4(uColor*a, a); }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 5; m.userData.dyn = true;
@@ -2760,7 +2767,7 @@ const STATIONS = {
   frontdoor: { p: [0.3, 1.55, 0.4], t: [-0.6, 1.45, 3.6], w: 3.6, h: 2.4, max: 4.5 },
   hearth: { p: [-0.5, 1.45, 2.3], t: [-2.7, 0.95, 1.6], w: 2.1, h: 2.0, max: 2.9 },
   tome: { p: [0.6, 1.6, 0.95], t: [2.25, 1.08, 0.1], w: 1.3, h: 1.4, max: 2.4 },
-  nook: { p: [1.45, 1.3, -1.35], t: [2.55, 0.85, -2.35], w: 0.8, h: 0.8, max: 1.6 },
+  nook: { p: [2.1, 1.32, -1.2], t: [2.5, 0.95, -2.35], w: 0.8, h: 0.8, max: 1.6 },
   // the morning paper on the armchair (the daily question), seen from in front of the chair
   paper: { p: [1.3, 1.22, -1.18], t: [1.72, 0.34, -1.98], w: 0.52, h: 0.48, max: 1.5 },
   // (the cat on the hearth, for when it arrives)

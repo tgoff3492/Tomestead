@@ -47558,11 +47558,10 @@ function buildShell(K, tier) {
     const walnut = K.std({ color: "#6e4426", roughness: 0.5, map: M.caseDark.map || null });
     const panelM = K.std({ color: "#5c3820", roughness: 0.55, map: M.caseDark.map || null });
     const brass = K.std({ color: "#c9a25a", metalness: 0.85, roughness: 0.28 });
-    box2(DW + 0.34, DH + 0.2, 0.03, mats2.wall, x, (DH + 0.2) / 2, fz + 2e-3, true);
-    box2(0.12, DH + 0.1, 0.07, M.trim, x - DW / 2 - 0.06, (DH + 0.1) / 2, fz - 0.03, true);
-    box2(0.12, DH + 0.1, 0.07, M.trim, x + DW / 2 + 0.06, (DH + 0.1) / 2, fz - 0.03, true);
-    box2(DW + 0.34, 0.12, 0.09, M.trim, x, DH + 0.12, fz - 0.04, true);
-    box2(DW, DH, 0.05, walnut, x, DH / 2, fz - 0.03, true);
+    box2(0.12, DH + 0.06, 0.07, M.trim, x - DW / 2 - 0.05, (DH + 0.06) / 2, fz - 0.03, true);
+    box2(0.12, DH + 0.06, 0.07, M.trim, x + DW / 2 + 0.05, (DH + 0.06) / 2, fz - 0.03, true);
+    box2(DW + 0.34, 0.12, 0.09, M.trim, x, DH + 0.05, fz - 0.04, true);
+    box2(DW + 0.02, DH + 0.01, 0.05, walnut, x, (DH + 0.01) / 2, fz - 0.03, true);
     for (const [y0, y1] of [[0.18, 0.62], [0.9, 1.3], [1.5, 1.95]]) for (const c of [-1, 1]) {
       box2(DW / 2 - 0.16, y1 - y0, 0.02, panelM, x + c * (DW / 4 - 0.01), (y0 + y1) / 2, fz - 0.06, true);
       box2(DW / 2 - 0.22, y1 - y0 - 0.06, 0.012, walnut, x + c * (DW / 4 - 0.01), (y0 + y1) / 2, fz - 0.072, true);
@@ -47586,13 +47585,13 @@ function buildShell(K, tier) {
       box2(b - a, 0.9, 0.03, mats2.panel, (a + b) / 2, 0.45, zF - 0.015, true);
       box2(b - a, 0.045, 0.06, M.trim, (a + b) / 2, 0.92, zF - 0.03, true);
     }
-    box2(0.09, DH + 0.09, 0.07, M.trim, DX - DW / 2 - 0.045, (DH + 0.09) / 2, zF - 0.035, true);
-    box2(0.09, DH + 0.09, 0.07, M.trim, DX + DW / 2 + 0.045, (DH + 0.09) / 2, zF - 0.035, true);
-    box2(DW + 0.3, 0.1, 0.08, M.trim, DX, DH + 0.09, zF - 0.04, true);
+    box2(0.09, DH + 0.05, 0.07, M.trim, DX - DW / 2 - 0.04, (DH + 0.05) / 2, zF - 0.035, true);
+    box2(0.09, DH + 0.05, 0.07, M.trim, DX + DW / 2 + 0.04, (DH + 0.05) / 2, zF - 0.035, true);
+    box2(DW + 0.3, 0.1, 0.08, M.trim, DX, DH + 0.04, zF - 0.04, true);
     const planks = 5, pw = DW / planks, pr = rng3(41);
     for (let i = 0; i < planks; i++) {
       const pm = K.std({ color: new THREE.Color("#5a3a22").multiplyScalar(0.85 + pr() * 0.3), roughness: 0.7, map: M.caseDark.map || null });
-      box2(pw - 6e-3, DH, 0.04, pm, DX - DW / 2 + pw * (i + 0.5), DH / 2, zF - 0.025, true);
+      box2(pw - 4e-3 + (i === 0 || i === planks - 1 ? 0.012 : 0), DH + 0.01, 0.04, pm, DX - DW / 2 + pw * (i + 0.5) + (i === 0 ? -6e-3 : i === planks - 1 ? 6e-3 : 0), (DH + 0.01) / 2, zF - 0.025, true);
     }
     for (const y of [0.4, DH - 0.4]) box2(DW - 0.06, 0.12, 0.025, M.caseDark, DX, y, zF - 0.055, true);
     const iron2 = K.std({ color: "#1b1917", metalness: 0.6, roughness: 0.55 });
@@ -48268,11 +48267,18 @@ function buildFamilyRoom(K, shelves, page = 0, mine = /* @__PURE__ */ new Set())
   box2(XW * 2, 0.08, ZD * 2, M.beam, 0, H + 0.04, 0, G, { cast: false });
   for (const x of [-1.2, 0, 1.2]) box2(0.16, 0.2, ZD * 2, M.beam, x, H - 0.1, 0, G, { cast: false });
   const hz = -ZD + 0.02;
-  box2(1.4, 1.05, 0.28, M.stoneSurround, 0, 0.525, hz + 0.14);
-  box2(0.78, 0.68, 0.05, M.dark, 0, 0.34, hz + 0.27);
-  const ember = K.std({ color: "#2a0f05", emissive: "#ff7a2a", emissiveIntensity: 0.5, roughness: 0.9 });
-  box2(0.6, 0.06, 0.12, ember, 0, 0.08, hz + 0.25);
-  const fireFx = K.smallFire ? K.smallFire(G, [0, 0.09, hz + 0.33], 0) : null;
+  const OW = 0.78, OH = 0.68, SD = 0.28, brick = M.firebrick || M.dark;
+  for (const sx of [-1, 1]) box2((1.4 - OW) / 2, 1.05, SD, M.stoneSurround, sx * (OW / 2 + (1.4 - OW) / 4), 0.525, hz + SD / 2);
+  box2(OW, 1.05 - OH, SD, M.stoneSurround, 0, OH + (1.05 - OH) / 2, hz + SD / 2);
+  box2(OW, OH, 0.03, brick, 0, OH / 2, hz + 0.02);
+  for (const sx of [-1, 1]) {
+    const ck = box2(0.03, OH, SD - 0.04, brick, sx * (OW / 2 - 0.05), OH / 2, hz + 0.02 + (SD - 0.04) / 2);
+    ck.rotation.y = -sx * 0.22;
+  }
+  box2(OW, 0.02, SD, M.dark, 0, 0.01, hz + SD / 2);
+  const ember = K.std({ color: "#2a0f05", emissive: "#ff7a2a", emissiveIntensity: 0.6, roughness: 0.9 });
+  box2(0.5, 0.05, 0.14, ember, 0, 0.045, hz + 0.14);
+  const fireFx = K.smallFire ? K.smallFire(G, [0, 0.06, hz + 0.15], 0) : null;
   box2(1.6, 0.06, 0.38, M.trim, 0, 1.08, hz + 0.19);
   box2(1.6, 0.04, 0.6, M.slate, 0, 0.02, hz + 0.4);
   if (MOD.candlestick) for (const sx of [-1, 1]) {
@@ -48284,10 +48290,29 @@ function buildFamilyRoom(K, shelves, page = 0, mine = /* @__PURE__ */ new Set())
   const canvasMat = K.std({ color: "#3a2a1c", roughness: 0.75 });
   const cv = mesh2(new THREE.PlaneGeometry(fw, fh), canvasMat, G, { cast: false });
   cv.position.set(0, fy, hz + 0.03);
-  for (const [w, h, x, y] of [[fw + 0.16, 0.08, 0, fy + fh / 2 + 0.04], [fw + 0.16, 0.08, 0, fy - fh / 2 - 0.04], [0.08, fh, -fw / 2 - 0.04, fy], [0.08, fh, fw / 2 + 0.04, fy]]) box2(w, h, 0.05, M.gold, x, y, hz + 0.035);
+  if (MOD.painting) {
+    const art = MOD.painting.clone(true);
+    art.position.set(0, 0, 0);
+    art.rotation.set(0, 0, 0);
+    art.scale.setScalar(1);
+    art.updateMatrixWorld(true);
+    art.traverse((o) => {
+      if (o.isMesh && /canvas/.test(o.material.name)) o.material = canvasMat;
+    });
+    const bb = new THREE.Box3().setFromObject(art), sz = bb.getSize(new THREE.Vector3()), k = (fw + 0.2) / sz.x;
+    art.scale.setScalar(k);
+    art.position.set(-(bb.min.x + sz.x / 2) * k, fy - (bb.min.y + sz.y / 2) * k, hz + 0.01 - bb.min.z * k);
+    G.add(art);
+    cv.visible = false;
+    canvasMat.userData.gltf = true;
+  } else for (const [w, h, x, y] of [[fw + 0.16, 0.08, 0, fy + fh / 2 + 0.04], [fw + 0.16, 0.08, 0, fy - fh / 2 - 0.04], [0.08, fh, -fw / 2 - 0.04, fy], [0.08, fh, fw / 2 + 0.04, fy]]) box2(w, h, 0.05, M.gold, x, y, hz + 0.035);
   K.paintingImage().then((img) => {
     if (!img) return;
     canvasMat.map = K.canvasTex(img, { repeat: false });
+    if (canvasMat.userData.gltf) {
+      canvasMat.map.flipY = false;
+      canvasMat.map.needsUpdate = true;
+    }
     canvasMat.color.set("#ffffff");
     canvasMat.needsUpdate = true;
     K.kick();
@@ -50914,49 +50939,127 @@ function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, kh], N 
 }
 function doorWreath() {
   const g = new Group(), r = rng(57);
-  const fir = new MeshStandardMaterial({ color: "#2c4a2a", roughness: 0.85 });
-  const fir2 = new MeshStandardMaterial({ color: "#3a5e33", roughness: 0.85 });
-  const ring = new Mesh(new TorusGeometry(0.2, 0.055, 10, 36), fir);
-  g.add(ring);
-  const tuft = new ConeGeometry(0.035, 0.11, 5);
-  for (let i = 0; i < 70; i++) {
-    const a = r() * Math.PI * 2, rad = 0.2 + (r() - 0.5) * 0.08, o = new Mesh(tuft, r() < 0.5 ? fir : fir2);
-    o.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0.02 + r() * 0.03);
-    o.rotation.set((r() - 0.5) * 1.2, (r() - 0.5) * 1.2, a + Math.PI / 2 + (r() - 0.5) * 1.4);
-    g.add(o);
+  const R = 0.2;
+  g.add(new Mesh(new TorusGeometry(R, 0.045, 10, 40), new MeshStandardMaterial({ color: "#1c3020", roughness: 1 })));
+  const needles = [];
+  const M4 = new Matrix4(), Q = new Quaternion(), E = new Euler(), P = new Vector3(), S = new Vector3();
+  const tiers = [[R - 0.035, 0.035, 46], [R + 0.035, 0.03, 46], [R, 0.06, 54]];
+  for (const [tr, tz, n] of tiers) for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + r() * 0.12, rad = tr + (r() - 0.5) * 0.03;
+    const len = 0.11 + r() * 0.05;
+    const dir = a - Math.PI / 2 + (rad - R) * 4 + (r() - 0.5) * 0.3;
+    const base = new Vector3(Math.cos(a) * rad, Math.sin(a) * rad, tz + (r() - 0.5) * 0.015);
+    const steps = 12, bendS = r() < 0.5 ? 1 : -1;
+    for (let k = 0; k < steps; k++) {
+      const t = k / (steps - 1), d = dir + t * t * 0.25 * bendS;
+      const pos = base.clone().add(new Vector3(Math.cos(d) * len * t, Math.sin(d) * len * t, -t * len * 0.12));
+      const nl = 0.028 * (1 - t * 0.45);
+      for (const side of [-1, 1]) for (const up2 of [0.45, 0.05, -0.3]) {
+        E.set(up2 + (r() - 0.5) * 0.3, 0, d + side * (0.85 + (r() - 0.5) * 0.35));
+        Q.setFromEuler(E);
+        P.copy(pos).add(new Vector3(nl / 2, 0, 0).applyQuaternion(Q));
+        S.set(nl, 19e-4, 13e-4);
+        needles.push({ m: M4.clone().compose(P, Q.clone(), S), c: r() });
+      }
+    }
   }
-  const berry = new MeshStandardMaterial({ color: "#b3121c", roughness: 0.35 });
-  const gold = new MeshStandardMaterial({ color: "#d9ad55", metalness: 0.8, roughness: 0.3 });
-  const bg = new SphereGeometry(0.014, 8, 6), gg = new SphereGeometry(0.022, 10, 8);
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * Math.PI * 2 + 0.3;
-    for (let k = 0; k < 3; k++) {
-      const b = new Mesh(bg, berry);
-      b.position.set(Math.cos(a) * 0.2 + (r() - 0.5) * 0.04, Math.sin(a) * 0.2 + (r() - 0.5) * 0.04, 0.07);
+  const nm = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 }), needles.length);
+  const greens = ["#1f3d24", "#2a4d2b", "#335c31", "#284a33", "#3d6a3a", "#1a3322"].map((c) => new Color(c));
+  needles.forEach((n, i) => {
+    nm.setMatrixAt(i, n.m);
+    nm.setColorAt(i, greens[Math.floor(n.c * greens.length)].clone().multiplyScalar(0.85 + n.c * 0.3));
+  });
+  nm.instanceMatrix.needsUpdate = true;
+  g.add(nm);
+  const leaf = new Shape(), pts = 5, L = 0.075, W = 0.022;
+  leaf.moveTo(0, 0);
+  for (let i = 1; i <= pts; i++) {
+    const x = i / pts * L, y = Math.sin(i / pts * Math.PI) * W;
+    leaf.quadraticCurveTo(x - L / pts / 2, y * 0.55, x, y + (i < pts ? 6e-3 : 0));
+  }
+  for (let i = pts - 1; i >= 0; i--) {
+    const x = i / pts * L, y = -Math.sin(i / pts * Math.PI) * W;
+    leaf.quadraticCurveTo(x + L / pts / 2, y * 0.55, x, y - (i > 0 ? 6e-3 : 0));
+  }
+  const leafGeo = new ExtrudeGeometry(leaf, { depth: 2e-3, bevelEnabled: false });
+  const holly = new MeshStandardMaterial({ color: "#1d4424", roughness: 0.42, envMapIntensity: 0.4 });
+  const berry = new MeshPhysicalMaterial({ color: "#b0101a", roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 });
+  const bGeo = new SphereGeometry(0.011, 12, 10);
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2 + 0.55;
+    if (Math.abs(a % (Math.PI * 2) - Math.PI * 1.5) < 0.45) continue;
+    const cx = Math.cos(a) * (R + 0.01), cy = Math.sin(a) * (R + 0.01);
+    for (const s of [-1, 1]) {
+      const lf = new Mesh(leafGeo, holly);
+      lf.position.set(cx, cy, 0.088);
+      lf.rotation.set(0.12 * s, 0.08, a + Math.PI / 2 + s * 0.7 + (r() - 0.5) * 0.3);
+      g.add(lf);
+    }
+    for (let k = 0; k < 5; k++) {
+      const b = new Mesh(bGeo, berry);
+      b.scale.setScalar(0.8 + r() * 0.4);
+      b.position.set(cx + (r() - 0.5) * 0.028, cy + (r() - 0.5) * 0.028, 0.095 + r() * 0.01);
       g.add(b);
     }
   }
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2 + 1;
-    const b = new Mesh(gg, gold);
-    b.position.set(Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0.06);
+  const coneMat = new MeshStandardMaterial({ color: "#5a3a22", roughness: 0.9 }), tipMat = new MeshStandardMaterial({ color: "#8a6440", roughness: 0.9 });
+  const scaleGeo = new SphereGeometry(0.5, 8, 6).scale(0.013, 45e-4, 0.01).translate(5e-3, 0, 0);
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + 1.15, c = new Group();
+    g.add(c);
+    c.position.set(Math.cos(a) * (R + 0.015), Math.sin(a) * (R + 0.015), 0.08);
+    c.rotation.set(1.25, 0, a + Math.PI * 0.6);
+    c.add(new Mesh(new SphereGeometry(0.012, 10, 8).scale(1, 2.1, 1), coneMat));
+    for (let k = 0; k < 40; k++) {
+      const t = k / 40, y = -0.024 + t * 0.05, rr = Math.sin(t * Math.PI) * 0.014 + 4e-3, ang = k * 2.4;
+      const sc = new Mesh(scaleGeo, k % 3 ? coneMat : tipMat);
+      sc.position.set(Math.cos(ang) * rr, y, Math.sin(ang) * rr);
+      sc.rotation.set(0, -ang, -0.6);
+      c.add(sc);
+    }
+  }
+  const gold = new MeshStandardMaterial({ color: "#d9ad55", metalness: 0.9, roughness: 0.22 }), gGeo = new SphereGeometry(0.016, 16, 12);
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2 + 0.05;
+    const b = new Mesh(gGeo, gold);
+    b.position.set(Math.cos(a) * (R - 0.02), Math.sin(a) * (R - 0.02), 0.075);
     g.add(b);
   }
-  const red = new MeshStandardMaterial({ color: "#9e1b24", roughness: 0.6 });
+  const velvet = new MeshPhysicalMaterial({ color: "#8e1420", roughness: 0.75, sheen: 1, sheenColor: new Color("#ff7a7a"), sheenRoughness: 0.45, side: DoubleSide });
+  const up = new Vector3(0, 0, 1);
+  const ribbon = (curve, w, notch = false, n = 48) => {
+    const pos = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = curve.getPointAt(t), T = curve.getTangentAt(t), side = new Vector3().crossVectors(T, up);
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      side.normalize().multiplyScalar(w / 2 * (0.92 + 0.08 * Math.sin(t * 9)));
+      const mid = notch && i === n ? p.clone().addScaledVector(T, -w * 0.45) : p;
+      pos.push(p.x + side.x, p.y + side.y, p.z + side.z, mid.x, mid.y, mid.z, p.x - side.x, p.y - side.y, p.z - side.z);
+      if (i < n) {
+        const o = i * 3;
+        idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5);
+      }
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return new Mesh(geo, velvet);
+  };
+  const by = -R - 5e-3, bz = 0.1, V = (x, y, z) => new Vector3(x, by + y, bz + z);
   for (const sx of [-1, 1]) {
-    const loop = new Mesh(new TorusGeometry(0.045, 0.014, 6, 16), red);
-    loop.scale.set(1.3, 0.8, 0.6);
-    loop.position.set(sx * 0.05, -0.2, 0.08);
-    loop.rotation.z = sx * 0.25;
-    g.add(loop);
-    const tail = new Mesh(new BoxGeometry(0.035, 0.14, 8e-3), red);
-    tail.position.set(sx * 0.04, -0.27, 0.075);
-    tail.rotation.z = sx * -0.3;
-    g.add(tail);
+    g.add(ribbon(new CatmullRomCurve3([V(0, 0, 0.012), V(sx * 0.04, 0.038, 0.022), V(sx * 0.085, 0.032, 4e-3), V(sx * 0.092, -4e-3, -8e-3), V(sx * 0.05, -0.02, 2e-3)], true), 0.034));
+    g.add(ribbon(new CatmullRomCurve3([V(0, -5e-3, 0.012), V(sx * 0.02, -0.05, 0.01), V(sx * 0.035, -0.1, 0), V(sx * 0.03, -0.15, -5e-3), V(sx * 0.045, -0.19, -0.01)]), 0.03, true));
   }
-  const knot = new Mesh(new SphereGeometry(0.025, 10, 8), red);
-  knot.position.set(0, -0.2, 0.09);
+  const knot = new Mesh(new SphereGeometry(0.022, 16, 12).scale(1, 1.15, 0.6), velvet);
+  knot.position.copy(V(0, 0, 0.02));
   g.add(knot);
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
   return g;
 }
 
@@ -51474,9 +51577,9 @@ function placeFurniture(MOD, M) {
       o.position.x -= c.x;
       o.position.z -= c.z;
     }
-    placeModel(MOD.teacup, 2.47, 0.762, -2.3, 2.2, 1);
+    placeModel(MOD.teacup, 2.39, 0.762, -2.3, 2.2, 1);
     steam = buildSteam();
-    steam.position.set(2.47, 0.83, -2.3);
+    steam.position.set(2.39, 0.83, -2.3);
     scene.add(steam);
   }
   placeModel(MOD.sidetable, 2.55, 0, -2.38, 0, 1);
@@ -54899,32 +55002,44 @@ function roundRugTex() {
   return c;
 }
 function buildBeam(WIN, dir) {
-  const L = 3.9, c = [[WIN.y0, WIN.z0], [WIN.y1, WIN.z0], [WIN.y1, WIN.z1], [WIN.y0, WIN.z1]].map(([y, z]) => new Vector3(-3, y, z));
-  const far = c.map((v) => v.clone().addScaledVector(dir, L));
-  const pos = [], along = [];
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    for (const [v, a] of [[c[i], 0], [c[j], 0], [far[j], 1], [c[i], 0], [far[j], 1], [far[i], 1]]) {
+  const L = 3.9, F = 0.22, N = 7, pos = [], along = [];
+  const quad = (a, b) => {
+    const fa = a.clone().addScaledVector(dir, L), fb = b.clone().addScaledVector(dir, L);
+    for (const [v, t] of [[a, 0], [b, 0], [fb, 1], [a, 0], [fb, 1], [fa, 1]]) {
       pos.push(v.x, v.y, v.z);
-      along.push(a);
+      along.push(t);
     }
+  };
+  const P = (y, z) => new Vector3(-3, y, z);
+  for (let i = 0; i < N; i++) {
+    const t = (i + 0.5) / N;
+    const y = WIN.y0 + (WIN.y1 - WIN.y0) * t, z = WIN.z0 + (WIN.z1 - WIN.z0) * t;
+    quad(P(y, WIN.z0 - F), P(y, WIN.z1 + F));
+    quad(P(WIN.y0 - F, z), P(WIN.y1 + F, z));
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setAttribute("along", new Float32BufferAttribute(along, 1));
-  g.computeVertexNormals();
   const mat = new ShaderMaterial({
-    uniforms: { uColor: { value: new Vector3(1, 0.8, 0.5) }, uA: { value: 0.14 }, uTime: { value: 0 }, uDir: { value: dir } },
-    vertexShader: `attribute float along; varying float vAl; varying vec3 vN; varying vec3 vV; varying vec3 vW;
-      void main(){ vAl = along; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - w.xyz);
-        gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform vec3 uColor, uDir; uniform float uA, uTime; varying float vAl; varying vec3 vN; varying vec3 vV; varying vec3 vW;
-      void main(){ float facing = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
-        float fade = pow(1.0 - vAl, 1.4) * smoothstep(0.0, 0.08, vAl + 0.02);
+    uniforms: {
+      uColor: { value: new Vector3(1, 0.8, 0.5) },
+      uA: { value: 0.14 },
+      uTime: { value: 0 },
+      uDir: { value: dir },
+      uWin: { value: new Vector4(WIN.y0, WIN.y1, WIN.z0, WIN.z1) },
+      uN: { value: N }
+    },
+    vertexShader: `attribute float along; varying float vAl; varying vec3 vW;
+      void main(){ vAl = along; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform vec3 uColor, uDir; uniform vec4 uWin; uniform float uA, uTime, uN; varying float vAl; varying vec3 vW;
+      void main(){
+        float fade = pow(1.0 - vAl, 1.6) * smoothstep(0.0, 0.1, vAl + 0.02);
         vec3 q = vW - uDir*((vW.x + 3.0)/uDir.x);   // where this bit of light came through the window
+        float m = smoothstep(uWin.x - 0.05, uWin.x + 0.22, q.y) * (1.0 - smoothstep(uWin.y - 0.22, uWin.y + 0.05, q.y))
+                * smoothstep(uWin.z - 0.05, uWin.z + 0.22, q.z) * (1.0 - smoothstep(uWin.w - 0.22, uWin.w + 0.05, q.z));
         float shafts = 0.65 + 0.35*sin(q.z*13.0 + 1.3*sin(q.y*5.0)) * sin(q.z*5.3 - q.y*2.1 + 0.7);
         float shimmer = shafts * (0.9 + 0.1*sin(q.z*9.0 + uTime*0.35));
-        float a = uA * facing * fade * shimmer; gl_FragColor = vec4(uColor*a, a); }`,
+        float a = uA * 0.16 * m * fade * shimmer; gl_FragColor = vec4(uColor*a, a); }`,
     transparent: true,
     blending: AdditiveBlending,
     depthWrite: false,
@@ -54989,7 +55104,7 @@ var STATIONS = {
   frontdoor: { p: [0.3, 1.55, 0.4], t: [-0.6, 1.45, 3.6], w: 3.6, h: 2.4, max: 4.5 },
   hearth: { p: [-0.5, 1.45, 2.3], t: [-2.7, 0.95, 1.6], w: 2.1, h: 2, max: 2.9 },
   tome: { p: [0.6, 1.6, 0.95], t: [2.25, 1.08, 0.1], w: 1.3, h: 1.4, max: 2.4 },
-  nook: { p: [1.45, 1.3, -1.35], t: [2.55, 0.85, -2.35], w: 0.8, h: 0.8, max: 1.6 },
+  nook: { p: [2.1, 1.32, -1.2], t: [2.5, 0.95, -2.35], w: 0.8, h: 0.8, max: 1.6 },
   // the morning paper on the armchair (the daily question), seen from in front of the chair
   paper: { p: [1.3, 1.22, -1.18], t: [1.72, 0.34, -1.98], w: 0.52, h: 0.48, max: 1.5 },
   // (the cat on the hearth, for when it arrives)

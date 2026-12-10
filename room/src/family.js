@@ -34,11 +34,16 @@ export function buildFamilyRoom(K, shelves, page = 0, mine = new Set()) {
 
   // ---- the hearth on the back wall, and a painting over it
   const hz = -ZD + 0.02;
-  box(1.4, 1.05, 0.28, M.stoneSurround, 0, 0.525, hz + 0.14);
-  box(0.78, 0.68, 0.05, M.dark, 0, 0.34, hz + 0.27);
-  const ember = K.std({ color: '#2a0f05', emissive: '#ff7a2a', emissiveIntensity: 0.5, roughness: 0.9 });
-  box(0.6, 0.06, 0.12, ember, 0, 0.08, hz + 0.25);
-  const fireFx = K.smallFire ? K.smallFire(G, [0, 0.09, hz + 0.33], 0) : null;
+  // a real opening: stone pillars and lintel round a brick-lined firebox, the fire burning inside it
+  const OW = 0.78, OH = 0.68, SD = 0.28, brick = M.firebrick || M.dark;
+  for (const sx of [-1, 1]) box((1.4 - OW) / 2, 1.05, SD, M.stoneSurround, sx * (OW / 2 + (1.4 - OW) / 4), 0.525, hz + SD / 2);
+  box(OW, 1.05 - OH, SD, M.stoneSurround, 0, OH + (1.05 - OH) / 2, hz + SD / 2);
+  box(OW, OH, 0.03, brick, 0, OH / 2, hz + 0.02);
+  for (const sx of [-1, 1]) { const ck = box(0.03, OH, SD - 0.04, brick, sx * (OW / 2 - 0.05), OH / 2, hz + 0.02 + (SD - 0.04) / 2); ck.rotation.y = -sx * 0.22; }
+  box(OW, 0.02, SD, M.dark, 0, 0.01, hz + SD / 2);
+  const ember = K.std({ color: '#2a0f05', emissive: '#ff7a2a', emissiveIntensity: 0.6, roughness: 0.9 });
+  box(0.5, 0.05, 0.14, ember, 0, 0.045, hz + 0.14);
+  const fireFx = K.smallFire ? K.smallFire(G, [0, 0.06, hz + 0.15], 0) : null;
   box(1.6, 0.06, 0.38, M.trim, 0, 1.08, hz + 0.19);
   box(1.6, 0.04, 0.6, M.slate, 0, 0.02, hz + 0.4);
   if (MOD.candlestick) for (const sx of [-1, 1]) { const c = MOD.candlestick.clone(true); c.position.set(sx * 0.62, 1.11, hz + 0.18); G.add(c); }
@@ -46,8 +51,16 @@ export function buildFamilyRoom(K, shelves, page = 0, mine = new Set()) {
   const fw = 0.95, fh = 0.72, fy = 1.72;
   const canvasMat = K.std({ color: '#3a2a1c', roughness: 0.75 });
   const cv = mesh(new THREE.PlaneGeometry(fw, fh), canvasMat, G, { cast: false }); cv.position.set(0, fy, hz + 0.03);
-  for (const [w, h, x, y] of [[fw + 0.16, 0.08, 0, fy + fh / 2 + 0.04], [fw + 0.16, 0.08, 0, fy - fh / 2 - 0.04], [0.08, fh, -fw / 2 - 0.04, fy], [0.08, fh, fw / 2 + 0.04, fy]]) box(w, h, 0.05, M.gold, x, y, hz + 0.035);
-  K.paintingImage().then((img) => { if (!img) return; canvasMat.map = K.canvasTex(img, { repeat: false }); canvasMat.color.set('#ffffff'); canvasMat.needsUpdate = true; K.kick(); });
+  // the same carved gilt frame as the paintings in the main room (plain gilt mouldings if it didn't load)
+  if (MOD.painting) {
+    const art = MOD.painting.clone(true);
+    art.position.set(0, 0, 0); art.rotation.set(0, 0, 0); art.scale.setScalar(1); art.updateMatrixWorld(true);   // (the original hangs in the main room)
+    art.traverse((o) => { if (o.isMesh && /canvas/.test(o.material.name)) o.material = canvasMat; });
+    const bb = new THREE.Box3().setFromObject(art), sz = bb.getSize(new THREE.Vector3()), k = (fw + 0.2) / sz.x;
+    art.scale.setScalar(k); art.position.set(-(bb.min.x + sz.x / 2) * k, fy - (bb.min.y + sz.y / 2) * k, hz + 0.01 - bb.min.z * k);
+    G.add(art); cv.visible = false; canvasMat.userData.gltf = true;   // (glTF UVs: its picture mustn't be flipped)
+  } else for (const [w, h, x, y] of [[fw + 0.16, 0.08, 0, fy + fh / 2 + 0.04], [fw + 0.16, 0.08, 0, fy - fh / 2 - 0.04], [0.08, fh, -fw / 2 - 0.04, fy], [0.08, fh, fw / 2 + 0.04, fy]]) box(w, h, 0.05, M.gold, x, y, hz + 0.035);
+  K.paintingImage().then((img) => { if (!img) return; canvasMat.map = K.canvasTex(img, { repeat: false }); if (canvasMat.userData.gltf) { canvasMat.map.flipY = false; canvasMat.map.needsUpdate = true; } canvasMat.color.set('#ffffff'); canvasMat.needsUpdate = true; K.kick(); });
 
   // ---- a round rug, two armchairs and a footstool facing the fire
   const rug = mesh(new THREE.PlaneGeometry(2.5, 1.75).rotateX(-Math.PI / 2), K.std({ map: K.rugMap || K.canvasTex(K.roundRugTex(), { repeat: false }), roughness: 0.95 }), G, { cast: false }); rug.position.set(0, 0.004, -0.75);
