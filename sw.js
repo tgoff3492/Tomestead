@@ -33,6 +33,7 @@ const SHELL = [
   'motes.js',
   'vine.js',
   'tex/wood-v.webp',
+  'tex/seal.svg',
   'tex/wood-h.webp',
   'tex/plaster.webp',
   'tex/cloth.webp',

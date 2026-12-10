@@ -47552,27 +47552,27 @@ function buildShell(K, tier) {
   box2(6, 0.045, 0.06, M.trim, 0, 0.92, ZB + 0.03);
   box2(0.06, 0.045, len, M.trim, -X + 0.03, 0.84, midZ);
   box2(0.06, 0.045, len, M.trim, X - 0.03, 0.92, midZ, true);
-  const famDoor = { x: X, z: -1.7, w: 0.92, h: 2.08 };
+  const famDoor = { x: 2.05, z: zF, w: 0.92, h: 2.08 };
   {
-    const fx = X - 0.012, z = famDoor.z, DW = famDoor.w, DH = famDoor.h;
-    const walnut = K.std({ color: "#4a2c18", roughness: 0.55, map: M.caseDark.map || null });
-    const panelM = K.std({ color: "#3e2413", roughness: 0.6, map: M.caseDark.map || null });
+    const fz = zF - 0.012, x = famDoor.x, DW = famDoor.w, DH = famDoor.h;
+    const walnut = K.std({ color: "#6e4426", roughness: 0.5, map: M.caseDark.map || null });
+    const panelM = K.std({ color: "#5c3820", roughness: 0.55, map: M.caseDark.map || null });
     const brass = K.std({ color: "#c9a25a", metalness: 0.85, roughness: 0.28 });
-    box2(0.07, DH + 0.1, 0.12, M.trim, fx - 0.03, (DH + 0.1) / 2, z - DW / 2 - 0.06, true);
-    box2(0.07, DH + 0.1, 0.12, M.trim, fx - 0.03, (DH + 0.1) / 2, z + DW / 2 + 0.06, true);
-    box2(0.09, 0.12, DW + 0.34, M.trim, fx - 0.04, DH + 0.12, z, true);
-    box2(0.05, DH, DW, walnut, fx - 0.03, DH / 2, z, true);
-    const cols = [-1, 1], rowsY = [[0.18, 0.62], [0.9, 1.3], [1.5, 1.95]];
-    for (const [y0, y1] of rowsY) for (const c of cols) {
-      box2(0.02, y1 - y0, DW / 2 - 0.16, panelM, fx - 0.06, (y0 + y1) / 2, z + c * (DW / 4 - 0.01), true);
-      box2(0.012, y1 - y0 - 0.06, DW / 2 - 0.22, walnut, fx - 0.072, (y0 + y1) / 2, z + c * (DW / 4 - 0.01), true);
+    box2(DW + 0.34, DH + 0.2, 0.03, mats2.wall, x, (DH + 0.2) / 2, fz + 2e-3, true);
+    box2(0.12, DH + 0.1, 0.07, M.trim, x - DW / 2 - 0.06, (DH + 0.1) / 2, fz - 0.03, true);
+    box2(0.12, DH + 0.1, 0.07, M.trim, x + DW / 2 + 0.06, (DH + 0.1) / 2, fz - 0.03, true);
+    box2(DW + 0.34, 0.12, 0.09, M.trim, x, DH + 0.12, fz - 0.04, true);
+    box2(DW, DH, 0.05, walnut, x, DH / 2, fz - 0.03, true);
+    for (const [y0, y1] of [[0.18, 0.62], [0.9, 1.3], [1.5, 1.95]]) for (const c of [-1, 1]) {
+      box2(DW / 2 - 0.16, y1 - y0, 0.02, panelM, x + c * (DW / 4 - 0.01), (y0 + y1) / 2, fz - 0.06, true);
+      box2(DW / 2 - 0.22, y1 - y0 - 0.06, 0.012, walnut, x + c * (DW / 4 - 0.01), (y0 + y1) / 2, fz - 0.072, true);
     }
-    box2(0.012, 0.13, 0.05, brass, fx - 0.06, 1, z + DW / 2 - 0.12, true);
+    box2(0.05, 0.13, 0.012, brass, x - DW / 2 + 0.12, 1, fz - 0.06, true);
     const knob = mesh2(new THREE.SphereGeometry(0.03, 20, 14), brass, true);
-    knob.position.set(fx - 0.1, 1.02, z + DW / 2 - 0.12);
+    knob.position.set(x - DW / 2 + 0.12, 1.02, fz - 0.1);
     const plate = mesh2(new THREE.PlaneGeometry(0.34, 0.07), K.std({ map: K.canvasTex(K.plateTex("Family parlour", 640, 128), { repeat: false }), roughness: 0.32, metalness: 0.65 }), true, { cast: false });
-    plate.position.set(fx - 0.062, 1.58, z);
-    plate.rotation.y = -Math.PI / 2;
+    plate.position.set(x, 1.4, fz - 0.09);
+    plate.rotation.y = Math.PI;
   }
   if (big) {
     box2(6, 0.82, 0.03, mats2.panel, 0, 0.41, zF - 0.015, true);
@@ -55609,6 +55609,7 @@ function tap(px2, py2) {
     }
     const st = kindOf(first.object.userData);
     if (st === "familydoor") {
+      if (isOut) return;
       if (pulled) putBack();
       return throughFamilyDoor();
     }
@@ -57101,8 +57102,8 @@ function placeFamilyDoor() {
   }
   const d = world && world.shell && world.shell.famDoor;
   if (!d) return;
-  famDoorHit = new Mesh(new BoxGeometry(0.4, d.h + 0.1, d.w + 0.2), new MeshBasicMaterial({ visible: false }));
-  famDoorHit.position.set(d.x - 0.2, (d.h + 0.1) / 2, d.z);
+  famDoorHit = new Mesh(new BoxGeometry(d.w + 0.2, d.h + 0.1, 0.4), new MeshBasicMaterial({ visible: false }));
+  famDoorHit.position.set(d.x, (d.h + 0.1) / 2, d.z - 0.2);
   famDoorHit.userData.station = "familydoor";
   scene.add(famDoorHit);
 }
@@ -57120,26 +57121,10 @@ function throughFamilyDoor() {
 }
 function familyButton() {
   const bar = document.querySelector(".stations");
-  if (!bar) return;
-  let b = bar.querySelector('[data-go="family"]');
-  const fd = familyData(), on = fd.on && fd.shelves.length > 0;
-  if (!on && where === "family") go(home());
-  if (!on) {
-    if (b) b.remove();
-    return;
-  }
-  if (b) return;
-  b = document.createElement("button");
-  b.type = "button";
-  b.dataset.go = "family";
-  b.textContent = "Family";
-  stationIcon(b);
-  b.addEventListener("click", () => {
-    putBack();
-    go("family");
-    kick();
-  });
-  bar.appendChild(b);
+  const b = bar && bar.querySelector('[data-go="family"]');
+  if (b) b.remove();
+  const fd = familyData();
+  if (!(fd.on && fd.shelves.length) && where === "family") go(home());
 }
 if ($("light")) $("light").addEventListener("click", () => {
   mode = mode === "day" ? "night" : "day";
@@ -57615,6 +57600,13 @@ var pinSig = "";
 function pinList() {
   if (where === "family") return world && world.fam ? world.fam.cases.map((c, i) => ["fam" + i, c.name, c.pin]) : [];
   const out = [...BASE_PINS];
+  {
+    const fd = familyData();
+    if (fd.on && fd.shelves.length) {
+      const fdz = world && world.shell && world.shell.famDoor ? world.shell.famDoor.z : 3.6;
+      out.push(["family", "Family", [2.05, 2.35, fdz - 0.15]]);
+    }
+  }
   if (HOST && !lib.books.length) out[0] = ["invite", "Your first book goes here", BASE_PINS[0][2]];
   if (world && world.display) out.push(["display", "Favorites", world.display.pin]);
   if (world && world.portraits) out.push(["authors", "Authors", world.portraits.pin]);

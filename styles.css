@@ -2245,7 +2245,9 @@ dialog.reports { width: min(680px, calc(100vw - 20px)); max-height: 86vh; overfl
 .menu-note { margin: 2px 12px 6px; font-size: .8rem; line-height: 1.35; color: var(--ink-soft, #6b5a48); }
 
 /* ---------- your household ---------- */
-dialog.household { width: min(460px, calc(100vw - 20px)); }
+dialog.household { width: min(460px, calc(100vw - 20px)); padding: 22px 22px 18px; box-sizing: border-box; }
+.household .linkbtn { color: #8a2a1a; font-weight: 600; }
+.household .actions { display: flex; gap: 8px; margin-top: 10px; }
 .household h2 { margin-bottom: 4px; }
 .hh-lede { margin: 0 0 14px; color: var(--ink-soft); line-height: 1.45; }
 .hh-form { margin: 12px 0; }
@@ -2265,3 +2267,29 @@ dialog.household { width: min(460px, calc(100vw - 20px)); }
 .hh-invite-btn { width: 100%; justify-content: center; margin-bottom: 8px; }
 .hh-msg { min-height: 1.2em; color: #8a2a1a; font-size: .92rem; }
 .hh-leave { margin-right: auto; }
+
+/* ---------- the ••• menu: five rows, two sub-panels (Dec 2026) ---------- */
+.more .menu { min-width: 300px; max-width: calc(100vw - 24px); border-radius: 16px; padding: 10px; }
+.menu-main, .menu-sub { display: flex; flex-direction: column; gap: 4px; }
+.menu-main[hidden], .menu-sub[hidden] { display: none; }
+.menu-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 4px; border-radius: 12px; background: rgba(42,30,22,.08); }
+.menu .menu-views button { text-align: center; min-height: 40px; padding: 0 6px; border-radius: 9px; font-size: .98rem; }
+.menu .menu-views button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+.menu .menu-row, .menu .menu-patron { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: 12px; }
+.menu .menu-row > span, .menu .menu-patron > span:not(.menu-seal) { flex: 1; min-width: 0; }
+.menu .menu-row b, .menu .menu-patron b { display: block; font-size: 1.02rem; }
+.menu .menu-row small, .menu .menu-patron small { display: block; font-size: .82rem; color: var(--ink-soft); line-height: 1.3; }
+.menu .chev { flex: 0 0 16px; width: 16px; height: 16px; color: var(--ink-soft); }
+.menu .menu-patron { background: linear-gradient(180deg, #3a2414, #24160c); color: #f6ead0; margin: 2px 0 4px; }
+.menu .menu-patron:hover { background: linear-gradient(180deg, #452b18, #2c1b0e); }
+.menu .menu-patron b { font-family: var(--serif); font-weight: 400; font-size: 1.15rem; }
+.menu .menu-patron small { color: rgba(244,231,200,.75); }
+.menu .menu-patron .chev { color: #e6c27a; }
+.menu-seal { flex: 0 0 38px; width: 38px; height: 38px; background: url(tex/seal.svg) center / contain no-repeat; }
+.menu .menu-back { display: flex; align-items: center; gap: 6px; width: auto; align-self: flex-start; min-height: 40px; padding: 0 10px 0 6px; color: var(--ink-soft); font-weight: 600; }
+.menu .menu-back svg { width: 18px; height: 18px; }
+.menu-title { margin: 2px 12px 6px; font: 400 1.25rem var(--serif); }
+.menu-label { margin: 10px 12px 2px; font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+.menu-sub > button { min-height: 44px; }
+html.room-mode .not-room { display: none !important; }
+html.room-mode .more .menu { max-height: calc(100dvh - 190px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }

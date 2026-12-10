@@ -3275,7 +3275,7 @@ function tap(px, py) {
     if (kindOf(first.object.userData) === 'shelf' && station !== 'shelf' && world.books.page !== 0 && !first.object.userData.book) { world.books.showPage(0); shelfTools(); }
     const st = kindOf(first.object.userData);
     // the door to the family parlour: through it, or (no household yet) start or join one
-    if (st === 'familydoor') { if (pulled) putBack(); return throughFamilyDoor(); }
+    if (st === 'familydoor') { if (isOut) return; if (pulled) putBack(); return throughFamilyDoor(); }
     // the invisible tap areas are generous; prefer the exact thing under your finger
     const exact = hits.find((h) => { const u = h.object.userData; return (u.book || u.tome || u.deskBook) && kindOf(u) === st && h.distance < first.distance + 0.8; });
     if (station !== st) return go(st);
@@ -4394,8 +4394,8 @@ let famDoorHit = null;
 function placeFamilyDoor() {
   if (famDoorHit) { scene.remove(famDoorHit); famDoorHit.geometry.dispose(); famDoorHit = null; }
   const d = world && world.shell && world.shell.famDoor; if (!d) return;
-  famDoorHit = new THREE.Mesh(new THREE.BoxGeometry(0.4, d.h + 0.1, d.w + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
-  famDoorHit.position.set(d.x - 0.2, (d.h + 0.1) / 2, d.z); famDoorHit.userData.station = 'familydoor';
+  famDoorHit = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.2, d.h + 0.1, 0.4), new THREE.MeshBasicMaterial({ visible: false }));
+  famDoorHit.position.set(d.x, (d.h + 0.1) / 2, d.z - 0.2); famDoorHit.userData.station = 'familydoor';
   scene.add(famDoorHit);
 }
 function throughFamilyDoor() {
@@ -4405,18 +4405,13 @@ function throughFamilyDoor() {
   if (HOST && HOST.openHousehold) HOST.openHousehold();
   else openCard(`<div class="eyebrow">The family parlour</div><h2>A room for your household</h2><div class="meta">Start a household and invite your family: each person’s bookcase stands in here.</div>`, 'family');
 }
-// the Family button: for family accounts, beside the others
+// (the family parlour is reached through its door in the room, not a button on the crowded bar:
+// this only tidies away the old button, and leaves the parlour if the household is gone)
 function familyButton() {
-  const bar = document.querySelector('.stations'); if (!bar) return;
-  let b = bar.querySelector('[data-go="family"]');
-  // only once someone else in the family has shelves to show (a family invite on its own isn't enough)
-  const fd = familyData(), on = fd.on && fd.shelves.length > 0;
-  if (!on && where === 'family') go(home());
-  if (!on) { if (b) b.remove(); return; }
-  if (b) return;
-  b = document.createElement('button'); b.type = 'button'; b.dataset.go = 'family'; b.textContent = 'Family'; stationIcon(b);
-  b.addEventListener('click', () => { putBack(); go('family'); kick(); });
-  bar.appendChild(b);
+  const bar = document.querySelector('.stations');
+  const b = bar && bar.querySelector('[data-go="family"]'); if (b) b.remove();
+  const fd = familyData();
+  if (!(fd.on && fd.shelves.length) && where === 'family') go(home());
 }
 if ($('light')) $('light').addEventListener('click', () => { mode = mode === 'day' ? 'night' : 'day'; world.applyLook(); kick(); });
 addEventListener('keydown', (e) => {
@@ -4765,6 +4760,8 @@ let PINS = BASE_PINS, pinSig = '';
 function pinList() {
   if (where === 'family') return world && world.fam ? world.fam.cases.map((c, i) => ['fam' + i, c.name, c.pin]) : [];
   const out = [...BASE_PINS];
+  // the family parlour's door is in the wall that lifts away: a pin where it stands
+  { const fd = familyData(); if (fd.on && fd.shelves.length) { const fdz = world && world.shell && world.shell.famDoor ? world.shell.famDoor.z : 3.6; out.push(['family', 'Family', [2.05, 2.35, fdz - 0.15]]); } }
   // an empty library: the shelf pin becomes the place your first book goes
   if (HOST && !lib.books.length) out[0] = ['invite', 'Your first book goes here', BASE_PINS[0][2]];
   if (world && world.display) out.push(['display', 'Favorites', world.display.pin]);

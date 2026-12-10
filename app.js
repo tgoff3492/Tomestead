@@ -3387,8 +3387,28 @@
     $('#wrappedBtn').addEventListener('click', () => { more.open = false; const ys = wrapped.years(); if (ys.length) wrapped.open(ys[0]); });
     $('#lifeBtn').addEventListener('click', () => { more.open = false; openLife(); });
     // over the room, the view switch lives in this menu
-    $('#viewClassicBtn').addEventListener('click', () => { more.open = false; prefs.view = 'shelf'; savePrefs(); render(); });
-    $('#viewListBtn').addEventListener('click', () => { more.open = false; prefs.view = 'list'; savePrefs(); render(); });
+    // ••• menu: the view switch, and the two sub-panels (Your reading, Settings and help)
+    document.querySelectorAll('[data-view-pick]').forEach((b) => b.addEventListener('click', () => {
+      more.open = false;
+      const v = b.dataset.viewPick;
+      if (v === 'room') { const t = $('#tab-room'); if (t) t.click(); else { prefs.view = 'room'; savePrefs(); render(); } return; }
+      prefs.view = v; savePrefs(); render();
+    }));
+    const menuPanel = (name, quiet) => {
+      $('.menu-main').hidden = !!name;
+      document.querySelectorAll('.menu-sub').forEach((p) => { p.hidden = p.dataset.sub !== name; });
+      const first = name ? document.querySelector(`.menu-sub[data-sub="${name}"] [data-sub-back]`) : document.querySelector(`[data-sub-open]`);
+      if (first && !quiet) first.focus({ preventScroll: true });
+    };
+    document.querySelectorAll('[data-sub-open]').forEach((b) => b.addEventListener('click', () => menuPanel(b.dataset.subOpen)));
+    document.querySelectorAll('[data-sub-back]').forEach((b) => b.addEventListener('click', () => menuPanel(null)));
+    more.addEventListener('toggle', () => {
+      if (!more.open) { menuPanel(null, true); return; }
+      const v = viewNow();
+      document.querySelectorAll('[data-view-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewPick === v)));
+    });
+    $('#householdBtn').addEventListener('click', () => { more.open = false; openHousehold(); });
+    $('#patronBtn').addEventListener('click', () => { more.open = false; if (window.TomesteadPatron) window.TomesteadPatron.open(); });
     $('#tagsBtn').addEventListener('click', () => { more.open = false; openTags(); });
     $('#csvBtn').addEventListener('click', () => { more.open = false; openImport(); });
     $('#yrDone').addEventListener('click', () => { history.pushState(null, '', location.pathname + location.search); render(); window.scrollTo(0, 0); });
@@ -3905,7 +3925,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261210112106';
+  const ROOM_SRC = './room/room.js?v=20261210113900';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {
