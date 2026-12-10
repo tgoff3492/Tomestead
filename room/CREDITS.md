@@ -92,3 +92,6 @@ Poly Haven models, CC0, prepared with tools/trinkets-prep.mjs into models/trinke
 The dragon egg, rose under glass, skeleton key, orrery, quill and inkwell, globe, hourglass, wax seal,
 doorstop tome, well-loved copy, glass ornament, the book nooks, the Christmas tree, garland and stockings
 are made in code for Tomestead (room/src/keeps.js).
+
+## Knight armour pack
+`models/armour.glb` (a suit of plate), `models/banner.glb` (a lion banner) and the pieces in `models/later/` (a black knight's suit, a headless suit, a great helm, gauntlets, a shield, a cross banner, a dagger, a spur) come from the knight armour pack TJ supplied on 10 Dec 2026 (shrunk with gltf-transform: meshopt, WebP textures at 1024 px). Confirm the pack's licence covers use in the app before release.

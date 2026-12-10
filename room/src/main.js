@@ -14,7 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
-import { KEEP3D, suitOfArmour, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, doorWreath, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
+import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, doorWreath, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
 // through window.TomesteadRoomHost; on its own (the lab page) it reads the browser's saved library.
@@ -415,23 +415,24 @@ function placeFurniture(MOD, M) {
     // the cup and its saucer sit apart in the source file: stack them
     MOD.teacup.updateMatrixWorld(true);
     for (const o of [...MOD.teacup.children]) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); o.position.x -= c.x; o.position.z -= c.z; }
-    placeModel(MOD.teacup, 2.45, 0.762, -2.27, 2.2, 1);   // (front left of the lamp, well on the table)
-    steam = buildSteam(); steam.position.set(2.45, 0.83, -2.27); scene.add(steam);
+    placeModel(MOD.teacup, 2.49, 0.762, -2.29, 2.2, 1);   // (front left of the lamp, well on the table)
+    steam = buildSteam(); steam.position.set(2.49, 0.83, -2.29); scene.add(steam);
   }
-  placeModel(MOD.sidetable, 2.55, 0, -2.38, 0, 1);
+  // (widened a little, so the lamp and a cup and saucer both sit well on its top)
+  if (placeModel(MOD.sidetable, 2.55, 0, -2.38, 0, 1)) MOD.sidetable.scale.set(1.45, 1, 1.45);
   if (placeModel(MOD.painting, 1.85, 1.78, -2.69, 0, 1.6, { cast: false })) {
     // its canvas gets its own material, so a different painting can hang here
     MOD.painting.traverse((o) => { if (o.isMesh && /canvas/.test(o.material.name)) { o.material = o.material.clone(); canvasMats.nook = o.material; o.material.userData.key = 'pastoral'; } });
   }
   let oilGlow = null, flameMats = [], shadeMat = null;
   if (MOD.oillamp) {
-    placeModel(MOD.oillamp, 2.61, 0.761, -2.44, 0.4, 0.9);
+    placeModel(MOD.oillamp, 2.6, 0.761, -2.46, 0.4, 0.9);
     MOD.oillamp.traverse((o) => { if (!o.isMesh) return; if (/flame/.test(o.material.name)) flameMats.push(o.material); if (/glass/.test(o.material.name)) o.visible = false; });
     oilGlow = new THREE.PointLight('#ffae55', 0, 3.4, 2); oilGlow.position.set(2.58, 1.2, -2.38); scene.add(oilGlow);
     // a pleated linen shade over the chimney
     shadeMat = std({ map: canvasTex(shadeTex(), { repeat: false }), roughness: 0.9, side: THREE.DoubleSide, emissive: '#ffb86b', emissiveIntensity: 0 });
     const shade = mesh(new THREE.CylinderGeometry(0.075, 0.165, 0.17, 40, 1, true), shadeMat, scene, { cast: true, recv: false });
-    shade.position.set(2.61, 0.761 + 0.72 * 0.62, -2.44);
+    shade.position.set(2.6, 0.761 + 0.72 * 0.62, -2.46);
     for (const [y, r] of [[0.085, 0.075], [-0.085, 0.165]]) { const rim = mesh(new THREE.TorusGeometry(r, 0.004, 6, 40).rotateX(Math.PI / 2), M.brass, scene, { cast: false }); rim.position.copy(shade.position).add(new THREE.Vector3(0, y, 0)); }
   }
   // the grandfather clock and the big plant in the back-left corner
@@ -3332,7 +3333,7 @@ function tap(px, py) {
   ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const hits = ray.intersectObjects(scene.children, true);
-  const kindOf = (u) => (u.book || u.keep || u.nook ? 'shelf' : u.tome ? 'tome' : u.deskBook ? 'desk' : u.trophy ? 'hearth' : u.fav ? 'display' : u.author ? 'authors' : u.cart ? 'cart' : u.station || null);
+  const kindOf = (u) => (u.floorKeep ? 'floorkeep' : u.book || u.keep || u.nook ? 'shelf' : u.tome ? 'tome' : u.deskBook ? 'desk' : u.trophy ? 'hearth' : u.fav ? 'display' : u.author ? 'authors' : u.cart ? 'cart' : u.station || null);
   const first = hits.find((h) => kindOf(h.object.userData));
   if (first && first.object.userData.cart) { if (pulled) putBack(); return cartCard(); }
   if (first) {
@@ -3346,6 +3347,8 @@ function tap(px, py) {
     const st = kindOf(first.object.userData);
     // the door to the family parlour: through it, or (no household yet) start or join one
     if (st === 'familydoor') { if (isOut) return; if (pulled) putBack(); return throughFamilyDoor(); }
+    // a floor piece (the suit of armour): its brass plaque
+    if (st === 'floorkeep') { if (isOut) return; if (pulled) putBack(); return keepCard(first.object.userData.floorKeep); }
     // the invisible tap areas are generous; prefer the exact thing under your finger
     const exact = hits.find((h) => { const u = h.object.userData; return (u.book || u.tome || u.deskBook) && kindOf(u) === st && h.distance < first.distance + 0.8; });
     if (station !== st) return go(st);
@@ -4528,14 +4531,28 @@ function applyEarned() {
 }
 // the big floor pieces (keepsakes.js kind 'floor'), in the rooms with space for them: the suit of
 // armour stands to the right of the tall front doors, facing in
-let floorG = null;
+let floorG = null, floorTok = 0;
+const floorModels = {};
+const loadFloor = (n) => (floorModels[n] ||= loadModel(n));
 function buildFloorNow() {
-  if (floorG) { scene.remove(floorG); floorG.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); floorG = null; }
+  const tok = ++floorTok;
+  if (floorG) { scene.remove(floorG); floorG = null; }
   if (world.shell.tier === 'study') return;
   const off = keepsOff();
   if (!(lib.keeps && lib.keeps.armour) || off.has('armour')) return;
-  floorG = new THREE.Group(); floorG.userData.dyn = true; scene.add(floorG);
-  const a = suitOfArmour(); a.position.set(-1.7, 0, world.shell.dims.zF - 0.5); a.rotation.y = Math.PI; floorG.add(a);
+  // a scanned suit of plate (models/armour.glb) on an oak plinth, and a lion banner hung on the wall behind
+  Promise.all([loadFloor('armour'), loadFloor('banner')]).then(([arm, ban]) => {
+    if (tok !== floorTok || !world || !arm) return;
+    const zF = world.shell.dims.zF, x = -1.7, z = zF - 0.55;
+    floorG = new THREE.Group(); floorG.userData.dyn = true; scene.add(floorG);
+    const fit = (src, h) => { const o = src.clone(true); const bb = new THREE.Box3().setFromObject(o), sz = bb.getSize(new THREE.Vector3()); const k = h / sz.y; o.scale.setScalar(k); o.position.set(-(bb.min.x + sz.x / 2) * k, -bb.min.y * k, -(bb.min.z + sz.z / 2) * k); const w = new THREE.Group(); w.add(o); return w; };
+    const plinth = new THREE.Group(); plinth.position.set(x, 0, z); floorG.add(plinth);
+    const WM = world.M; box(0.7, 0.08, 0.56, WM.caseDark, 0, 0.04, 0, plinth); box(0.64, 0.035, 0.5, WM.caseShelf, 0, 0.0975, 0, plinth);
+    const a = fit(arm, 1.8); a.position.set(x, 0.115, z); a.rotation.y = Math.PI; floorG.add(a);
+    if (ban) { const b = fit(ban, 1.35); b.position.set(x, 1.45, zF - 0.06); b.rotation.y = Math.PI; floorG.add(b); }
+    floorG.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.floorKeep = 'armour'; if (o.material) o.material.envMapIntensity = 1.8; } });
+    renderer.shadowMap.needsUpdate = true; kick();
+  });
 }
 function buildDisplayNow() {
   if (world.display) { world.display.dispose(); world.display = null; }
