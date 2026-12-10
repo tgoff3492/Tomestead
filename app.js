@@ -3478,7 +3478,7 @@
     $('#iosTipClose').addEventListener('click', () => { $('#iosTip').hidden = true; prefs.iosTipDismissed = true; savePrefs(); });
 
     // customize page
-    window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+    window.addEventListener('hashchange', () => { if (/^#join=/.test(location.hash)) { joinFromLink(); return; } render(); window.scrollTo(0, 0); });
     window.addEventListener('resize', () => { if (document.documentElement.classList.contains('cz-on')) czLayout(); });
     // the family paintings arrived or were opened: show them in Customize and hang them in the room
     window.addEventListener('tomestead:family', () => { if (onCustomize()) renderCustomize(); roomRefresh(); });
@@ -3853,6 +3853,7 @@
     return el;
   }
   window.TomesteadRoomHost = {
+    openHousehold: () => openHousehold(),
     letter: () => (letters && !Sync.gated ? letters.pending() : null),
     openLetter: () => { if (letters) letters.open(); },
     data: () => ({ books, theme: prefs.theme, trophies: prefs.trophies, earned: prefs.earned || {}, keeps: prefs.keeps || {}, showcase: showcaseIds(), showcaseChosen: chosenShowcase() }),
@@ -3904,7 +3905,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261209170744';
+  const ROOM_SRC = './room/room.js?v=20261210112106';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {
@@ -3981,6 +3982,111 @@
     addBook: (p) => openEditor(null, null, p),
     wantBook: (p) => addWant(p),
   });
+
+  // ---------- your household (sync.js → households): a private family group ----------
+  // Start one, invite people (a code, or a link that opens Tomestead with it), see who's in it, leave;
+  // the owner can rename it and remove people. Opened from the family room, its door, and
+  // ••• → Settings and help.
+  const JOIN_URL = 'https://tgoff3492.github.io/Tomestead/#join=';
+  let hhEl = null, hhCode = '';
+  function hhDialog() {
+    if (hhEl) return hhEl;
+    hhEl = document.createElement('dialog');
+    hhEl.className = 'paper household'; hhEl.setAttribute('aria-labelledby', 'hhTitle');
+    document.body.appendChild(hhEl);
+    hhEl.addEventListener('click', hhClick);
+    hhEl.addEventListener('submit', hhSubmit);
+    window.addEventListener('tomestead:household', () => { if (hhEl.open) paintHousehold(); roomRefresh(); });
+    return hhEl;
+  }
+  function openHousehold(view) {
+    const d = hhDialog();
+    hhCode = '';
+    paintHousehold(view);
+    if (!d.open) d.showModal();
+  }
+  window.TomesteadHousehold = (v) => openHousehold(v);
+  function paintHousehold(view) {
+    const h = Sync.household ? Sync.household() : null;
+    if (!Sync.enabled || Sync.gated) {
+      hhEl.innerHTML = `<h2 id="hhTitle">Your household</h2><p class="hh-lede">Sign in to share a family room with the people you live with.</p><div class="actions"><button class="btn btn-ink" data-hh="close">Close</button></div>`;
+      return;
+    }
+    if (!h) {
+      hhEl.innerHTML = `<h2 id="hhTitle">Your household</h2>
+        <p class="hh-lede">A household is your family’s own room in Tomestead: each person’s bookcase side by side, and family paintings for the walls. Only the people in it can see it, and never your reviews or notes.</p>
+        <form class="hh-form" data-form="create">
+          <label for="hhName">Start one</label>
+          <div class="hh-row"><input id="hhName" maxlength="40" placeholder="The Goff family" autocomplete="off"><button class="btn btn-ink" type="submit">Start</button></div>
+        </form>
+        <form class="hh-form" data-form="join">
+          <label for="hhJoin">Or join one with an invite code</label>
+          <div class="hh-row"><input id="hhJoin" maxlength="12" placeholder="ABCD 2345" autocapitalize="characters" autocomplete="off" spellcheck="false" ${view && view.code ? `value="${esc(view.code)}"` : ''}><button class="btn btn-ghost" type="submit">Join</button></div>
+        </form>
+        <p class="hh-msg" role="status"></p>
+        <div class="actions"><button class="btn btn-ghost" data-hh="close">Close</button></div>`;
+      return;
+    }
+    const people = h.members.map((m) => ({ uid: m, name: (h.names && h.names[m]) || 'Someone', me: m === h.me, owner: m === (h.ownerUid || '') }));
+    hhEl.innerHTML = `<h2 id="hhTitle">${esc(h.name)}</h2>
+      <p class="hh-lede">Your household · ${people.length} ${people.length === 1 ? 'person' : 'people'}</p>
+      <ul class="hh-people">${people.map((p) => `<li><span class="hh-initial" aria-hidden="true">${esc(p.name.slice(0, 1).toUpperCase())}</span><span class="hh-who">${esc(p.name)}${p.me ? ' <small>(you)</small>' : ''}</span>${h.owner && !p.me ? `<button type="button" class="linkbtn" data-hh="remove" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}</ul>
+      ${hhCode ? `<div class="hh-invite"><p>Invite code, good for 14 days</p><p class="hh-code" aria-label="Invite code ${esc(hhCode.split('').join(' '))}">${esc(hhCode.slice(0, 4))} ${esc(hhCode.slice(4))}</p>
+        <p class="hh-note">They open Tomestead, then ••• → Settings and help → Your household → Join, and type the code. Or send them the link.</p>
+        <button type="button" class="btn btn-brass" data-hh="send">Send the invite</button></div>`
+      : `<button type="button" class="btn btn-brass hh-invite-btn" data-hh="invite">Invite someone</button>`}
+      ${h.owner ? `<form class="hh-form" data-form="rename"><label for="hhRename">Household name</label><div class="hh-row"><input id="hhRename" maxlength="40" value="${esc(h.name)}"><button class="btn btn-ghost" type="submit">Save</button></div></form>` : ''}
+      <p class="hh-msg" role="status"></p>
+      <div class="actions"><button class="btn btn-ghost hh-leave" data-hh="leave">Leave household</button><button class="btn btn-ink" data-hh="close">Done</button></div>`;
+  }
+  const hhSay = (t) => { const m = hhEl.querySelector('.hh-msg'); if (m) m.textContent = t; };
+  async function hhSubmit(e) {
+    e.preventDefault();
+    const f = e.target.closest('form'); if (!f) return;
+    const btn = f.querySelector('button[type="submit"]'); if (btn) btn.disabled = true;
+    try {
+      if (f.dataset.form === 'create') { await Sync.createHousehold($('#hhName').value); nativeHaptic('success'); toast('Your household is ready. Invite your family next.'); }
+      else if (f.dataset.form === 'join') {
+        const code = $('#hhJoin').value;
+        const inv = await Sync.lookInvite(code);
+        if (!inv) { hhSay('That invite code wasn’t found. Check it and try again.'); return; }
+        if (inv.expired) { hhSay('That invite has expired. Ask for a new one.'); return; }
+        await Sync.joinHousehold(code); nativeHaptic('success'); toast(`Welcome to ${inv.name}.`);
+      } else if (f.dataset.form === 'rename') { await Sync.renameHousehold($('#hhRename').value); toast('Renamed.'); }
+      paintHousehold();
+    } catch (err) { console.warn('Tomestead: household', err); hhSay((err && err.message && !/permission|internal/i.test(err.message)) ? err.message : 'That didn’t work just now. Check your connection and try again.'); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  async function hhClick(e) {
+    const b = e.target.closest('[data-hh]'); if (!b) { if (e.target === hhEl) hhEl.close(); return; }
+    const a = b.dataset.hh;
+    try {
+      if (a === 'close') hhEl.close();
+      else if (a === 'invite') { b.disabled = true; hhCode = await Sync.inviteCode(); paintHousehold(); }
+      else if (a === 'send') {
+        const h = Sync.household(), text = `Join ${h.name} on Tomestead, our family reading room. Invite code: ${hhCode}`;
+        if (NATIVE.on && NATIVE.shareText) await NATIVE.shareText(text, JOIN_URL + hhCode, 'Join our household');
+        else if (navigator.share) await navigator.share({ title: 'Join our household', text, url: JOIN_URL + hhCode }).catch(() => {});
+        else { await navigator.clipboard.writeText(`${text}\n${JOIN_URL}${hhCode}`).catch(() => {}); toast('Invite copied. Paste it into a message.'); }
+      } else if (a === 'remove') {
+        if (!confirm(`Remove ${b.dataset.name} from the household? Their bookcase leaves the family room.`)) return;
+        await Sync.removeMember(b.dataset.uid); toast(`${b.dataset.name} was removed.`); paintHousehold();
+      } else if (a === 'leave') {
+        const h = Sync.household();
+        if (!confirm(h.members.length <= 1 ? 'Leave and close this household? Its family paintings are taken down.' : `Leave ${h.name}? Your bookcase leaves their family room.`)) return;
+        await Sync.leaveHousehold(); toast('You’ve left the household.'); paintHousehold();
+      }
+    } catch (err) { console.warn('Tomestead: household', err); hhSay('That didn’t work just now. Check your connection and try again.'); b.disabled = false; }
+  }
+  // a link with #join=CODE: offer to join (after sign-in)
+  function joinFromLink() {
+    const m = /^#join=([A-Za-z0-9]{6,12})$/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const go = () => openHousehold({ code: m[1].toUpperCase() });
+    if (Sync.signedIn && Sync.signedIn()) go(); else { let n = 0; const t = setInterval(() => { if ((Sync.signedIn && Sync.signedIn()) || ++n > 60) { clearInterval(t); if (Sync.signedIn && Sync.signedIn()) go(); } }, 1000); }
+  }
+
   // ---------- reports: the week's errors and feedback, for whoever runs Tomestead ----------
   window.addEventListener('tomestead:admin', () => { const b = $('#reportsBtn'); if (b) b.hidden = false; });
   if (Sync.isAdmin && Sync.isAdmin()) $('#reportsBtn').hidden = false;
@@ -4128,6 +4234,7 @@
   if (!Sync.gated) memories.maybeShow();
   if (NATIVE.on) setTimeout(pushWidget, 2500);
   setTimeout(maybeEvening, 6000);
+  joinFromLink();
   // offline: a quiet note that everything is still being kept on this device, then a word when it's synced
   let offEl = null, wasOff = false;
   function paintOffline() {

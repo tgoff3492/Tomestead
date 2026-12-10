@@ -1059,7 +1059,7 @@
     uploadCover,
     removeCover,
     isFamily: () => !!user && family,
-    household: () => (user && household ? { ...household, me: user.uid, owner: household.owner === user.uid } : null),
+    household: () => (user && household ? { ...household, me: user.uid, ownerUid: household.owner, owner: household.owner === user.uid } : null),
     createHousehold, inviteCode, lookInvite, joinHousehold, leaveHousehold, removeMember, renameHousehold,
     familyPaintings: () => famList,
     familyShelves: () => famShelves,

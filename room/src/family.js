@@ -2,8 +2,11 @@
    family member's shelves stand: two bookcases along each side wall, a hearth on the back wall with
    a family painting over it, two armchairs on a round rug. The shelves come from each family reader's
    shared summary (sync.js → familyShelves): titles, authors, stars and status, never reviews.
-   More than four readers: ‹ › turns to the next four. */
-export function buildFamilyRoom(K, shelves, page = 0) {
+   More than four readers: ‹ › turns to the next four.
+   Each case is sized to its reader's library (a short one for a few books, up to five shelves), what
+   they're reading now stands face out at the top beside their display picks, and books you've both
+   read carry a small brass ribbon. */
+export function buildFamilyRoom(K, shelves, page = 0, mine = new Set()) {
   const { THREE, M, mats, MOD } = K;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#120c08');
@@ -15,7 +18,7 @@ export function buildFamilyRoom(K, shelves, page = 0) {
 
   // ---- the room: a sage damask wallpaper over panelling, oak boards, a beamed ceiling
   const floor = mesh(new THREE.PlaneGeometry(XW * 2, ZD * 2).rotateX(-Math.PI / 2), mats.floor, G, { cast: false }); K.worldUV(floor.geometry);
-  const paper = K.std({ map: K.canvasTex(damaskTex(K), { repeat: true }), roughness: 0.85 }); paper.map.repeat.set(1 / 0.55, 1 / 0.55);
+  const paper = K.std({ map: K.canvasTex(trellisTex(K), { repeat: true }), roughness: 0.88 }); paper.map.repeat.set(1 / 0.24, 1 / 0.24);
   // walls (world-scale texture coordinates, so the pattern is the same size everywhere)
   box(XW * 2, H, 0.02, paper, 0, H / 2, -ZD - 0.01, G, { cast: false });
   box(XW * 2, H, 0.02, paper, 0, H / 2, ZD + 0.01, G, { cast: false });
@@ -35,6 +38,7 @@ export function buildFamilyRoom(K, shelves, page = 0) {
   box(0.78, 0.68, 0.05, M.dark, 0, 0.34, hz + 0.27);
   const ember = K.std({ color: '#2a0f05', emissive: '#ff7a2a', emissiveIntensity: 0.5, roughness: 0.9 });
   box(0.6, 0.06, 0.12, ember, 0, 0.08, hz + 0.25);
+  const fireFx = K.smallFire ? K.smallFire(G, [0, 0.09, hz + 0.33], 0) : null;
   box(1.6, 0.06, 0.38, M.trim, 0, 1.08, hz + 0.19);
   box(1.6, 0.04, 0.6, M.slate, 0, 0.02, hz + 0.4);
   if (MOD.candlestick) for (const sx of [-1, 1]) { const c = MOD.candlestick.clone(true); c.position.set(sx * 0.62, 1.11, hz + 0.18); G.add(c); }
@@ -46,20 +50,31 @@ export function buildFamilyRoom(K, shelves, page = 0) {
   K.paintingImage().then((img) => { if (!img) return; canvasMat.map = K.canvasTex(img, { repeat: false }); canvasMat.color.set('#ffffff'); canvasMat.needsUpdate = true; K.kick(); });
 
   // ---- a round rug, two armchairs and a footstool facing the fire
-  const rug = mesh(new THREE.CircleGeometry(1.15, 64).rotateX(-Math.PI / 2), K.std({ map: K.canvasTex(K.roundRugTex(), { repeat: false }), roughness: 0.95 }), G, { cast: false }); rug.position.set(0, 0.004, -0.2);
+  const rug = mesh(new THREE.PlaneGeometry(2.5, 1.75).rotateX(-Math.PI / 2), K.std({ map: K.rugMap || K.canvasTex(K.roundRugTex(), { repeat: false }), roughness: 0.95 }), G, { cast: false }); rug.position.set(0, 0.004, -0.75);
   const place = (src, x, z, ry, s = 1) => { if (!src) return; const o = src.clone(true); o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); G.add(o); };
-  place(MOD.armchair, -0.75, 0.55, Math.PI * 0.85);
-  place(MOD.armchair, 0.75, 0.55, -Math.PI * 0.85);
-  place(MOD.ottoman, 0, -0.45, 0, 0.7);
+  place(MOD.armchair, -0.62, -1.42, Math.PI * 0.86);
+  place(MOD.armchair, 0.62, -1.42, -Math.PI * 0.86);
+  // Christmas (Dec 1 – Jan 6): a garland on the mantel and a small tree in the front corner
+  if (K.season && K.season.xmas) {
+    if (K.season.garland) { const gl = K.season.garland({ x: 0, y: 1.14, z0: -0.78, z1: 0.78, swags: 3, drop: 0.09 }); gl.rotation.y = -Math.PI / 2; gl.position.z = hz + 0.36; G.add(gl); }
+    if (K.season.tree) { const tr = K.season.tree(1.3); tr.position.set(1.85, 0, 1.75); tr.rotation.y = -0.5; G.add(tr); }
+  }
   if (MOD.chandelier) { const c = MOD.chandelier.clone(true); c.position.set(0, H - 0.908 * 0.7, -0.1); c.scale.setScalar(0.7); G.add(c); }
 
   // ---- the bookcases: two per side wall, one per family reader
-  const SLOTS = [{ x: -XW, dir: 1, z: -0.95 }, { x: XW, dir: -1, z: -0.95 }, { x: -XW, dir: 1, z: 1.05 }, { x: XW, dir: -1, z: 1.05 }];
+  const SLOTS = [{ x: -XW, dir: 1, z: -0.5 }, { x: XW, dir: -1, z: -0.5 }, { x: -XW, dir: 1, z: 1.3 }, { x: XW, dir: -1, z: 1.3 }];
   const members = shelves.slice(page * 4, page * 4 + 4);
   const cases = [], spineMeshes = [];
-  const CW = 1.5, CH = 2.2, CD = 0.34, ROWS = 5;
+  const CW = 1.5, CD = 0.34, ROW_H = 0.4;
   members.forEach((mem, i) => {
     const s = SLOTS[i];
+    // how many shelves this reader needs (books are ~3 cm thick on average): 2 to 5
+    const order0 = { reading: 0, want: 1, read: 2, dnf: 3 };
+    const reading0 = mem.books.filter((b) => b.s === 'reading').slice(0, 2);
+    const shownN = Math.min(5, reading0.length + mem.books.filter((b) => b.x && b.s !== 'reading').length);
+    const spineRows = Math.ceil(Math.max(1, mem.books.length - shownN) * 0.031 / (CW - 0.16));
+    const ROWS = Math.max(2, Math.min(5, spineRows + (shownN ? 1 : 0)));
+    const CH = 0.2 + ROWS * ROW_H;
     const C = new THREE.Group(); G.add(C);
     C.position.set(s.x, 0, s.z); C.rotation.y = s.dir > 0 ? Math.PI / 2 : -Math.PI / 2;   // the case's +z faces into the room
     // frame
@@ -67,7 +82,7 @@ export function buildFamilyRoom(K, shelves, page = 0) {
     for (const sx of [-1, 1]) box(0.05, CH - 0.1, CD, M.caseSide, sx * (CW / 2 - 0.025), 0.1 + (CH - 0.1) / 2, CD / 2, C);
     box(CW - 0.1, CH - 0.1, 0.02, M.recessWood || M.recess, 0, 0.1 + (CH - 0.1) / 2, 0.075, C);   // in front of the panelling and chair rail
     box(CW + 0.08, 0.1, CD + 0.06, M.trim, 0, CH + 0.05, CD / 2 + 0.01, C);
-    const rowH = (CH - 0.2) / ROWS, rows = [];
+    const rowH = ROW_H, rows = [];
     for (let r = 0; r <= ROWS; r++) { const y = 0.1 + r * rowH; box(CW - 0.1, 0.025, CD - 0.02, M.caseShelf, 0, y, CD / 2, C); if (r < ROWS) rows.push(y + 0.0125); }
     // a brass plate with their name, and how many they've read
     const nRead = mem.books.filter((b) => b.s === 'read').length;
@@ -76,7 +91,7 @@ export function buildFamilyRoom(K, shelves, page = 0) {
     // their books: reading now, then to read, then read (newest first), as many as fit
     const order = { reading: 0, want: 1, read: 2, dnf: 3 };
     // their display case: the books they chose stand face out on the top shelf
-    const show = mem.books.filter((b) => b.x).sort((a, b) => a.x - b.x).slice(0, 5);
+    const show = [...reading0, ...mem.books.filter((b) => b.x && b.s !== 'reading').sort((a, b) => a.x - b.x)].slice(0, 5);
     show.forEach((b, k) => {
       const W = 0.15, Hc = 0.225, T = 0.026, gap = (CW - 0.2) / 5;
       const g = new THREE.Group(); C.add(g);
@@ -87,11 +102,16 @@ export function buildFamilyRoom(K, shelves, page = 0) {
       const m = K.mesh(new THREE.BoxGeometry(W, Hc, T), [pages, cloth, cloth, cloth, K.coverMaterial(pseudo, W / Hc), cloth], g);
       m.position.y = Hc / 2;
       m.userData = { famShow: b, member: mem.name, slot: i };
+      // reading now: a little red ribbon marker in front
+      if (b.s === 'reading') { const rb = box(0.018, 0.05, 0.004, K.std({ color: '#9b1d22', roughness: 0.6 }), W / 2 - 0.02, Hc - 0.03, T / 2 + 0.003, g); rb.userData = m.userData; }
       // a small brass stand behind it
       box(0.006, 0.16, 0.006, M.brass, 0, 0.08, -0.04, g).rotation.x = 0.3;
     });
     const showKeys = new Set(show.map((b) => b.t + '|' + b.a));
     const list = [...mem.books].filter((b) => b.s !== 'dnf' && !showKeys.has(b.t + '|' + b.a)).sort((a, b) => (order[a.s] - order[b.s]) || ((b.d || 0) - (a.d || 0)));
+    const key = (b) => String(b.t).trim().toLowerCase();
+    let both = 0;
+    for (const b of mem.books) if (b.s === 'read' && mine.has(key(b))) both++;
     const placed = [];
     let row = show.length ? ROWS - 2 : ROWS - 1, x = -CW / 2 + 0.07;
     for (const b of list) {
@@ -99,7 +119,7 @@ export function buildFamilyRoom(K, shelves, page = 0) {
       const t = (pages > 0 ? Math.min(60, Math.max(22, 18 + pages / 16)) : 24 + ((h0 >>> 5) % 26)) * 0.00082;
       const h = Math.min(rowH - 0.035, (176 + (h0 % 66)) * 0.00118), d = 0.15 + (h0 % 5) * 0.011;
       if (x + t > CW / 2 - 0.07) { row--; x = -CW / 2 + 0.07; if (row < 0) break; }
-      placed.push({ b, x: x + t / 2, y: rows[row] + h / 2, t, h, d });
+      placed.push({ b, x: x + t / 2, y: rows[row] + h / 2, t, h, d, both: b.s === 'read' && mine.has(key(b)) });
       x += t + 0.002;
     }
     const more = list.length - placed.length;
@@ -129,8 +149,27 @@ export function buildFamilyRoom(K, shelves, page = 0) {
     const hit = new THREE.Mesh(new THREE.BoxGeometry(CW, CH, CD), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, CH / 2, CD / 2); hit.userData.famCase = i; C.add(hit);
     // where the camera stands to read this case (in the room's own coordinates)
-    const t = new THREE.Vector3(s.x + s.dir * 0.1, 1.15, s.z), p = new THREE.Vector3(s.x + s.dir * 1.6, 1.4, s.z);
-    cases.push({ name: mem.name, more, count: list.length + show.length, show: show.length, station: { p: p.toArray(), t: t.toArray(), w: CW + 0.15, h: CH - 0.2, max: 2.6 }, pin: [s.x + s.dir * 0.2, CH + 0.28, s.z] });
+    // above the case: their initial in a gilt oval, on a dark velvet ground
+    {
+      const [mc, mx] = K.mkCanvas(256, 320);
+      const gr = mx.createRadialGradient(128, 140, 20, 128, 160, 180); gr.addColorStop(0, '#2f4a35'); gr.addColorStop(1, '#16241a');
+      mx.fillStyle = gr; mx.fillRect(0, 0, 256, 320);
+      mx.fillStyle = '#e2c27c'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
+      mx.font = '200px "IM Fell English", Georgia, serif'; mx.fillText(String(mem.name || '?').trim().charAt(0).toUpperCase() || '?', 128, 176);
+      mx.strokeStyle = 'rgba(226,194,124,.6)'; mx.lineWidth = 4; mx.beginPath(); mx.ellipse(128, 160, 104, 136, 0, 0, Math.PI * 2); mx.stroke();
+      const oy = CH + 0.62, ow = 0.36, oh = 0.46;
+      const shape = new THREE.Shape(); shape.absellipse(0, 0, ow / 2, oh / 2, 0, Math.PI * 2, false);
+      const og = new THREE.ShapeGeometry(shape, 40), pos = og.attributes.position, uv = og.attributes.uv;
+      for (let k = 0; k < pos.count; k++) uv.setXY(k, pos.getX(k) / ow + 0.5, pos.getY(k) / oh + 0.5);
+      const face = mesh(og, K.std({ map: K.canvasTex(mc, { repeat: false }), roughness: 0.8 }), C, { cast: false });
+      face.position.set(0, oy, 0.03);
+      const ring = mesh(new THREE.TorusGeometry(1, 0.06, 10, 48), M.gold, C); ring.scale.set(ow / 2 + 0.01, oh / 2 + 0.01, 0.4); ring.position.set(0, oy, 0.035);
+    }
+    const ty = Math.max(1.05, (CH + 1.0) / 2);
+    const t = new THREE.Vector3(s.x + s.dir * 0.1, ty, s.z), p = new THREE.Vector3(s.x + s.dir * 2.35, Math.max(1.35, ty + 0.15), s.z);
+    const now = mem.books.filter((b) => b.s === 'reading');
+    cases.push({ name: mem.name, more, count: list.length + show.length, show: show.length, both, reading: now.map((b) => ({ t: b.t, a: b.a, cv: b.cv, c: b.c })), read: nRead,
+      station: { p: p.toArray(), t: t.toArray(), w: CW + 0.45, h: CH + 0.95, max: 3.9 }, pin: [s.x + s.dir * 0.2, CH + 0.28, s.z] });
   });
   // an empty slot shows a bare case with a note
   for (let i = members.length; i < 4; i++) {
@@ -152,12 +191,14 @@ export function buildFamilyRoom(K, shelves, page = 0) {
   K.mergeGroup(G, []);
   return {
     scene, cases, spineMeshes, pages: Math.max(1, Math.ceil(shelves.length / 4)), page,
-    overview: { p: [0.6, 1.62, 2.05], t: [-0.15, 1.25, -1.6], w: 3.6, h: 2.1, max: 4.1 },
+    tick(t) { if (fireFx) fireFx.tick(t); },
+    overview: { p: [1.3, 1.6, 1.95], t: [-1.05, 1.15, -0.85], w: 3.8, h: 2.2, max: 4.2 },
     setLight(night) {
       scene.environmentIntensity = night ? 0.06 : 0.3;
       hemi.intensity = night ? 0.18 : 0.55; hemi.color.set(night ? '#5c5070' : '#ffe6c4');
       lamp.intensity = night ? 4.2 : 2.2; fire.intensity = night ? 2.4 : 1.1; fill.intensity = night ? 0.5 : 1.6; key.intensity = night ? 0.15 : 1.4;
       ember.emissiveIntensity = night ? 1.4 : 0.5;
+      if (fireFx) fireFx.setI(night ? 1.25 : 0.9);
     },
     dispose() {
       scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
@@ -191,6 +232,8 @@ function paintSpines(K, placed) {
     x.font = `${Math.round(13 * u)}px serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     for (let k = 0; k < stars; k++) x.fillText('★', cx + rw / 2, cy + 38 * u + k * 13 * u);
     if (p.b.s === 'reading') { x.fillStyle = '#9b1d22'; x.fillRect(cx + rw * 0.36, cy, rw * 0.28, 18 * u); x.fillStyle = gold; }
+    // read by you too: a brass ribbon down from the top
+    if (p.both) { x.fillStyle = '#d9b45e'; x.beginPath(); x.moveTo(cx + rw * 0.62, cy); x.lineTo(cx + rw * 0.86, cy); x.lineTo(cx + rw * 0.86, cy + 30 * u); x.lineTo(cx + rw * 0.74, cy + 24 * u); x.lineTo(cx + rw * 0.62, cy + 30 * u); x.closePath(); x.fill(); x.fillStyle = gold; }
     const top = cy + (stars ? 38 * u + stars * 13 * u + 6 * u : 40 * u), bottom = cy + art - 64 * u, len = bottom - top;
     x.save(); x.translate(cx + rw / 2, top + len / 2); x.rotate(Math.PI / 2);
     let fs = Math.min(26 * u, rw * 0.5); x.font = `${fs}px "IM Fell English", Georgia, serif`;
@@ -207,7 +250,22 @@ function paintSpines(K, placed) {
   });
   return { canvas: c, slots };
 }
-// a sage damask wallpaper
+// a fine trellis wallpaper: deep sage, a small gilt lattice with a quatrefoil at each crossing
+function trellisTex(K) {
+  const [c, x] = K.mkCanvas(256, 256);
+  const g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, '#5f6a4c'); g.addColorStop(1, '#58634a');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  // a faint paper grain
+  const r = K.rng(9); for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '30,36,22' : '200,190,150'},${0.04 + r() * 0.05})`; x.fillRect(r() * 256, r() * 256, 1, 1 + r() * 2); }
+  x.strokeStyle = 'rgba(214,190,130,.17)'; x.lineWidth = 2;
+  for (const [a, b] of [[[0, 0], [256, 256]], [[256, 0], [0, 256]], [[128, 0], [256, 128]], [[0, 128], [128, 256]], [[128, 0], [0, 128]], [[256, 128], [128, 256]]]) { x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }
+  x.fillStyle = 'rgba(214,190,130,.22)';
+  for (const [cx, cy] of [[0, 0], [256, 0], [0, 256], [256, 256], [128, 128], [128, 0], [0, 128], [256, 128], [128, 256]]) {
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; x.beginPath(); x.arc(cx + Math.cos(a) * 7, cy + Math.sin(a) * 7, 5.5, 0, Math.PI * 2); x.fill(); }
+  }
+  return c;
+}
+// (the old sage damask, no longer hung)
 function damaskTex(K) {
   const [c, x] = K.mkCanvas(256, 256);
   x.fillStyle = '#7d8a6a'; x.fillRect(0, 0, 256, 256);

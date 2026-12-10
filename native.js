@@ -105,5 +105,8 @@
     window.dispatchEvent(new CustomEvent('tomestead:open', { detail: place }));
   }));
 
-  window.TomesteadNative = { on, saveFile, googleReady, googleIdToken, appleCredential, haptic, canScan, scan, review, setWidget, live };
+  // share a little text (an invite) through the share sheet
+  const shareText = (text, url, title) => Share.share({ title: title || 'Tomestead', text, url }).then(() => true).catch(() => false);
+
+  window.TomesteadNative = { on, shareText, saveFile, googleReady, googleIdToken, appleCredential, haptic, canScan, scan, review, setWidget, live };
 })();

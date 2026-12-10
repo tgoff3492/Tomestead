@@ -2243,3 +2243,25 @@ dialog.reports { width: min(680px, calc(100vw - 20px)); max-height: 86vh; overfl
 .rep-msg { color: var(--ink-soft); }
 
 .menu-note { margin: 2px 12px 6px; font-size: .8rem; line-height: 1.35; color: var(--ink-soft, #6b5a48); }
+
+/* ---------- your household ---------- */
+dialog.household { width: min(460px, calc(100vw - 20px)); }
+.household h2 { margin-bottom: 4px; }
+.hh-lede { margin: 0 0 14px; color: var(--ink-soft); line-height: 1.45; }
+.hh-form { margin: 12px 0; }
+.hh-form label { display: block; margin-bottom: 6px; font-weight: 600; }
+.hh-row { display: flex; gap: 8px; }
+.hh-row input { flex: 1; min-width: 0; font: inherit; font-size: 1.05rem; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(42,30,22,.25); background: rgba(255,252,244,.7); }
+#hhJoin { text-transform: uppercase; letter-spacing: .12em; }
+.hh-people { list-style: none; margin: 0 0 14px; padding: 0; }
+.hh-people li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(42,30,22,.1); }
+.hh-initial { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 400 1.1rem var(--serif); color: #f6ead0; background: radial-gradient(circle at 38% 32%, #c4434b, #8e1820 62%, #5c0c12); }
+.hh-who { flex: 1; }
+.hh-who small { color: var(--ink-soft); }
+.hh-invite { margin: 6px 0 12px; padding: 14px; border-radius: 14px; text-align: center; background: rgba(42,30,22,.06); }
+.hh-invite p { margin: 0; }
+.hh-code { margin: 6px 0 !important; font: 400 2rem/1.1 var(--serif); letter-spacing: .14em; }
+.hh-note { margin: 4px 0 10px !important; font-size: .88rem; color: var(--ink-soft); }
+.hh-invite-btn { width: 100%; justify-content: center; margin-bottom: 8px; }
+.hh-msg { min-height: 1.2em; color: #8a2a1a; font-size: .92rem; }
+.hh-leave { margin-right: auto; }

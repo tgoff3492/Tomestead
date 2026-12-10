@@ -82,6 +82,32 @@ export function buildShell(K, tier) {
   box(6, 0.045, 0.06, M.trim, 0, 0.92, ZB + 0.03);
   box(0.06, 0.045, len, M.trim, -X + 0.03, 0.84, midZ);
   box(0.06, 0.045, len, M.trim, X - 0.03, 0.92, midZ, true);
+  // ---- the door to the family parlour, at the back of the right wall (every room size): a six-panel
+  // walnut door in a trim frame, a brass knob and a brass plate. Tapping it (main.js) walks you through.
+  const famDoor = { x: X, z: -1.7, w: 0.92, h: 2.08 };
+  {
+    const fx = X - 0.012, z = famDoor.z, DW = famDoor.w, DH = famDoor.h;
+    const walnut = K.std({ color: '#4a2c18', roughness: 0.55, map: M.caseDark.map || null });
+    const panelM = K.std({ color: '#3e2413', roughness: 0.6, map: M.caseDark.map || null });
+    const brass = K.std({ color: '#c9a25a', metalness: 0.85, roughness: 0.28 });
+    // frame (architrave) and a small cornice
+    box(0.07, DH + 0.1, 0.12, M.trim, fx - 0.03, (DH + 0.1) / 2, z - DW / 2 - 0.06, true);
+    box(0.07, DH + 0.1, 0.12, M.trim, fx - 0.03, (DH + 0.1) / 2, z + DW / 2 + 0.06, true);
+    box(0.09, 0.12, DW + 0.34, M.trim, fx - 0.04, DH + 0.12, z, true);
+    // the leaf, set a little into the wall, with six raised panels
+    box(0.05, DH, DW, walnut, fx - 0.03, DH / 2, z, true);
+    const cols = [-1, 1], rowsY = [[0.18, 0.62], [0.9, 1.3], [1.5, 1.95]];
+    for (const [y0, y1] of rowsY) for (const c of cols) {
+      box(0.02, y1 - y0, DW / 2 - 0.16, panelM, fx - 0.06, (y0 + y1) / 2, z + c * (DW / 4 - 0.01), true);
+      box(0.012, y1 - y0 - 0.06, DW / 2 - 0.22, walnut, fx - 0.072, (y0 + y1) / 2, z + c * (DW / 4 - 0.01), true);
+    }
+    // knob and escutcheon, on the front side
+    box(0.012, 0.13, 0.05, brass, fx - 0.06, 1.0, z + DW / 2 - 0.12, true);
+    const knob = mesh(new THREE.SphereGeometry(0.03, 20, 14), brass, true); knob.position.set(fx - 0.1, 1.02, z + DW / 2 - 0.12);
+    // the plate, at eye height
+    const plate = mesh(new THREE.PlaneGeometry(0.34, 0.07), K.std({ map: K.canvasTex(K.plateTex('Family parlour', 640, 128), { repeat: false }), roughness: 0.32, metalness: 0.65 }), true, { cast: false });
+    plate.position.set(fx - 0.062, 1.58, z); plate.rotation.y = -Math.PI / 2;
+  }
   if (big) { box(6, 0.82, 0.03, mats.panel, 0, 0.41, zF - 0.015, true); box(6, 0.045, 0.06, M.trim, 0, 0.84, zF - 0.03, true); }
   // the cottage's front wall: wainscot and chair rail either side of the front door, a painting
   let doorArt = null;
@@ -427,7 +453,7 @@ export function buildShell(K, tier) {
   K.mergeGroup(G, cut);
   for (const sub of cutaways) K.mergeGroup(sub, []);
   return {
-    group: G, cut, plinth, tier, cutaways, doorArt, slots: slots.sort((p, q) => p.order[0] - q.order[0] || p.order[1] - q.order[1] || p.order[2] - q.order[2]),
+    group: G, cut, plinth, tier, cutaways, doorArt, famDoor, slots: slots.sort((p, q) => p.order[0] - q.order[0] || p.order[1] - q.order[1] || p.order[2] - q.order[2]),
     dims: { x: X, zB: ZB, zF, H, top },
     setLight(L, night) {
       for (const { l, kind } of lights) l.intensity = kind === 'chand' ? L.chand * 1.25 : (night ? 0.5 : 3.2) * (tier === 'hall' ? 1.5 : 1);

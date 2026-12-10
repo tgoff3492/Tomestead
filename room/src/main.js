@@ -618,6 +618,9 @@ async function build() {
     box, mesh, mergeGroup, kick, coverMaterial, envMap: scene.environment, glowTex: canvasTex(glowTex(), { repeat: false }),
     mats: { floor: floorMat, wall: wallMat, panel: panelMat, sky: skyMat },
     paintingImage: familyPaintingImage,
+    rugMap: rugMaps.damask,
+    smallFire: (parent, pos, rotY) => smallFire(parent, pos, rotY),
+    get season() { const sn = seasonNow(); return { xmas: sn.holiday === 'holiday', garland, tree: christmasTree }; },
     loadImg: (src, cors) => new Promise((res) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; const t = setTimeout(() => res(null), 10000); i.onload = () => { clearTimeout(t); res(i.naturalWidth > 2 ? i : null); }; i.onerror = () => { clearTimeout(t); res(null); }; i.src = src; }),
   };
   let shell = buildShell(K, tierNow());
@@ -1891,6 +1894,34 @@ function cartCard() {
 }
 
 // ---------------------------------------------------------------- the desk
+// a smaller fire (the family parlour's hearth): the fireside's flame shader on five crossed planes
+function smallFire(parent, pos, rotY = 0) {
+  const uTime = { value: 0 }, uI = { value: 1 };
+  const mat = (seed) => new THREE.ShaderMaterial({
+    uniforms: { uTime, uI, uSeed: { value: seed } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform float uTime, uI, uSeed; varying vec2 vUv;` + NOISE + `
+      void main(){ vec2 uv = vUv; float t = uTime * (0.9 + uSeed * 0.07);
+        float sway = (fbm(vec2(uv.y * 1.6 - t * 0.9 + uSeed * 3.1, t * 0.35 + uSeed)) - 0.5) * 0.55 * uv.y;
+        float x = (uv.x - 0.5 + sway) * 2.0; float w = (1.0 - uv.y * 0.92) * 0.95 + 0.05;
+        float shape = 1.0 - smoothstep(0.15, 1.0, abs(x) / w);
+        float n = fbm(vec2(x * 1.4 + uSeed * 5.7, uv.y * 2.3 - t * 2.3)); float n2 = fbm(vec2(x * 3.6 - uSeed * 2.3, uv.y * 5.0 - t * 3.4));
+        float f = shape * (0.42 + n * 1.05 + n2 * 0.38) - uv.y * 0.95;
+        f = smoothstep(0.04, 0.72, clamp(f, 0.0, 1.0)) * smoothstep(0.0, 0.07, uv.y);
+        vec3 c = mix(vec3(0.5, 0.05, 0.0), vec3(1.0, 0.36, 0.04), smoothstep(0.04, 0.32, f));
+        c = mix(c, vec3(1.0, 0.72, 0.26), smoothstep(0.32, 0.68, f)); c = mix(c, vec3(1.0, 0.9, 0.7), smoothstep(0.82, 1.0, f));
+        gl_FragColor = vec4(c * f * uI * 0.85, f * uI * 0.9); }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const g = new THREE.Group(); g.position.set(...pos); g.rotation.y = rotY; parent.add(g);
+  for (const [ry, w, h, dx, seed] of [[0, 0.4, 0.46, 0, 1], [0.7, 0.28, 0.38, -0.13, 2], [-0.6, 0.3, 0.4, 0.13, 3], [1.25, 0.22, 0.34, 0.02, 4], [0.3, 0.2, 0.3, -0.22, 5]]) {
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), mat(seed));
+    f.rotation.y = ry; f.position.set(dx, 0, 0); f.renderOrder = 8; g.add(f);
+  }
+  const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(glowTex(), { repeat: false }), color: '#ff8a32', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 }));
+  heart.scale.set(0.6, 0.42, 1); heart.position.set(0, 0.12, 0.02); heart.renderOrder = 7; g.add(heart);
+  return { tick(t) { uTime.value = t; }, setI(v) { uI.value = v; } };
+}
 const NOISE = `
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
@@ -2965,6 +2996,7 @@ function arrived(name) {
   else if (name === 'display') displayCard();
   else if (name === 'authors') authorsCard();
   else if (name === 'family') familyCard();
+  else if (/^fam\d$/.test(name)) famPersonCard(Number(name.slice(3)));
   else if (name === 'paper') { peekNext = false; triviaCard(); } // the day's question opens in full
   else if (isHome(name)) { peekNext = false; if (!growIntro()) firstRun(); }
   peekNext = false;
@@ -3242,6 +3274,8 @@ function tap(px, py) {
     // the first bookcase, while the view was last on another one
     if (kindOf(first.object.userData) === 'shelf' && station !== 'shelf' && world.books.page !== 0 && !first.object.userData.book) { world.books.showPage(0); shelfTools(); }
     const st = kindOf(first.object.userData);
+    // the door to the family parlour: through it, or (no household yet) start or join one
+    if (st === 'familydoor') { if (pulled) putBack(); return throughFamilyDoor(); }
     // the invisible tap areas are generous; prefer the exact thing under your finger
     const exact = hits.find((h) => { const u = h.object.userData; return (u.book || u.tome || u.deskBook) && kindOf(u) === st && h.distance < first.distance + 0.8; });
     if (station !== st) return go(st);
@@ -3599,7 +3633,9 @@ $('card-body').addEventListener('click', (e) => {
     if (a === 'trivia-want' && Trivia) { const bk = Trivia.state().item.book; if (bk && HOST && HOST.wantBook) { HOST.wantBook({ title: bk.title, author: bk.author }); setTimeout(triviaCard, 50); } return; }
     if (a === 'step-in') { closeCard(); setHome('room'); go('room'); setTimeout(playArrival, 2600); return; }
     if (a === 'open-fav') { openOnDesk(act.dataset.id); return; }
-    if (a === 'fam-go') { go('fam' + act.dataset.i); return; }
+    if (a === 'fam-go') { closeCard(); go('fam' + act.dataset.i); return; }
+    if (a === 'fam-all') { familyCard(); return; }
+    if (a === 'household' && HOST && HOST.openHousehold) { closeCard(); HOST.openHousehold(); return; }
     if (a === 'author' && world.portraits) { const m = world.portraits.items[Number(act.dataset.i)]; if (m) authorCard(m.userData.author); return; }
     if (a === 'arrange-done') { arrange(false); return; }
     if (a === 'arrange-reset') { setArrange({}); arrangeCard('The room has set them out again. Pick one up to move it, or tap Done.'); return; }
@@ -4353,6 +4389,22 @@ function placeButtons() {
   }
   bar.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.go === station || (x.dataset.go === 'room' && isHome(station)))));
 }
+// the door in the right wall: an invisible tap area over it (the door itself is part of the shell)
+let famDoorHit = null;
+function placeFamilyDoor() {
+  if (famDoorHit) { scene.remove(famDoorHit); famDoorHit.geometry.dispose(); famDoorHit = null; }
+  const d = world && world.shell && world.shell.famDoor; if (!d) return;
+  famDoorHit = new THREE.Mesh(new THREE.BoxGeometry(0.4, d.h + 0.1, d.w + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
+  famDoorHit.position.set(d.x - 0.2, (d.h + 0.1) / 2, d.z); famDoorHit.userData.station = 'familydoor';
+  scene.add(famDoorHit);
+}
+function throughFamilyDoor() {
+  const fd = familyData();
+  if (fd.on && fd.shelves.length) { putBack(); go('family'); kick(); return; }
+  closeCard();
+  if (HOST && HOST.openHousehold) HOST.openHousehold();
+  else openCard(`<div class="eyebrow">The family parlour</div><h2>A room for your household</h2><div class="meta">Start a household and invite your family: each person’s bookcase stands in here.</div>`, 'family');
+}
 // the Family button: for family accounts, beside the others
 function familyButton() {
   const bar = document.querySelector('.stations'); if (!bar) return;
@@ -4462,6 +4514,7 @@ function rebuildShell(tier) {
   BAYS = sh.slots || [];
   sh.cut.forEach((m) => { CUT.push(m); m.visible = !isOut; }); sh.plinth.forEach((m) => { PLINTH.push(m); m.visible = isOut; }); setSkies(!isOut);
   world.shell = sh;
+  placeFamilyDoor();
   applyTierStations(sh);
   world.books.refill(); frameShelf(); world.cart.place();
   buildYardNow();
@@ -4619,11 +4672,12 @@ function sampleFamily() {
 }
 function ensureFamily() {
   const d = familyData();
-  const sig = JSON.stringify([d.shelves.map((m) => [m.uid, m.sig, m.name, m.books.length]), famPage, HOST && HOST.paintSig ? HOST.paintSig() : '']);
+  const sig = JSON.stringify([d.shelves.map((m) => [m.uid, m.sig, m.name, m.books.length]), famPage, HOST && HOST.paintSig ? HOST.paintSig() : '', lib.books.length]);
   if (world.fam && sig === famSig) return world.fam;
   if (world.fam) { world.fam.dispose(); world.fam = null; }
   famSig = sig;
-  world.fam = buildFamilyRoom(world.K, d.shelves, famPage);
+  const mine = new Set(lib.books.filter((b) => b.status === 'read' || (!b.status && b.finished)).map((b) => String(b.title).trim().toLowerCase()));
+  world.fam = buildFamilyRoom(world.K, d.shelves, famPage, mine);
   world.fam.setLight(mode === 'night');
   STATIONS.family = world.fam.overview;
   for (let i = 0; i < 4; i++) delete STATIONS['fam' + i];
@@ -4632,6 +4686,7 @@ function ensureFamily() {
 }
 // moving between the two rooms
 function crossTo(name, arrive) {
+  if (name === 'family' && where !== 'family' && portrait() && familyData().shelves.length) name = 'fam0';
   const into = famStation(name) ? 'family' : 'main';
   fadeThrough(() => {
     if (into === 'family') ensureFamily();
@@ -4648,12 +4703,26 @@ function crossTo(name, arrive) {
 function familyCard() {
   const d = familyData(), fam = world.fam;
   if (!d.on) return;
-  if (!d.shelves.length) return openCard(`<div class="eyebrow">The family room</div><h2>Shelves for the whole family</h2><div class="meta">Each family reader’s bookcase stands here once they’ve opened Tomestead. ${d.share === false ? 'Your own shelves are private (Customize → Room).' : 'Yours is shared with them too.'}</div>`, 'family');
+  const house = HOST && HOST.openHousehold ? '<button type="button" class="quiet" data-act="household">Your household</button>' : '';
+  if (!d.shelves.length) return openCard(`<div class="eyebrow">The family parlour</div><h2>Shelves for the whole household</h2><div class="meta">Each person’s bookcase stands here once they’ve joined your household and opened Tomestead. ${d.share === false ? 'Your own shelves are private (Customize → Room).' : 'Yours is shared with them too.'}</div><div class="acts">${house}</div>`, 'family');
   const pages = fam ? fam.pages : 1;
-  openCard(`<div class="eyebrow">The family room</div><h2>Whose shelves?</h2>
-    <div class="fam-who">${(fam ? fam.cases : []).map((c, i) => `<button type="button" data-act="fam-go" data-i="${i}">${esc(c.name)}<small>${c.count} ${c.count === 1 ? 'book' : 'books'}</small></button>`).join('')}</div>
-    ${pages > 1 ? `<div class="acts"><button type="button" class="quiet" data-act="fam-page" data-d="-1">‹ Before</button><button type="button" class="quiet" data-act="fam-page" data-d="1">More family ›</button></div>` : ''}
+  openCard(`<div class="eyebrow">The family parlour</div><h2>Whose shelves?</h2>
+    <div class="fam-who">${(fam ? fam.cases : []).map((c, i) => `<button type="button" data-act="fam-go" data-i="${i}">${esc(c.name)}<small>${c.reading.length ? 'Reading ' + esc(c.reading[0].t) : `${c.read} read`}</small></button>`).join('')}</div>
+    <div class="acts">${pages > 1 ? '<button type="button" class="quiet" data-act="fam-page" data-d="-1">‹ Before</button><button type="button" class="quiet" data-act="fam-page" data-d="1">More family ›</button>' : ''}${house}</div>
     <div class="meta">Titles, stars and what they’re reading. Never reviews or notes.</div>`, 'family');
+}
+// one person's bookcase: what they're reading, what you share, and on to the next person
+function famPersonCard(i) {
+  const fam = world.fam; if (!fam || !fam.cases[i]) return familyCard();
+  const c = fam.cases[i], n = fam.cases.length;
+  const prev = fam.cases[(i - 1 + n) % n], next = fam.cases[(i + 1) % n];
+  const now = c.reading[0];
+  openCard(`<div class="eyebrow">${esc(c.name)}’s bookcase</div>
+    <h2>${now ? `Reading <em>${esc(now.t)}</em>` : 'Between books'}</h2>
+    ${now && now.a ? `<div class="meta">${esc(now.a)}</div>` : ''}
+    <div class="meta">${c.read} ${c.read === 1 ? 'book' : 'books'} read${c.both ? ` · you’ve both read ${c.both}` : ''}</div>
+    ${c.both ? '<div class="meta fam-ribbon">Books you’ve both read wear a brass ribbon.</div>' : ''}
+    <div class="acts">${n > 1 ? `<button type="button" class="quiet" data-act="fam-go" data-i="${(i - 1 + n) % n}" aria-label="Previous: ${esc(prev.name)}">‹ ${esc(prev.name)}</button><button type="button" class="quiet" data-act="fam-go" data-i="${(i + 1) % n}" aria-label="Next: ${esc(next.name)}">${esc(next.name)} ›</button>` : ''}<button type="button" class="quiet" data-act="fam-all">Everyone</button></div>`, 'famperson');
 }
 function famBookCard(b, who) {
   const stars = b.r ? '★'.repeat(Math.floor(b.r)) + (b.r % 1 ? '½' : '') : '';
@@ -4924,6 +4993,7 @@ function frame(now) {
   const booksMoving = animateBooks(dt);
   if (booksMoving) kick(300);
   world.desk.tick(t); world.tome.tick(t, dt); world.furniture.tick(t);
+  if (where === 'family' && world.fam && world.fam.tick) { world.fam.tick(t); kick(60); }
   if (world.paper && world.paper.tick(dt)) { kick(300); renderer.shadowMap.needsUpdate = true; }
   world.beam.material.uniforms.uTime.value = t;
   world.motes.material.uniforms.uTime.value = t;
@@ -5108,6 +5178,7 @@ function setActive(on) {
   if (HOST && HOST.arrivals) pendingArrive = HOST.arrivals().filter((k) => earnedNow()[k] || k === 'keeps:intro' || (k.startsWith('keep:') && lib.keeps && lib.keeps[k.slice(5)]));
   lastEarned = ''; syncShown();
   if (world.shell.tier !== tierNow()) rebuildShell(tierNow());
+  placeFamilyDoor();
   familyButton();
   frameShelf();
   const start = params.get('st') && (STATIONS[params.get('st')] || famStation(params.get('st')) || params.get('st') === 'display') ? params.get('st') : null;
