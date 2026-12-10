@@ -124,21 +124,36 @@ function oilPortrait(K, img) {
   weave(K, x, w, h);
   return c;
 }
-// no photo: a cameo, a dark silhouette on cream
+// no photo: a painted monogram, the author's initials in gilt on a deep oil-dark ground (one of four
+// library colours, chosen by the name), with a laurel of two sprays and a fine gilt rule, like a bookplate
 function cameo(K, name) {
   const w = 320, h = 414;
   const [c, x] = K.mkCanvas(w, h);
-  const bg = x.createRadialGradient(w / 2, h * 0.45, 20, w / 2, h / 2, w * 0.7); bg.addColorStop(0, '#efe2c4'); bg.addColorStop(1, '#bfa47a');
+  let hsh = 0; for (const ch of String(name || '')) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  const grounds = [['#5a1a22', '#2a0a0e'], ['#1f3d2e', '#0c1c14'], ['#1d2a48', '#0b1222'], ['#3e1f3a', '#1a0c19']][hsh % 4];
+  const bg = x.createRadialGradient(w / 2, h * 0.42, 20, w / 2, h / 2, w * 0.75); bg.addColorStop(0, grounds[0]); bg.addColorStop(1, grounds[1]);
   x.fillStyle = bg; x.fillRect(0, 0, w, h);
-  x.fillStyle = '#3b2a1f';
-  // a head and shoulders in profile, roughly
-  x.beginPath();
-  x.ellipse(w * 0.5, h * 0.36, w * 0.17, h * 0.15, -0.15, 0, Math.PI * 2); x.fill();
-  x.beginPath(); x.moveTo(w * 0.22, h); x.quadraticCurveTo(w * 0.24, h * 0.62, w * 0.47, h * 0.55); x.quadraticCurveTo(w * 0.74, h * 0.6, w * 0.8, h); x.fill();
-  x.beginPath(); x.ellipse(w * 0.36, h * 0.37, w * 0.02, h * 0.03, 0, 0, Math.PI * 2); x.fill();
-  x.fillStyle = 'rgba(59,42,31,.85)'; x.font = '600 30px "IM Fell English", Georgia, serif'; x.textAlign = 'center';
-  const initials = String(name || '').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 3).join('');
-  x.fillStyle = '#d8b25e'; x.fillText(initials, w / 2, h * 0.88);
+  // brushy oil texture
+  const r = K.rng(hsh % 97 + 1);
+  for (let i = 0; i < 900; i++) { x.strokeStyle = `rgba(${r() < 0.5 ? '255,235,200' : '0,0,0'},${0.03 + r() * 0.04})`; x.lineWidth = 1 + r() * 3; const px = r() * w, py = r() * h, a = r() * 6.3; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 14, py + Math.sin(a) * 14); x.stroke(); }
+  const gold = x.createLinearGradient(0, h * 0.25, 0, h * 0.6); gold.addColorStop(0, '#f3d892'); gold.addColorStop(0.5, '#c99a45'); gold.addColorStop(1, '#8a6224');
+  const initials = String(name || '').split(/\s+/).filter(Boolean).map((p) => p[0]).filter((ch) => /\p{L}/u.test(ch)).slice(0, 2).join('').toUpperCase() || '·';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `${initials.length > 1 ? 124 : 160}px "IM Fell English", Georgia, serif`;
+  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 8; x.shadowOffsetY = 3;
+  x.fillStyle = gold; x.fillText(initials, w / 2, h * 0.43);
+  x.shadowColor = 'transparent';
+  // the laurel: two curving sprays of leaves meeting under the letters
+  x.fillStyle = '#c99a45'; x.strokeStyle = '#c99a45'; x.lineWidth = 2;
+  for (const sx of [-1, 1]) {
+    x.beginPath(); x.moveTo(w / 2 + sx * 6, h * 0.68); x.quadraticCurveTo(w / 2 + sx * 95, h * 0.66, w / 2 + sx * 118, h * 0.43); x.stroke();
+    for (let i = 1; i <= 7; i++) {
+      const t = i / 8, px = w / 2 + sx * (6 + t * 112 - t * t * 20), py = h * 0.68 - t * t * h * 0.24;
+      for (const side of [-1, 1]) { x.save(); x.translate(px, py); x.rotate(sx * (-0.4 - t * 1.1) + side * 0.55); x.beginPath(); x.ellipse(0, -9, 3.5, 9, 0, 0, 7); x.fill(); x.restore(); }
+    }
+  }
+  x.strokeStyle = 'rgba(214,170,90,.7)'; x.lineWidth = 2; x.strokeRect(14, 14, w - 28, h - 28);
+  x.lineWidth = 1; x.strokeRect(21, 21, w - 42, h - 42);
   weave(K, x, w, h);
   return c;
 }

@@ -444,6 +444,44 @@ export function buildShell(K, tier) {
   };
   instB(balusters.keep, false); instB(balusters.cut, true);
 
+  // ---------------------------------------------------------------- the bookcase wall, in the bigger rooms
+  // (so the arched case doesn't stand alone on a long bare wall): a carved gilt cartouche over the arch,
+  // and a pair of brass candle sconces either side of the case, lit after dark
+  if (big) {
+    const gilt = K.std({ color: '#c9a04f', metalness: 0.9, roughness: 0.3 });
+    const wz = ZB + 0.012, cy = 2.5;
+    const field = mesh(new THREE.CircleGeometry(0.2, 48).scale(1.35, 1, 1), K.std({ map: K.canvasTex(K.plateTex('Ex Libris', 512, 128), { repeat: false }), roughness: 0.4, metalness: 0.5 }), false, { cast: false });
+    field.position.set(0, cy, wz + 0.02);
+    const ring = mesh(new THREE.TorusGeometry(0.2, 0.016, 10, 64).scale(1.35, 1, 1), gilt, false); ring.position.set(0, cy, wz + 0.02);
+    const ring2 = mesh(new THREE.TorusGeometry(0.228, 0.007, 8, 64).scale(1.35, 1, 1), gilt, false); ring2.position.set(0, cy, wz + 0.015);
+    // scroll volutes either side, a shell crest on top and acanthus drops below
+    for (const sx of [-1, 1]) {
+      const vol = mesh(new THREE.TorusGeometry(0.055, 0.013, 8, 24, Math.PI * 1.6), gilt, false); vol.position.set(sx * 0.33, cy - 0.02, wz + 0.02); vol.rotation.z = sx > 0 ? -0.6 : Math.PI + 0.6;
+      const pts = [[sx * 0.26, cy - 0.12], [sx * 0.33, cy - 0.2], [sx * 0.3, cy - 0.3], [sx * 0.24, cy - 0.33]].map(([x, y]) => new THREE.Vector3(x, y, wz + 0.02));
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.011, 8, false), gilt, false);
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.15 + 0.7 * (i / 6));
+      const rib = mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.12, 8), gilt, false);
+      rib.position.set(Math.cos(a) * 0.07, cy + 0.22 + Math.sin(a) * 0.05, wz + 0.02); rib.rotation.z = a - Math.PI / 2;
+    }
+    // the sconces: a backplate, a curving arm, a drip cup, a candle and a flame
+    const wax = K.std({ color: '#f1e8d6', roughness: 0.6 });
+    for (const sx of [-1, 1]) {
+      const x = sx * 1.16, y = 1.72;
+      box(0.09, 0.2, 0.02, gilt, x, y, wz + 0.01, false);
+      const arm = [[0, -0.04, 0.01], [0, -0.09, 0.07], [0, -0.03, 0.14], [0, 0.05, 0.15]].map(([dx, dy, dz]) => new THREE.Vector3(x + dx, y + dy, wz + dz));
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arm), 20, 0.009, 8, false), gilt, false);
+      const cup = mesh(new THREE.CylinderGeometry(0.045, 0.02, 0.025, 24), gilt, false); cup.position.set(x, y + 0.06, wz + 0.15);
+      const candle = mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.16, 16), wax, false); candle.position.set(x, y + 0.15, wz + 0.15);
+      const flameM = K.std({ color: '#ffcf80', emissive: '#ffb347', emissiveIntensity: 0.25, roughness: 1 });
+      const fl = mesh(new THREE.SphereGeometry(0.012, 12, 8).scale(0.8, 1.9, 0.8), flameM, false, { cast: false }); fl.position.set(x, y + 0.25, wz + 0.15);
+      glows.push({ mat: flameM, k: 4 });
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glowTex, color: '#ffb866', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
+      sp.scale.set(0.42, 0.42, 1); sp.position.set(x, y + 0.25, wz + 0.17); sp.userData.dyn = true; G.add(sp); glows.push({ sprite: sp });
+    }
+  }
+
   // ---------------------------------------------------------------- fused, then handed back
   K.mergeGroup(G, cut);
   for (const sub of cutaways) K.mergeGroup(sub, []);

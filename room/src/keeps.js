@@ -543,13 +543,10 @@ export function garland({ x, y, z0, z1, swags = 3, drop = 0.11, bow = '#8a1420',
     o.rotation.set(r() * 6.3, r() * 6.3, r() * 6.3); o.scale.setScalar(0.6 + r() * 0.6); o.updateMatrix(); inst.setMatrixAt(i, o.matrix);
   }
   inst.castShadow = true; inst.receiveShadow = true; g.add(inst);
-  const bowM = std({ color: bow, roughness: 0.6, metalness: bow === '#1a1a1d' ? 0.2 : 0 }), cols = baubles;
+  const cols = baubles;
   for (let k = 0; k <= swags; k++) {
     const z = z0 + ((z1 - z0) * k) / swags;
-    const bow = new THREE.Group(); bow.position.set(x + 0.04, y - 0.01, z); g.add(bow);
-    for (const s of [-1, 1]) { const l = add(bow, new THREE.TorusGeometry(0.018, 0.007, 6, 16), bowM, 0, 0, s * 0.016); l.rotation.y = Math.PI / 2; l.scale.set(1, 0.6, 1); }
-    add(bow, new THREE.SphereGeometry(0.009, 10, 8), bowM);
-    for (const s of [-1, 1]) add(bow, new THREE.BoxGeometry(0.004, 0.06, 0.012), bowM, 0, -0.035, s * 0.01).rotation.x = s * 0.25;
+    const bw = ribbonBow(bow, { sheen: bow !== '#1a1a1d' }); bw.scale.setScalar(0.42); bw.rotation.y = Math.PI / 2; bw.position.set(x + 0.045, y - 0.005, z); g.add(bw);
   }
   for (let i = 0; i < swags * 4; i++) {
     const p = curve.getPointAt((i + 0.5) / (swags * 4));
@@ -864,6 +861,34 @@ export function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, 
   return { pts, set(kind) { mat.uniforms.uKind.value = { snow: 0, petals: 1, leaves: 2, fireflies: 3 }[kind] ?? 0; }, tick(t) { mat.uniforms.uTime.value = t; }, night(n) { mat.uniforms.uNight.value = n ? 1 : 0; } };
 }
 
+// a velvet bow, facing +z and centred on its knot, about 0.19 m across: two loops and two tails with
+// V-notched ends, each a ribbon swept along a curve (shared by the door wreath and the mantel garland)
+export function ribbonBow(color = '#8e1420', { sheen = true } = {}) {
+  const g = new THREE.Group();
+  const velvet = new THREE.MeshPhysicalMaterial({ color, roughness: 0.75, sheen: sheen ? 1 : 0, sheenColor: new THREE.Color('#ff8a8a'), sheenRoughness: 0.45, side: THREE.DoubleSide });
+  const up = new THREE.Vector3(0, 0, 1);
+  const ribbon = (curve, w, notch = false, n = 40) => {
+    const pos = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = curve.getPointAt(t), T = curve.getTangentAt(t), side = new THREE.Vector3().crossVectors(T, up);
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize().multiplyScalar(w / 2 * (0.92 + 0.08 * Math.sin(t * 9)));
+      const mid = notch && i === n ? p.clone().addScaledVector(T, -w * 0.45) : p;
+      pos.push(p.x + side.x, p.y + side.y, p.z + side.z, mid.x, mid.y, mid.z, p.x - side.x, p.y - side.y, p.z - side.z);
+      if (i < n) { const o = i * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    return new THREE.Mesh(geo, velvet);
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (const sx of [-1, 1]) {
+    g.add(ribbon(new THREE.CatmullRomCurve3([V(0, 0, 0.012), V(sx * 0.04, 0.038, 0.022), V(sx * 0.085, 0.032, 0.004), V(sx * 0.092, -0.004, -0.008), V(sx * 0.05, -0.02, 0.002)], true), 0.034));
+    g.add(ribbon(new THREE.CatmullRomCurve3([V(0, -0.005, 0.012), V(sx * 0.02, -0.05, 0.01), V(sx * 0.035, -0.1, 0.0), V(sx * 0.03, -0.15, -0.005), V(sx * 0.045, -0.19, -0.01)]), 0.03, true));
+  }
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12).scale(1, 1.15, 0.6), velvet); knot.position.set(0, 0, 0.02); g.add(knot);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
 // a Christmas wreath for the front door, about 0.55 m across, facing +z and centred on its middle: a ring of
 // fir sprigs (thousands of instanced needles, laid clockwise in three tiers the way a real wreath is wired),
 // holly with clustered berries, pine cones, a few gold baubles, and a velvet bow with notched tails.
@@ -925,27 +950,8 @@ export function doorWreath() {
   // ---- a few small gold baubles tucked in
   const gold = new THREE.MeshStandardMaterial({ color: '#d9ad55', metalness: 0.9, roughness: 0.22 }), gGeo = new THREE.SphereGeometry(0.016, 16, 12);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.05; const b = new THREE.Mesh(gGeo, gold); b.position.set(Math.cos(a) * (R - 0.02), Math.sin(a) * (R - 0.02), 0.075); g.add(b); }
-  // ---- the bow: velvet ribbon swept along curves (two loops, two tails with V-notched ends, a knot)
-  const velvet = new THREE.MeshPhysicalMaterial({ color: '#8e1420', roughness: 0.75, sheen: 1, sheenColor: new THREE.Color('#ff7a7a'), sheenRoughness: 0.45, side: THREE.DoubleSide });
-  const up = new THREE.Vector3(0, 0, 1);
-  const ribbon = (curve, w, notch = false, n = 48) => {
-    const pos = [], idx = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, p = curve.getPointAt(t), T = curve.getTangentAt(t), side = new THREE.Vector3().crossVectors(T, up);
-      if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize().multiplyScalar(w / 2 * (0.92 + 0.08 * Math.sin(t * 9)));
-      const mid = notch && i === n ? p.clone().addScaledVector(T, -w * 0.45) : p;
-      pos.push(p.x + side.x, p.y + side.y, p.z + side.z, mid.x, mid.y, mid.z, p.x - side.x, p.y - side.y, p.z - side.z);
-      if (i < n) { const o = i * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
-    }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    return new THREE.Mesh(geo, velvet);
-  };
-  const by = -R - 0.005, bz = 0.1, V = (x, y, z) => new THREE.Vector3(x, by + y, bz + z);
-  for (const sx of [-1, 1]) {
-    g.add(ribbon(new THREE.CatmullRomCurve3([V(0, 0, 0.012), V(sx * 0.04, 0.038, 0.022), V(sx * 0.085, 0.032, 0.004), V(sx * 0.092, -0.004, -0.008), V(sx * 0.05, -0.02, 0.002)], true), 0.034));
-    g.add(ribbon(new THREE.CatmullRomCurve3([V(0, -0.005, 0.012), V(sx * 0.02, -0.05, 0.01), V(sx * 0.035, -0.1, 0.0), V(sx * 0.03, -0.15, -0.005), V(sx * 0.045, -0.19, -0.01)]), 0.03, true));
-  }
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12).scale(1, 1.15, 0.6), velvet); knot.position.copy(V(0, 0, 0.02)); g.add(knot);
+  // ---- the bow at the bottom
+  const bw = ribbonBow('#8e1420'); bw.position.set(0, -R - 0.005, 0.1); g.add(bw);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }

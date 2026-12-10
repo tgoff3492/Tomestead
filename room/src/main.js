@@ -415,8 +415,8 @@ function placeFurniture(MOD, M) {
     // the cup and its saucer sit apart in the source file: stack them
     MOD.teacup.updateMatrixWorld(true);
     for (const o of [...MOD.teacup.children]) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); o.position.x -= c.x; o.position.z -= c.z; }
-    placeModel(MOD.teacup, 2.39, 0.762, -2.3, 2.2, 1);   // (beside the lamp, so its steam doesn't rise through it)
-    steam = buildSteam(); steam.position.set(2.39, 0.83, -2.3); scene.add(steam);
+    placeModel(MOD.teacup, 2.45, 0.762, -2.27, 2.2, 1);   // (front left of the lamp, well on the table)
+    steam = buildSteam(); steam.position.set(2.45, 0.83, -2.27); scene.add(steam);
   }
   placeModel(MOD.sidetable, 2.55, 0, -2.38, 0, 1);
   if (placeModel(MOD.painting, 1.85, 1.78, -2.69, 0, 1.6, { cast: false })) {
@@ -445,6 +445,8 @@ function placeFurniture(MOD, M) {
     placeModel(MOD.chandelier, 0, 2.97 - 0.908 * 0.85, 0.05, 0, 0.85, { cast: false });
     MOD.chandelier.traverse((o) => { if (o.isMesh && /bulb/.test(o.material.name)) bulbs.push(o.material); });
     chand = new THREE.PointLight('#ffc27a', 0, 7, 2); chand.position.set(0, 2.35, 0.05); scene.add(chand);
+    // after dark its light casts soft shadows (the shadow maps are drawn once, like the sun's)
+    chand.shadow.mapSize.set(isPhone ? 512 : 1024, isPhone ? 512 : 1024); chand.shadow.bias = -0.002; chand.shadow.normalBias = 0.03; chand.shadow.radius = 6; chand.shadow.camera.near = 0.2;
     const gm = new THREE.SpriteMaterial({ map: canvasTex(glowTex(), { repeat: false }), color: '#ffcf8a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     chandGlow = new THREE.Sprite(gm); chandGlow.scale.set(1.1, 1.1, 1); chandGlow.position.set(0, 2.42, 0.05); scene.add(chandGlow);
   }
@@ -458,7 +460,8 @@ function placeFurniture(MOD, M) {
       if (shadeMat) shadeMat.emissiveIntensity = L.oil ? 0.55 : 0;
       if (steam) steam.material.uniforms.uA.value = mode === 'night' ? 0.7 : 0.65;
       flameMats.forEach((m) => { m.emissive && m.emissive.set('#ffb35c'); m.emissiveIntensity = L.oil ? 3 : 0.4; });
-      if (chand) chand.intensity = L.chand;
+      if (chand) { chand.intensity = L.chand; chand.castShadow = L.chand > 0; }
+      if (hearth.light) hearth.light.castShadow = mode === 'night';
       if (chandGlow) chandGlow.visible = L.chand > 0;
       bulbs.forEach((m) => { m.emissive && m.emissive.set('#ffd9a0'); m.emissiveIntensity = L.chand ? 2.5 : 0.1; });
     },
@@ -662,8 +665,8 @@ async function build() {
     day: { hemi: ['#ffe8c8', '#4a3020', 0.55], sun: ['#ffb46b', 8.5], bounce: 3.0, fill: 1.3, fillC: '#ffd9a8', lamp: 0.6, candle: 0, tome: 0.5, shelf: 0, oil: 0, chand: 0,
       env: 0.3, exposure: 1.0, beam: [1, 0.78, 0.5], beamA: 0.85, mote: [1, 0.9, 0.7], moteA: 1, wall: wallDay, wallC: '#ecc995', sky: 'day', bg: '#1a120c' },
     // lamplight: a darker room around warm pools of light, deep library-green walls
-    night: { hemi: ['#5c5070', '#120a08', 0.2], sun: ['#8fa8ff', 0.8], bounce: 0.18, fill: 0.42, fillC: '#ffb47a', lamp: 4.8, candle: 2.1, tome: 1.8, shelf: 1.7, oil: 4.0, chand: 4.2,
-      env: 0.06, exposure: 1.16, beam: [0.55, 0.66, 1], beamA: 0.14, mote: [0.9, 0.75, 0.5], moteA: 0.38, wall: wallDay, wallC: '#5d7055', sky: 'night', bg: '#0b0a0f' },
+    night: { hemi: ['#5c5070', '#120a08', 0.15], sun: ['#8fa8ff', 0.8], bounce: 0.18, fill: 0.42, fillC: '#ffb47a', lamp: 4.8, candle: 2.1, tome: 1.8, shelf: 1.7, oil: 4.0, chand: 4.2,
+      env: 0.06, exposure: 1.16, beam: [0.55, 0.66, 1], beamA: 0.14, mote: [0.9, 0.75, 0.5], moteA: 0.38, wall: wallDay, wallC: '#6e5944', sky: 'night', bg: '#0b0a0f' },
   };
   const skyCanvases = { day: skyMat.map, night: canvasTex(skyTex('night'), { repeat: false }) };
   // the stage around the dollhouse: a warm pool of lamplight fading into the dark (or moonlit dusk at night)
@@ -726,6 +729,7 @@ async function build() {
     if (world && world.yard) world.yard.setLook(mode);
     if ($('light')) { $('light').textContent = mode === 'day' ? '☾' : '☀'; $('light').setAttribute('aria-label', mode === 'day' ? 'Switch to night' : 'Switch to day'); }
     document.querySelector('meta[name="theme-color"]').setAttribute('content', L.bg);
+    renderer.shadowMap.needsUpdate = true;   // (the night lights' shadows switch on and off with the look)
   }
 
   await fontReady;
@@ -744,12 +748,12 @@ async function build() {
 // walls, the rug, the armchair's velvet, the curtains, a throw on the ottoman. The defaults are the room
 // as it was: warm plaster, the claret damask rug and chair, green velvet curtains, no throw.
 const WALLS = {
-  plaster: { name: 'Warm plaster', day: '#ecc995', night: '#5d7055' },
+  plaster: { name: 'Warm plaster', day: '#ecc995', night: '#6e5944' },   // (after dark: lamplit umber, not green)
   sage: { name: 'Sage', day: '#b9c7a3', night: '#55654d' },
   green: { name: 'Library green', day: '#86a07e', night: '#40553d' },
   oxblood: { name: 'Oxblood', day: '#bd7466', night: '#5a2a28' },
   navy: { name: 'Ink blue', day: '#8c9ab8', night: '#2f3a56' },
-  damask: { name: 'Damask paper', day: '#eed9b6', night: '#5d6a52', paper: true },
+  damask: { name: 'Damask paper', day: '#eed9b6', night: '#6d5e4b', paper: true },
 };
 let damaskMap = null;
 function wallLook(base) {
@@ -1186,8 +1190,28 @@ function roseTex() {
   }
   return c;
 }
+// at Christmas: glossy spiked holly leaves, and clusters of red berries where the roses were
+function hollyLeafTex() {
+  const [c, x] = mkCanvas(128, 128);
+  x.fillStyle = '#1f4a24'; x.beginPath(); x.moveTo(64, 4);
+  const pts = 6; for (let i = 1; i <= pts; i++) { const y = 4 + (i / pts) * 120, w = Math.sin((i / pts) * Math.PI) * 44; x.quadraticCurveTo(64 + w * 0.55, y - 10, 64 + w + (i < pts ? 6 : 0), y); }
+  for (let i = pts - 1; i >= 0; i--) { const y = 4 + (i / pts) * 120, w = Math.sin((i / pts) * Math.PI) * 44; x.quadraticCurveTo(64 - w * 0.55, y + 10, 64 - w - (i > 0 ? 6 : 0), y); }
+  x.fill();
+  const g = x.createLinearGradient(30, 0, 100, 128); g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(0,0,0,.2)'); x.fillStyle = g; x.fill();
+  x.strokeStyle = 'rgba(190,220,150,.5)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(64, 10); x.lineTo(64, 120); x.stroke();
+  return c;
+}
+function berryTex() {
+  const [c, x] = mkCanvas(128, 128);
+  for (const [bx, by, r] of [[48, 54, 22], [80, 50, 20], [62, 82, 21], [90, 80, 15]]) {
+    const g = x.createRadialGradient(bx - r * 0.35, by - r * 0.35, 1, bx, by, r);
+    g.addColorStop(0, '#ff8a86'); g.addColorStop(0.35, '#d0141f'); g.addColorStop(1, '#6a0810');
+    x.fillStyle = g; x.beginPath(); x.arc(bx, by, r, 0, 7); x.fill();
+  }
+  return c;
+}
 // a climbing vine (roses or ivy) up the right post and over the arch
-function buildVine(parent, { W, top, RISE, ZF, ivy }) {
+function buildVine(parent, { W, top, RISE, ZF, ivy, holly }) {
   const r = rng(5);
   const pts = [];
   const x0 = W / 2 - 0.02;
@@ -1195,7 +1219,7 @@ function buildVine(parent, { W, top, RISE, ZF, ivy }) {
   for (let th = 0.08; th < 1.25; th += 0.12) pts.push(new THREE.Vector3(Math.cos(th) * (W / 2 + 0.005), top + Math.sin(th) * (RISE + 0.01) + Math.cos(th * 7) * 0.01, ZF + 0.025));
   const curve = new THREE.CatmullRomCurve3(pts);
   mesh(new THREE.TubeGeometry(curve, 120, 0.006, 6, false), std({ color: '#5a4a2a', roughness: 0.9 }), parent, { recv: false });
-  const leafMat = std({ map: canvasTex(leafTex(!ivy), { repeat: false }), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.75 });
+  const leafMat = std({ map: canvasTex(holly ? hollyLeafTex() : leafTex(!ivy), { repeat: false }), alphaTest: 0.5, side: THREE.DoubleSide, roughness: holly ? 0.45 : 0.75 });
   const N = 150, leaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.045, 0.045), leafMat, N);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   for (let i = 0; i < N; i++) {
@@ -1207,8 +1231,8 @@ function buildVine(parent, { W, top, RISE, ZF, ivy }) {
     leaves.setMatrixAt(i, m4.compose(p, q, sc));
   }
   leaves.castShadow = true; parent.add(leaves);
-  if (ivy) return;
-  const roseMat = std({ map: canvasTex(roseTex(), { repeat: false }), alphaTest: 0.4, roughness: 0.7, side: THREE.DoubleSide });
+  if (ivy && !holly) return;
+  const roseMat = std({ map: canvasTex(holly ? berryTex() : roseTex(), { repeat: false }), alphaTest: 0.4, roughness: 0.7, side: THREE.DoubleSide });
   const R2 = 22, roses = new THREE.InstancedMesh(new THREE.CircleGeometry(0.022, 16), roseMat, R2);
   for (let i = 0; i < R2; i++) {
     curve.getPointAt(0.12 + (i / R2) * 0.86, p);
@@ -1320,7 +1344,7 @@ function buildBookcase(M, { cloth, leather }) {
   const vineG = new THREE.Group(); vineG.userData.dyn = true; g.add(vineG);
   const setVine = (kind) => {
     for (const c of [...vineG.children]) { vineG.remove(c); if (c.geometry) c.geometry.dispose(); }
-    if (kind !== 'none') buildVine(vineG, { W, top: AY + HS, RISE, ZF, ivy: kind === 'ivy' });
+    if (kind !== 'none') buildVine(vineG, { W, top: AY + HS, RISE, ZF, ivy: kind === 'ivy', holly: seasonNow().holiday === 'holiday' });   // (at Christmas the roses give way to holly)
     renderer.shadowMap.needsUpdate = true;
   };
   setVine(theme.vine);
@@ -2049,6 +2073,7 @@ function buildFireplace(MOD) {
   const sparks = new THREE.Points(sg, sparkMat); sparks.frustumCulled = false; sparks.userData.dyn = true; g.add(sparks);
   // firelight: a flickering light and a warm glow on the hearth
   const light = new THREE.PointLight('#ff8c3a', 2, 5.5, 2); light.position.set(X + 0.55, 0.45, Z); g.add(light);
+  light.shadow.mapSize.set(isPhone ? 512 : 1024, isPhone ? 512 : 1024); light.shadow.bias = -0.002; light.shadow.normalBias = 0.03; light.shadow.radius = 5; light.shadow.camera.near = 0.15;
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTex(glowTex(), { repeat: false }), color: '#ff9a4a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.35 }));
   glow.position.set(X + 0.6, 0.046, Z); glow.renderOrder = 4; g.add(glow);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, W + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
@@ -2101,7 +2126,7 @@ function buildFireplace(MOD) {
   let base = 2;
   return {
     setTrophies, art, cat: cat.group,
-    setLight(L) { base = mode === 'night' ? 4.2 : 1.6; },
+    light, setLight(L) { base = mode === 'night' ? 4.2 : 1.6; },
     tick(t) {
       uTime.value = t; sparkMat.uniforms.uTime.value = t;
       const fl = 0.82 + 0.1 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 23.7 + 1.3) * Math.sin(t * 3.3);
@@ -2118,29 +2143,57 @@ function buildFireplace(MOD) {
 // ---------------------------------------------------------------- the cat by the fire
 // A ginger tabby asleep on the hearth, curled nose to tail with its back to the fire. It breathes,
 // and now and then an ear twitches.
-function furTex(seed) {
-  const [c, x] = mkCanvas(512, 256); const r = rng(seed);
-  x.fillStyle = '#c87a3c'; x.fillRect(0, 0, 512, 256);
-  // lighter underneath (the bottom of the sphere), darker along the back
-  const gv = x.createLinearGradient(0, 0, 0, 256); gv.addColorStop(0, 'rgba(110,50,15,.35)'); gv.addColorStop(0.5, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(255,225,180,.55)');
-  x.fillStyle = gv; x.fillRect(0, 0, 512, 256);
-  // tabby stripes: wavy bands running down the flanks
-  for (let i = 0; i < 22; i++) {
-    const u = (i / 22) * 512 + (r() - 0.5) * 10, w = 5 + r() * 9;
-    x.fillStyle = `rgba(${120 + r() * 20},${55 + r() * 15},20,${0.45 + r() * 0.25})`;
-    x.beginPath(); x.moveTo(u, 0);
-    for (let v = 0; v <= 190; v += 10) x.lineTo(u + Math.sin(v * 0.05 + i) * 7, v);
-    for (let v = 190; v >= 0; v -= 10) x.lineTo(u + w + Math.sin(v * 0.05 + i) * 7 * 0.6, v);
-    x.closePath(); x.fill();
+// soft fur: shells of the same shape pushed out along the normals, each with a sparser scatter of hair
+// tips (alpha-tested), darker at the root, so the outline is fuzzy instead of a hard plastic edge
+let strandMap = null;
+function strandTex() {
+  if (strandMap) return strandMap;
+  const [c, x] = mkCanvas(256, 256), r = rng(23), d = x.createImageData(256, 256);
+  for (let i = 0; i < 256 * 256; i++) { const v = Math.floor(Math.pow(r(), 0.7) * 255); d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  strandMap = canvasTex(c, { repeat: true, srgb: false }); strandMap.repeat.set(16, 9); strandMap.magFilter = strandMap.minFilter = THREE.NearestFilter; strandMap.generateMipmaps = false;   // (no mipmaps: averaged, every shell would be all-or-nothing)
+  return strandMap;
+}
+// a ginger tabby's coat, painted from the shape's own coordinates (no UVs, so no stripes bunching at
+// the poles of a sphere): rings of darker stripes round the body, a cream belly, a darker back.
+// `f` is how many stripes per unit, `belly` whether this part has an underside. Shells add fur.
+function tabbyPatch(mat, { f = 9, belly = 1, cream = false, push = 0, shade = 1 } = {}) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP = position;\ntransformed += objectNormal * ${push.toFixed(5)};`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;')
+      .replace('#include <map_fragment>', `
+        vec3 p = vOP; vec3 coat;
+        if (${cream ? 'true' : 'false'}) coat = vec3(0.80, 0.66, 0.48);   // (linear colours)
+        else {
+          float n = sin(p.z * ${(f * 0.6).toFixed(2)} + 1.3) * 0.5 + sin(p.y * ${(f * 0.45).toFixed(2)}) * 0.35;
+          float band = sin(p.x * ${f.toFixed(2)} + n * 1.6);
+          float top = ${belly ? 'smoothstep(-0.55, 0.25, p.y)' : '1.0'};
+          float stripe = smoothstep(0.25, 0.7, band) * top;
+          coat = mix(vec3(0.80, 0.66, 0.48), vec3(0.60, 0.19, 0.045), top);
+          coat = mix(coat, vec3(0.24, 0.055, 0.012), stripe * 0.8);
+          coat *= 1.0 - 0.15 * ${belly ? 'smoothstep(0.3, 1.0, p.y)' : '0.0'};
+        }
+        diffuseColor.rgb *= coat * ${shade.toFixed(3)};`);
+  };
+  mat.customProgramCacheKey = () => ['tabby', f, belly, cream, push, shade].join(':');
+  return mat;
+}
+// soft fur: shells of the same shape pushed out along the normals, each with a sparser scatter of hair
+// tips (alpha-tested), darker at the root, so the outline is fuzzy instead of a hard plastic edge
+function furShells(m, opts, len = 0.012, n = isPhone ? 7 : 11) {
+  const s = m.scale, avg = (Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.z)) / 3, L = len / avg;
+  for (let k = 1; k <= n; k++) {
+    const f = k / n;
+    const mat = tabbyPatch(new THREE.MeshStandardMaterial({ roughness: 1, alphaMap: strandTex(), alphaTest: 0.25 + f * 0.7 }), { ...opts, push: L * f, shade: 0.62 + 0.4 * f });
+    const sh = new THREE.Mesh(m.geometry, mat); sh.castShadow = false; sh.receiveShadow = true; sh.userData.dyn = true; m.add(sh);
   }
-  // a fine grain of hairs
-  for (let i = 0; i < 5000; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,220,170,.12)' : 'rgba(80,35,10,.12)'; x.fillRect(r() * 512, r() * 256, 1, 2 + r() * 3); }
-  return c;
 }
 function buildCat() {
   const g = new THREE.Group();
-  const fur = new THREE.MeshPhysicalMaterial({ map: canvasTex(furTex(7), { repeat: false }), roughness: 0.92, sheen: 1, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffd2a0') });
-  const cream = new THREE.MeshPhysicalMaterial({ color: '#efd8b8', roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color('#fff0dc') });
+  const furM = (o) => tabbyPatch(new THREE.MeshPhysicalMaterial({ roughness: 0.92, sheen: 1, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffd2a0') }), o);
+  const fur = furM({ f: 9 }), headFur = furM({ f: 7 }), tailFur = furM({ f: 60, belly: 0 });
+  const cream = furM({ cream: true });
   const dark = std({ color: '#2a1810', roughness: 0.7 });
   const pink = std({ color: '#c98278', roughness: 0.6 });
   const blob = (rx, ry, rz, mat, x, y, z, parent = g) => { const m = mesh(new THREE.SphereGeometry(1, 32, 20), mat, parent); m.scale.set(rx, ry, rz); m.position.set(x, y, z); return m; };
@@ -2152,11 +2205,11 @@ function buildCat() {
   blob(0.03, 0.018, 0.024, cream, 0.155, 0.02, 0.0); blob(0.03, 0.018, 0.024, cream, 0.165, 0.02, 0.05);
   // the tail, wrapped round the front
   const tc = new THREE.CatmullRomCurve3([[-0.15, 0.05, -0.06], [-0.14, 0.03, 0.08], [-0.04, 0.025, 0.145], [0.08, 0.025, 0.15], [0.17, 0.03, 0.1]].map((p) => new THREE.Vector3(...p)));
-  mesh(new THREE.TubeGeometry(tc, 40, 0.022, 10, false), fur, g);
+  const tail = mesh(new THREE.TubeGeometry(tc, 40, 0.022, 10, false), tailFur, g);
   blob(0.022, 0.022, 0.022, dark, 0.17, 0.03, 0.1);
   // the head, resting on its paws, nose tipped down
   const head = new THREE.Group(); head.position.set(0.125, 0.095, 0.045); head.rotation.set(0.22, 0.35, -0.3); head.scale.setScalar(1.2); g.add(head);
-  blob(0.062, 0.054, 0.066, fur, 0, 0, 0, head);
+  blob(0.062, 0.054, 0.066, headFur, 0, 0, 0, head);
   blob(0.028, 0.022, 0.034, cream, 0.05, -0.016, 0, head);
   blob(0.008, 0.006, 0.01, pink, 0.077, -0.006, 0, head);
   for (const sz of [-1, 1]) {
@@ -2168,6 +2221,15 @@ function buildCat() {
     const outer = mesh(new THREE.ConeGeometry(0.026, 0.048, 4).translate(0, 0.024, 0), fur, ear); outer.scale.z = 0.45;
     const inner = mesh(new THREE.ConeGeometry(0.017, 0.034, 4).translate(0, 0.017, 0), pink, ear); inner.scale.z = 0.3; inner.position.set(0.006, 0.002, 0);
     ears.push(ear);
+  }
+  // fur: shells on the body, haunch, chest, head and tail; a few fine whiskers
+  furShells(body, { f: 9 }, 0.011); furShells(haunch, { f: 9 }, 0.011); furShells(chest, { cream: true }, 0.01);
+  furShells(head.children[0], { f: 7 }, 0.008); furShells(head.children[1], { cream: true }, 0.006);
+  furShells(tail, { f: 60, belly: 0 }, 0.012);
+  const wh = new THREE.LineBasicMaterial({ color: '#f4ead8', transparent: true, opacity: 0.7 });
+  for (const sz of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const pts = [new THREE.Vector3(0.068, -0.012, sz * 0.016), new THREE.Vector3(0.1, -0.012 - i * 0.008 + 0.004, sz * (0.05 + i * 0.008)), new THREE.Vector3(0.12, -0.02 - i * 0.012, sz * (0.07 + i * 0.012))];
+    head.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.CatmullRomCurve3(pts).getPoints(8)), wh));
   }
   g.traverse((o) => { o.userData.dyn = true; });
   let nextTwitch = 6;
@@ -2767,7 +2829,7 @@ const STATIONS = {
   frontdoor: { p: [0.3, 1.55, 0.4], t: [-0.6, 1.45, 3.6], w: 3.6, h: 2.4, max: 4.5 },
   hearth: { p: [-0.5, 1.45, 2.3], t: [-2.7, 0.95, 1.6], w: 2.1, h: 2.0, max: 2.9 },
   tome: { p: [0.6, 1.6, 0.95], t: [2.25, 1.08, 0.1], w: 1.3, h: 1.4, max: 2.4 },
-  nook: { p: [2.1, 1.32, -1.2], t: [2.5, 0.95, -2.35], w: 0.8, h: 0.8, max: 1.6 },
+  nook: { p: [2.8, 1.34, -1.25], t: [2.5, 0.95, -2.35], w: 0.8, h: 0.8, max: 1.6 },
   // the morning paper on the armchair (the daily question), seen from in front of the chair
   paper: { p: [1.3, 1.22, -1.18], t: [1.72, 0.34, -1.98], w: 0.52, h: 0.48, max: 1.5 },
   // (the cat on the hearth, for when it arrives)
@@ -2848,6 +2910,7 @@ const INTRO_SIDE = Number(params.get('side')) || 0.55, INTRO_DOWN = Number(param
 const camQ0 = () => !HOST && params.get('cam');
 const SLOWMO = (!HOST && Number(params.get('slowmo'))) || 1;
 if (!HOST) window.__tw = () => (tween ? +Math.min(1, tween.t).toFixed(3) : -1);
+if (!HOST) window.__scene = () => scene;
 let homeView = (() => { try { return localStorage.getItem(HOME_KEY) === 'house' ? 'house' : 'room'; } catch { return 'room'; } })();
 const home = () => homeView;
 const isHome = (st) => st === 'house' || st === 'room';

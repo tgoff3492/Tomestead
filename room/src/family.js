@@ -65,8 +65,8 @@ export function buildFamilyRoom(K, shelves, page = 0, mine = new Set()) {
   // ---- a round rug, two armchairs and a footstool facing the fire
   const rug = mesh(new THREE.PlaneGeometry(2.5, 1.75).rotateX(-Math.PI / 2), K.std({ map: K.rugMap || K.canvasTex(K.roundRugTex(), { repeat: false }), roughness: 0.95 }), G, { cast: false }); rug.position.set(0, 0.004, -0.75);
   const place = (src, x, z, ry, s = 1) => { if (!src) return; const o = src.clone(true); o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); G.add(o); };
-  place(MOD.armchair, -0.62, -1.42, Math.PI * 0.86);
-  place(MOD.armchair, 0.62, -1.42, -Math.PI * 0.86);
+  place(MOD.armchair, -0.75, -0.62, Math.PI * 0.88);   // (a comfortable 1.4 m back from the fire)
+  place(MOD.armchair, 0.75, -0.62, -Math.PI * 0.88);
   // Christmas (Dec 1 – Jan 6): a garland on the mantel and a small tree in the front corner
   if (K.season && K.season.xmas) {
     if (K.season.garland) { const gl = K.season.garland({ x: 0, y: 1.14, z0: -0.78, z1: 0.78, swags: 3, drop: 0.09 }); gl.rotation.y = -Math.PI / 2; gl.position.z = hz + 0.36; G.add(gl); }
