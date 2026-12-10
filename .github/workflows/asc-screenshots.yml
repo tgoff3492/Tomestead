@@ -1,5 +1,5 @@
-# Uploads store/appstore/*.png to Tomestead's 6.9-inch iPhone screenshot slot in App Store Connect.
-# Adds only: stops if the slot already holds screenshots. Never submits for review.
+# Uploads the App Store screenshots to App Store Connect.
+# Replaces the 6.9-inch iPhone and 13-inch iPad slots with store/appstore/{iphone,ipad}. Never submits for review.
 name: App Store screenshots → App Store Connect
 on:
   push:
