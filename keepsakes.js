@@ -11,6 +11,7 @@
   // what a book is about, for matching: its genre, its tags and the section it's shelved under
   const GENRES = {
     fantasy: /fantas|romantasy|\bfae\b|faerie|dragon|sword and sorcery|epic|myth/,
+    legend: /fantas|knight|arthur|camelot|legend|medieval|chivalr|sword and sorcery|saga|myth/,
     romance: /romanc|romantasy|love stor|rom-?com/,
     mystery: /myster|thriller|crime|detective|suspense|whodunit|noir|cozy myst/,
     scifi: /science fiction|sci-?fi|space|dystop|cyberpunk|time travel|alien/,
@@ -40,6 +41,8 @@
     { key: 'spinningwheel', name: 'Spinning wheel', genre: 'young', need: 3, hint: 'Finish 3 children’s, YA or fairy-tale books', plaque: 'for your third fairy tale' },
     { key: 'chess', name: 'Chess set, mid-game', genre: 'mind', need: 3, hint: 'Finish 3 books on philosophy, psychology or business', plaque: 'for your third book of big ideas' },
     { key: 'whale', name: 'Bronze whale', genre: 'nature', need: 3, hint: 'Finish 3 books on science or nature', plaque: 'for your third book about the natural world' },
+    // floor pieces: life-size, standing in the Study and the bigger rooms
+    { key: 'armour', kind: 'floor', name: 'Suit of armour', genre: 'legend', need: 5, hint: 'Finish 5 fantasy books or tales of knights and legends', plaque: 'for five tales of knights and legends' },
     { key: 'clock', name: 'Mantel clock', milestone: 25, hint: 'Finish 25 books', plaque: 'for your 25th book' },
     { key: 'chest', name: 'Treasure chest', milestone: 50, hint: 'Finish 50 books', plaque: 'for your 50th book' },
     { key: 'hourglass', name: 'Hourglass', streak: 30, hint: 'Read 30 days in a row', plaque: 'for thirty days of reading in a row' },

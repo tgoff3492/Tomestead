@@ -51149,6 +51149,130 @@ function doorWreath() {
   });
   return g;
 }
+function suitOfArmour() {
+  const M = mats(), g = new Group();
+  const steel = phys({ color: "#c4c8cd", metalness: 1, roughness: 0.24, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+  const dark = phys({ color: "#8d9298", metalness: 1, roughness: 0.38 });
+  const trim = std({ color: "#c9a04f", metalness: 1, roughness: 0.28 });
+  const leather = std({ color: "#3a2416", roughness: 0.8 });
+  const plume = std({ color: "#7e1520", roughness: 0.9 });
+  const tasset = steel.clone();
+  tasset.side = DoubleSide;
+  const L = (pts, seg = 40) => lathe(pts, seg);
+  const at = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, s = null) => {
+    const m = add(g, geo, mat, x, y, z);
+    m.rotation.set(rx, ry, rz);
+    if (s) m.scale.set(...s);
+    return m;
+  };
+  const oak = std({ color: "#5a3a22", roughness: 0.55 });
+  add(g, new RoundedBoxGeometry(0.62, 0.07, 0.5, 2, 0.012), oak, 0, 0.035, 0);
+  add(g, new RoundedBoxGeometry(0.56, 0.03, 0.44, 2, 8e-3), M.walnut, 0, 0.085, 0);
+  add(g, new CylinderGeometry(0.014, 0.014, 1.15, 10), M.ebony, 0, 0.67, -0.13);
+  const y0 = 0.1;
+  for (const sx of [-1, 1]) {
+    const x = sx * 0.1;
+    for (let i = 0; i < 5; i++) at(new CylinderGeometry(0.048 - i * 2e-3, 0.05 - i * 2e-3, 0.03, 20, 1, false, 0, Math.PI), steel, x, y0 + 0.035, 0.03 + i * 0.03, Math.PI / 2 - 0.25, 0, Math.PI / 2, [1, 1, 0.7]);
+    at(new SphereGeometry(0.048, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), steel, x, y0 + 0.012, 0.17, 0, 0, 0, [1, 0.6, 1.25]);
+    at(L([[0.034, 0], [0.044, 0.05], [0.055, 0.2], [0.05, 0.36], [0.046, 0.4]]), steel, x, y0 + 0.06, 0, 0, 0, 0, [1, 1, 1.12]);
+    at(new CylinderGeometry(4e-3, 4e-3, 0.34, 6), trim, x, y0 + 0.25, 0.058, 0.05);
+    const ky = y0 + 0.5;
+    at(new SphereGeometry(0.058, 24, 16), steel, x, ky, 0.01, 0, 0, 0, [1, 1.15, 0.95]);
+    at(new CylinderGeometry(0.06, 0.06, 6e-3, 24, 1, false, 0, Math.PI), steel, x + sx * 0.05, ky, 0, 0, 0, Math.PI / 2, [1, 1, 0.9]);
+    for (const dy of [-0.07, 0.07]) at(new TorusGeometry(0.052, 0.012, 8, 24), steel, x, ky + dy, 0, Math.PI / 2, 0, 0, [1, 1.1, 1]);
+    at(L([[0.052, 0], [0.062, 0.12], [0.072, 0.3], [0.07, 0.34]]), steel, x, ky + 0.08, -5e-3, 0, 0, 0, [1, 1, 1.05]);
+  }
+  const wy = y0 + 0.93;
+  for (let i = 0; i < 4; i++) at(L([[0.17 + i * 6e-3, 0], [0.165 + i * 6e-3, 0.045]], 48), i % 2 ? dark : steel, 0, wy - i * 0.035, 0, 0, 0, 0, [1, 1, 0.72]);
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
+    at(new CylinderGeometry(0.11, 0.11, 0.06, 24, 1, true, -0.7, 1.4), tasset, sx * 0.1, wy - 0.12 - i * 0.05, 0.035, -0.12, 0, 0, [0.95, 1, 0.8]);
+  }
+  const cy = wy + 0.06;
+  at(L([[0.165, 0], [0.19, 0.08], [0.205, 0.2], [0.19, 0.32], [0.13, 0.38], [0.07, 0.4]], 56), steel, 0, cy, 0, 0, 0, 0, [1, 1, 0.62]);
+  at(new CylinderGeometry(4e-3, 4e-3, 0.36, 6), steel, 0, cy + 0.2, 0.128, -0.12);
+  at(new TorusGeometry(0.17, 6e-3, 6, 64), trim, 0, cy + 0.01, 0, Math.PI / 2, 0, 0, [1, 0.62, 1]);
+  at(new TorusGeometry(0.196, 5e-3, 6, 64, Math.PI), trim, 0, cy + 0.25, 0, Math.PI / 2 + 0.2, 0, Math.PI, [1, 0.64, 1]);
+  const ny = cy + 0.4;
+  for (let i = 0; i < 3; i++) at(L([[0.085 - i * 0.012, 0], [0.075 - i * 0.012, 0.03]], 40), i % 2 ? dark : steel, 0, ny + i * 0.025, 0, 0, 0, 0, [1.1, 1, 1]);
+  for (const sx of [-1, 1]) {
+    const shx = sx * 0.235, shy = cy + 0.33;
+    for (let i = 0; i < 4; i++) at(new SphereGeometry(0.1 - i * 8e-3, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), i % 2 ? dark : steel, shx + sx * i * 0.012, shy - i * 0.045, 0, 0, 0, -sx * (0.35 + i * 0.1), [1, 0.7, 1.05]);
+    at(new TorusGeometry(0.09, 5e-3, 6, 40), trim, shx, shy + 5e-3, 0, Math.PI / 2, 0, -sx * 0.35, [1, 1.05, 1]);
+    const el = new Vector3(sx * 0.26, cy + 0.03, 0.02);
+    at(L([[0.042, 0], [0.046, 0.12], [0.05, 0.22]]), steel, el.x, el.y, el.z, 0, 0, sx * 0.08);
+    at(new SphereGeometry(0.05, 20, 14), steel, el.x, el.y, el.z, 0, 0, 0, [1, 1, 1.1]);
+    at(new CylinderGeometry(0.055, 0.055, 5e-3, 24, 1, false, 0, Math.PI), steel, el.x + sx * 0.035, el.y, el.z - 0.01, 0, 0, Math.PI / 2);
+    const hand = new Vector3(sx * 0.05, cy - 0.12, 0.2);
+    const dir = hand.clone().sub(el), len = dir.length();
+    dir.normalize();
+    const fa = add(g, L([[0.05, 0], [0.045, len * 0.5], [0.04, len * 0.85], [0.046, len]]), steel, el.x, el.y, el.z);
+    fa.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir);
+    const cuff = add(g, L([[0.04, 0], [0.06, 0.06]]), steel, hand.x - dir.x * 0.06, hand.y - dir.y * 0.06, hand.z - dir.z * 0.06);
+    cuff.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir);
+    for (let i = 0; i < 4; i++) at(new SphereGeometry(0.038 - i * 3e-3, 16, 10), i % 2 ? dark : steel, hand.x + sx * 0.012, hand.y - 0.01 - i * 0.012, hand.z + 0.012 + i * 6e-3, 0, 0, 0, [1.05, 0.6, 1.1]);
+  }
+  const sy = cy - 0.14, sz = 0.22;
+  at(new SphereGeometry(0.022, 16, 12), trim, 0, sy + 0.2, sz);
+  at(new CylinderGeometry(0.014, 0.016, 0.17, 12), leather, 0, sy + 0.1, sz);
+  at(new BoxGeometry(0.3, 0.022, 0.026), trim, 0, sy, sz);
+  for (const sx of [-1, 1]) at(new SphereGeometry(0.016, 12, 8), trim, sx * 0.15, sy, sz);
+  const blade = new Shape();
+  blade.moveTo(-0.026, 0);
+  blade.lineTo(0.026, 0);
+  blade.lineTo(0.02, -0.72);
+  blade.lineTo(0, -0.8);
+  blade.lineTo(-0.02, -0.72);
+  blade.lineTo(-0.026, 0);
+  const bl = at(new ExtrudeGeometry(blade, { depth: 6e-3, bevelEnabled: true, bevelThickness: 3e-3, bevelSize: 4e-3, bevelSegments: 1 }), phys({ color: "#d7dade", metalness: 1, roughness: 0.15 }), 0, sy - 0.012, sz - 3e-3);
+  bl.scale.y = (sy - 0.012 - (y0 + 0.02)) / 0.8;
+  at(new BoxGeometry(4e-3, (sy - y0) * 0.6, 0.012), dark, 0, sy - (sy - y0) * 0.33, sz + 4e-3);
+  const hy = ny + 0.155, helm = new Group();
+  helm.position.set(0, hy, 0);
+  g.add(helm);
+  const h = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, s = null) => {
+    const m = add(helm, geo, mat, x, y, z);
+    m.rotation.set(rx, ry, rz);
+    if (s) m.scale.set(...s);
+    return m;
+  };
+  h(new SphereGeometry(0.115, 40, 28, 0, Math.PI * 2, 0, Math.PI * 0.62), steel, 0, 0.01, -5e-3, 0, 0, 0, [0.92, 1.12, 1.05]);
+  const comb = new Shape();
+  comb.absarc(0, 0, 0.12, 0.25, Math.PI - 0.25, false);
+  comb.absarc(0, 0, 0.105, Math.PI - 0.25, 0.25, true);
+  h(new ExtrudeGeometry(comb, { depth: 8e-3, bevelEnabled: false, curveSegments: 32 }), steel, -4e-3, 0.025, 0, 0, Math.PI / 2, 0, [1, 1.05, 1]);
+  h(new SphereGeometry(0.11, 32, 20, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.4), steel, 0, 0.015, 0, 0, 0, 0, [0.9, 1.05, 1.08]);
+  h(new SphereGeometry(0.118, 40, 20, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.28, Math.PI * 0.3), steel, 0, 0.012, 4e-3, 0, 0, 0, [0.95, 1, 1.12]);
+  const slitM = std({ color: "#060606", roughness: 1 }), VR = 0.1195, VS = [0.95, 1, 1.12];
+  const onVisor = (th, ph, out = 1) => new Vector3(Math.sin(th) * Math.cos(ph) * VR * VS[0] * out, Math.sin(ph) * VR * out + 0.012, Math.cos(th) * Math.cos(ph) * VR * VS[2] * out + 4e-3);
+  for (const [ph, A] of [[0.2, 1.15], [0.1, 1]]) {
+    const geo = new TorusGeometry(VR * Math.cos(ph), 42e-4, 6, 40, A).rotateX(Math.PI / 2).rotateY(A / 2 - Math.PI / 2).scale(VS[0], 1, VS[2]).translate(0, Math.sin(ph) * VR + 0.012, 4e-3);
+    add(helm, geo, slitM);
+  }
+  for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const p = onVisor(sx * (0.28 + i % 3 * 0.13), -0.12 - Math.floor(i / 3) * 0.09, 1);
+    h(new SphereGeometry(42e-4, 8, 6), slitM, p.x, p.y, p.z);
+  }
+  const rg = [];
+  for (let i = 0; i <= 12; i++) rg.push(onVisor(0, 0.5 - i * 0.075, 1.02));
+  add(helm, new TubeGeometry(new CatmullRomCurve3(rg), 24, 4e-3, 6, false), steel);
+  for (const sx of [-1, 1]) h(new SphereGeometry(0.011, 12, 8), trim, sx * 0.1, 0.012, 0);
+  h(new CylinderGeometry(9e-3, 0.012, 0.05, 10), trim, 0, 0.1, -0.08, -0.5);
+  const fr = rng(8);
+  for (let i = 0; i < 14; i++) {
+    const a = -0.4 + fr() * 0.8, len = 0.16 + fr() * 0.08;
+    const pts = [[0, 0.12, -0.09], [Math.sin(a) * 0.04, 0.2, -0.14], [Math.sin(a) * 0.08, 0.2 - len * 0.2, -0.2 - len * 0.4], [Math.sin(a) * 0.1, 0.12 - len * 0.6, -0.24 - len * 0.5]].map((p) => new Vector3(...p));
+    const f = new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 16, 0.014 - i * 4e-4, 6, false), plume);
+    f.castShadow = true;
+    helm.add(f);
+  }
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  return g;
+}
 
 // src/main.js
 var HOST = window.TomesteadRoomHost || null;
@@ -57484,9 +57608,30 @@ function applyEarned() {
   if (world.throwG) world.throwG.visible = shown("ottoman");
   world.books.setVine(shown("vine") ? lib.theme.vine || "roses" : "none");
   buildDisplayNow();
+  buildFloorNow();
   buildPortraitsNow();
   renderer.shadowMap.needsUpdate = true;
   kick();
+}
+var floorG = null;
+function buildFloorNow() {
+  if (floorG) {
+    scene.remove(floorG);
+    floorG.traverse((o) => {
+      if (o.isMesh) o.geometry.dispose();
+    });
+    floorG = null;
+  }
+  if (world.shell.tier === "study") return;
+  const off = keepsOff();
+  if (!(lib.keeps && lib.keeps.armour) || off.has("armour")) return;
+  floorG = new Group();
+  floorG.userData.dyn = true;
+  scene.add(floorG);
+  const a = suitOfArmour();
+  a.position.set(-1.7, 0, world.shell.dims.zF - 0.5);
+  a.rotation.y = Math.PI;
+  floorG.add(a);
 }
 function buildDisplayNow() {
   if (world.display) {
@@ -57618,7 +57763,7 @@ function queueArrivals() {
 }
 function syncShown() {
   if (!world) return;
-  const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive]);
+  const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive, !!(lib.keeps && lib.keeps.armour), keepsOff().has("armour")]);
   if (sig !== lastEarned) {
     lastEarned = sig;
     applyEarned();

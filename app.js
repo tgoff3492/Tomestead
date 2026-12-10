@@ -1445,10 +1445,10 @@
         const img = `tex/keeps/${k.startsWith('ornament') ? 'ornament' : k}.webp`;
         return `<button type="button" class="tile keep-tile${have ? '' : ' locked'}" aria-pressed="${have && !off.has(k)}" data-keep="${esc(k)}" ${have ? '' : 'aria-disabled="true"'} title="${esc(have ? (got[k].line ? 'Earned ' + got[k].line : 'Earned') : it.hint)}">
           <span class="tile-art"><img src="${img}" alt="" loading="lazy"></span>
-          <span class="tile-label">${esc(it.name.replace(/^Book nook: /, ''))}<small>${have ? (off.has(k) ? 'Put away' : 'On the shelf') : esc(it.hint) + (p.need > 1 && !it.room ? ` · ${Math.min(p.have, p.need)} of ${p.need}` : '')}</small></span>
+          <span class="tile-label">${esc(it.name.replace(/^Book nook: /, ''))}<small>${have ? (off.has(k) ? 'Put away' : it.kind === 'floor' ? 'Standing in the room' : 'On the shelf') : esc(it.hint) + (p.need > 1 && !it.room ? ` · ${Math.min(p.have, p.need)} of ${p.need}` : '')}</small></span>
           <span class="check" aria-hidden="true">✓</span></button>`;
       };
-      const keeps = Keeps.LIST.filter(x => !x.kind && !x.december);
+      const keeps = Keeps.LIST.filter(x => (!x.kind || x.kind === 'floor') && !x.december);
       const orns = Object.keys(got).filter(k => /^ornament-/.test(k)).sort();
       $('#czKeeps').innerHTML = keeps.map(x => tile(x.key, x)).join('') + (orns.length ? orns.map(k => tile(k, Keeps.item(k))).join('') : tile('ornament', Keeps.LIST.find(x => x.december)));
       $('#czNooks').innerHTML = Keeps.LIST.filter(x => x.kind === 'nook').map(x => tile(x.key, x)).join('');
@@ -3925,7 +3925,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261210140049';
+  const ROOM_SRC = './room/room.js?v=20261210141541';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {

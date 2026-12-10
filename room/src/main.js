@@ -14,7 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
-import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, doorWreath, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
+import { KEEP3D, suitOfArmour, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, doorWreath, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
 // through window.TomesteadRoomHost; on its own (the lab page) it reads the browser's saved library.
@@ -4521,9 +4521,21 @@ function applyEarned() {
   if (world.throwG) world.throwG.visible = shown('ottoman');
   world.books.setVine(shown('vine') ? (lib.theme.vine || 'roses') : 'none');
   buildDisplayNow();
+  buildFloorNow();
   buildPortraitsNow();
   renderer.shadowMap.needsUpdate = true;
   kick();
+}
+// the big floor pieces (keepsakes.js kind 'floor'), in the rooms with space for them: the suit of
+// armour stands to the right of the tall front doors, facing in
+let floorG = null;
+function buildFloorNow() {
+  if (floorG) { scene.remove(floorG); floorG.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); floorG = null; }
+  if (world.shell.tier === 'study') return;
+  const off = keepsOff();
+  if (!(lib.keeps && lib.keeps.armour) || off.has('armour')) return;
+  floorG = new THREE.Group(); floorG.userData.dyn = true; scene.add(floorG);
+  const a = suitOfArmour(); a.position.set(-1.7, 0, world.shell.dims.zF - 0.5); a.rotation.y = Math.PI; floorG.add(a);
 }
 function buildDisplayNow() {
   if (world.display) { world.display.dispose(); world.display = null; }
@@ -4609,7 +4621,7 @@ function queueArrivals() {
   if (q.length) { pendingArrive.push(...q); syncShown(); }
   playArrival();
 }
-function syncShown() { if (!world) return; const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive]); if (sig !== lastEarned) { lastEarned = sig; applyEarned(); } }
+function syncShown() { if (!world) return; const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive, !!(lib.keeps && lib.keeps.armour), keepsOff().has('armour')]); if (sig !== lastEarned) { lastEarned = sig; applyEarned(); } }
 function idle() { return world && !arriving && !outBook && !tween && !customizing && !settled && where === 'main' && $('card').hidden && !document.querySelector('dialog[open]') && active; }
 function playArrival() {
   if (!pendingArrive.length || !idle()) return;
