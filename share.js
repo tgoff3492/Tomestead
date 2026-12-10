@@ -98,7 +98,18 @@
     }
     x.fillStyle = 'rgba(239,227,200,.55)'; x.font = `italic 28px ${SERIF}`;
     x.fillText(o.footer || 'kept in my Tomestead reading room', W / 2, H - 76);
+    await seal(x, W - 120, H - 130, 170);
     return new Promise((res) => c.toBlob(res, 'image/png'));
+  }
+
+  // a Patron's wax seal, pressed into the corner of everything they share
+  let sealImg;
+  async function seal(x, cx, cy, size) {
+    if (!(window.TomesteadPatron && window.TomesteadPatron.is())) return;
+    if (sealImg === undefined) sealImg = await loadImg('tex/seal.svg');
+    if (!sealImg) return;
+    x.save(); x.translate(cx, cy); x.rotate(-0.12); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = size * 0.08; x.shadowOffsetY = size * 0.04;
+    x.drawImage(sealImg, -size / 2, -size / 2, size, size); x.restore();
   }
 
   // the phone's share sheet when there is one, otherwise a download
@@ -240,6 +251,7 @@
       }
     }
     if (o.handle) { x.fillStyle = 'rgba(239,227,200,.82)'; x.font = `34px ${SANS}`; x.fillText(o.handle, PW / 2, PH - 70); }
+    await seal(x, PW - 130, PH - 150, 190);
     return new Promise((res) => c.toBlob(res, 'image/png'));
   }
 

@@ -105,8 +105,18 @@
     window.dispatchEvent(new CustomEvent('tomestead:open', { detail: place }));
   }));
 
+  // the App Store (StoreKit 2, checked on the device): Patron and the one-off pieces
+  const store = {
+    products: async (ids) => ((await Kit.storeProducts({ ids })) || {}).products || [],
+    buy: (id, account) => Kit.storeBuy({ id, account }),
+    owned: async () => ((await quiet(Kit.storeOwned())) || {}).owned || [],
+    restore: async () => ((await Kit.storeRestore()) || {}).owned || [],
+    manage: () => quiet(Kit.storeManage()),
+    onOwned: (fn) => quiet(Kit.addListener('storeOwned', (r) => fn((r && r.owned) || []))),
+  };
+
   // share a little text (an invite) through the share sheet
   const shareText = (text, url, title) => Share.share({ title: title || 'Tomestead', text, url }).then(() => true).catch(() => false);
 
-  window.TomesteadNative = { on, shareText, saveFile, googleReady, googleIdToken, appleCredential, haptic, canScan, scan, review, setWidget, live };
+  window.TomesteadNative = { on, shareText, saveFile, googleReady, googleIdToken, appleCredential, haptic, canScan, scan, review, setWidget, live, store };
 })();

@@ -27,13 +27,28 @@ public class TomesteadKitPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "liveStart", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "liveUpdate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "liveEnd", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storeProducts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storeBuy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storeOwned", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storeRestore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storeManage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storeBuyOnce", returnType: CAPPluginReturnPromise),
     ]
 
     public override func load() {
         NotificationCenter.default.addObserver(self, selector: #selector(textSizeChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
         // tomestead://desk and friends, from a widget or the Live Activity
         NotificationCenter.default.addObserver(self, selector: #selector(openedURL(_:)), name: .capacitorOpenURL, object: nil)
+        // purchases made elsewhere (another device, Family Sharing, a renewal, a refund) arrive here
+        updates = Task.detached { [weak self] in
+            for await result in Transaction.updates {
+                if case .verified(let t) = result { await t.finish() }
+                await self?.ownedChanged()
+            }
+        }
     }
+    private var updates: Task<Void, Never>?
+    deinit { updates?.cancel() }
 
     @objc private func openedURL(_ n: Notification) {
         guard let info = n.object as? [String: Any], let url = info["url"] as? URL, url.scheme == "tomestead" else { return }
@@ -101,6 +116,103 @@ public class TomesteadKitPlugin: CAPPlugin, CAPBridgedPlugin {
             self.scanHost?.dismiss(animated: true)
             self.scanHost = nil
             if let code = code { call.resolve(["code": code]) } else { call.resolve(["cancelled": true]) }
+        }
+    }
+
+    // ---------- Patron and the one-off pieces: StoreKit 2 ----------
+    // Everything is checked on the device: StoreKit verifies Apple's signature on each transaction, and
+    // the app only believes verified ones. (Tomestead is an app only, so there is no server to tell.)
+    private var products: [String: Product] = [:]
+
+    private func plain(_ p: Product) -> [String: Any] {
+        var o: [String: Any] = ["id": p.id, "name": p.displayName, "price": p.displayPrice, "value": NSDecimalNumber(decimal: p.price).doubleValue,
+                                "currency": p.priceFormatStyle.currencyCode, "family": p.isFamilyShareable]
+        if let s = p.subscription {
+            let u = s.subscriptionPeriod
+            o["period"] = ["unit": "\(u.unit)", "value": u.value]
+            if let i = s.introductoryOffer { o["intro"] = ["price": i.displayPrice, "mode": "\(i.paymentMode)", "unit": "\(i.period.unit)", "value": i.period.value] }
+        }
+        return o
+    }
+
+    @objc func storeProducts(_ call: CAPPluginCall) {
+        let ids = (call.getArray("ids") as? [String]) ?? []
+        Task {
+            do {
+                let ps = try await Product.products(for: ids)
+                for p in ps { self.products[p.id] = p }
+                call.resolve(["products": ps.map { self.plain($0) }])
+            } catch { call.reject("The App Store isn't answering: \(error.localizedDescription)") }
+        }
+    }
+
+    // what this Apple ID owns right now: active subscriptions (including Family Sharing) and one-off pieces
+    private func owned() async -> [[String: Any]] {
+        var out: [[String: Any]] = []
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let t) = result, t.revocationDate == nil else { continue }
+            var o: [String: Any] = ["id": t.productID, "since": t.originalPurchaseDate.timeIntervalSince1970 * 1000,
+                                    "family": t.ownershipType == .familyShared]
+            if let e = t.expirationDate { o["until"] = e.timeIntervalSince1970 * 1000 }
+            out.append(o)
+        }
+        return out
+    }
+    private func ownedChanged() async {
+        let o = await owned()
+        notifyListeners("storeOwned", data: ["owned": o])
+    }
+
+    @objc func storeOwned(_ call: CAPPluginCall) {
+        Task { call.resolve(["owned": await self.owned()]) }
+    }
+
+    private func buy(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { return call.reject("Which one?") }
+        Task {
+            do {
+                var p = self.products[id]
+                if p == nil { p = try await Product.products(for: [id]).first }
+                guard let product = p else { return call.reject("That isn't in the App Store yet.") }
+                var opts: Set<Product.PurchaseOption> = []
+                if let tok = call.getString("account"), let u = UUID(uuidString: tok) { opts.insert(.appAccountToken(u)) }
+                let r: Product.PurchaseResult
+                if #available(iOS 17.0, *), let scene = await MainActor.run(body: { self.bridge?.viewController?.view.window?.windowScene }) {
+                    r = try await product.purchase(confirmIn: scene, options: opts)
+                } else {
+                    r = try await product.purchase(options: opts)
+                }
+                switch r {
+                case .success(let v):
+                    guard case .verified(let t) = v else { return call.resolve(["status": "unverified"]) }
+                    await t.finish()
+                    await self.ownedChanged()
+                    call.resolve(["status": "bought", "owned": await self.owned()])
+                case .pending: call.resolve(["status": "pending"])      // Ask to Buy, or the bank
+                case .userCancelled: call.resolve(["status": "cancelled"])
+                @unknown default: call.resolve(["status": "cancelled"])
+                }
+            } catch { call.reject(error.localizedDescription) }
+        }
+    }
+    @objc func storeBuy(_ call: CAPPluginCall) { buy(call) }
+    @objc func storeBuyOnce(_ call: CAPPluginCall) { buy(call) }
+
+    // Restore purchases: asks the App Store to sync (it may ask for the Apple ID password)
+    @objc func storeRestore(_ call: CAPPluginCall) {
+        Task {
+            do { try await AppStore.sync() } catch { }
+            call.resolve(["owned": await self.owned()])
+        }
+    }
+
+    // Manage subscription: Apple's own sheet (cancel, change plan)
+    @objc func storeManage(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            if let scene = self.bridge?.viewController?.view.window?.windowScene {
+                do { try await AppStore.showManageSubscriptions(in: scene) } catch { }
+            }
+            call.resolve()
         }
     }
 

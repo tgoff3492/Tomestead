@@ -1448,10 +1448,20 @@
           <span class="tile-label">${esc(it.name.replace(/^Book nook: /, ''))}<small>${have ? (off.has(k) ? 'Put away' : it.kind === 'floor' ? 'Standing in the room' : 'On the shelf') : esc(it.hint) + (p.need > 1 && !it.room ? ` · ${Math.min(p.have, p.need)} of ${p.need}` : '')}</small></span>
           <span class="check" aria-hidden="true">✓</span></button>`;
       };
-      const keeps = Keeps.LIST.filter(x => (!x.kind || x.kind === 'floor') && !x.december);
+      const keeps = Keeps.LIST.filter(x => (!x.kind || x.kind === 'floor') && !x.december && !x.patron);
       const orns = Object.keys(got).filter(k => /^ornament-/.test(k)).sort();
       $('#czKeeps').innerHTML = keeps.map(x => tile(x.key, x)).join('') + (orns.length ? orns.map(k => tile(k, Keeps.item(k))).join('') : tile('ornament', Keeps.LIST.find(x => x.december)));
       $('#czNooks').innerHTML = Keeps.LIST.filter(x => x.kind === 'nook').map(x => tile(x.key, x)).join('');
+      // Patron decor: the black knight's suit, and each month's keepsake (Patrons only; others see what it is)
+      const Pt = window.TomesteadPatron, isP = !!(Pt && Pt.is());
+      const months = Object.keys(got).filter(k => /^month-/.test(k)).sort().reverse();
+      const pTile = (k, name, sub, on, img) => `<button type="button" class="tile keep-tile${isP ? '' : ' locked'}" aria-pressed="${isP && on}" data-patron-tile="${esc(k)}">
+          <span class="tile-art"><img src="${esc(img)}" alt="" loading="lazy"></span>
+          <span class="tile-label">${esc(name)}<small>${esc(isP ? sub : 'Patron')}</small></span><span class="check" aria-hidden="true">✓</span></button>`;
+      $('#czPatron').innerHTML = pTile('armour-black', 'Black knight’s armour', t.patronArmour === 'black' ? 'Standing by the doors' : 'Put away', t.patronArmour === 'black', 'tex/keeps/armour-black.webp')
+        + months.map(k => { const it = Keeps.item(k); return it ? pTile(k, it.name, off.has(k) ? 'Put away' : 'On the shelf', !off.has(k), it.thumb || `tex/keeps/${k}.webp`) : ''; }).join('');
+      $('#czPatronHint').textContent = isP ? 'Yours as a Patron. The armour stands by the tall front doors in the Study and the bigger rooms; each month’s keepsake joins your shelves on the 1st.'
+        : 'Premium pieces for the room, and a new keepsake every month, come with Patron.';
       const nGot = Object.keys(got).filter(k => Keeps.kindOf(k) === 'keep').length;
       $('#czKeepsHint').textContent = nGot ? `Your reading has earned ${nGot} so far. They stand on the shelves with your trinkets, newest first; tap one to put it away or bring it back out.` : 'Little things your reading earns for the shelves: a dragon egg for fantasy books, a rose under glass for romance, a clock at 25 books. The shadows say what earns each one.';
     }
@@ -3513,6 +3523,15 @@
       const t = e.target.closest('.tile'); if (!t) return;
       if (t.dataset.paint) { if (t.dataset.paint === 'mine') $('#czPaintFile').click(); else if (t.dataset.paint === 'famadd') $('#czFamFile').click(); else setPainting(paintFor, t.dataset.paint); return; }
       if (t.dataset.look) { setLook(t.dataset.look, t.dataset.v); const a2 = $(`#customizePage .tile[data-look="${t.dataset.look}"][data-v="${t.dataset.v}"]`); a2 && a2.focus(); return; }
+      if (t.dataset.patronTile) {
+        const k = t.dataset.patronTile, Pt = window.TomesteadPatron;
+        if (!Pt || !Pt.is()) { Pt && Pt.open(); return; }
+        if (k === 'armour-black') setTheme({ patronArmour: prefs.theme.patronArmour === 'black' ? 'off' : 'black' });
+        else { const off = new Set(prefs.theme.keepsOff || []); if (off.has(k)) off.delete(k); else off.add(k); setTheme({ keepsOff: [...off] }); }
+        roomRefresh();
+        const a2 = $(`#customizePage .tile[data-patron-tile="${k}"]`); a2 && a2.focus();
+        return;
+      }
       if (t.dataset.keep) {
         if (t.classList.contains('locked')) { toast(t.getAttribute('title') || 'Not earned yet.'); return; }
         const k = t.dataset.keep, off = new Set(prefs.theme.keepsOff || []);
@@ -3878,7 +3897,7 @@
     openLetter: () => { if (letters) letters.open(); },
     data: () => ({ books, theme: prefs.theme, trophies: prefs.trophies, earned: prefs.earned || {}, keeps: prefs.keeps || {}, showcase: showcaseIds(), showcaseChosen: chosenShowcase() }),
     setArrange: (map) => { setTheme({ arrange: map }); roomRefresh(); },
-    keepAway: (k) => { const off = new Set(prefs.theme.keepsOff || []); off.add(k); setTheme({ keepsOff: [...off] }); roomRefresh(); toast('Put away. Bring it back out in Customize → Trinkets.'); },
+    keepAway: (k) => { if (k === 'armour-black') { setTheme({ patronArmour: 'off' }); roomRefresh(); return toast('Put away. Bring it back out in Customize → Trinkets → Patron decor.'); } const off = new Set(prefs.theme.keepsOff || []); off.add(k); setTheme({ keepsOff: [...off] }); roomRefresh(); toast('Put away. Bring it back out in Customize → Trinkets.'); },
     chooseShowcase: () => openShowcasePicker(),
     arrivals: () => { const q = loadJSON(ARRIVE_KEY, []); return Array.isArray(q) ? q : []; },
     arrived: (key) => { const q = loadJSON(ARRIVE_KEY, []); try { localStorage.setItem(ARRIVE_KEY, JSON.stringify((Array.isArray(q) ? q : []).filter(k => k !== key))); } catch {} },
@@ -4246,7 +4265,76 @@
     firstAdded: () => books.reduce((m, b) => (b.addedAt && b.addedAt < m ? b.addedAt : m), Infinity) || null,
     get: () => prefs.letters, set: (v) => { prefs.letters = v; savePrefs(); },
     changed: () => { roomRefresh(); renderLetterChip(); },
+    action: (a) => { if (a && a.kind === 'want' && a.book) addWant(a.book); },
   });
+  // ---------- Patron (patron.js): the perks ----------
+  const Patron = window.TomesteadPatron || { is: () => false, onChange: () => {}, open: () => {} };
+  const Keeps0 = window.TomesteadKeepsakes;
+  const almanac = window.TomesteadAlmanac && window.TomesteadAlmanac({
+    books: () => books, patron: () => Patron.is(), post: (L) => letters.post(L),
+    goal: (y) => (goalFor(y) ? { target: goalFor(y), done: countForGoal(y) } : null),
+  });
+  const releases = window.TomesteadReleases && window.TomesteadReleases({
+    books: () => books, patron: () => Patron.is(), post: (L) => letters.post(L), online: () => navigator.onLine !== false,
+  });
+  const ask = window.TomesteadAsk && window.TomesteadAsk({
+    books: () => books, esc, want: (p) => addWant(p), haptic: (k) => nativeHaptic(k),
+    find: (p) => { openEditor(null, null, { title: p.title, author: p.author }, { status: 'want' }); setTimeout(() => { const i = $('#fTitle'); if (i) i.dispatchEvent(new Event('input', { bubbles: true })); }, 60); },
+  });
+  // the month's keepsake (keepsakes.js MONTHLY, from monthly.json: shipped with the app, refreshed from the website)
+  async function loadMonthly() {
+    if (!Keeps0 || !Keeps0.addMonthly) return;
+    for (const u of ['monthly.json', 'https://tgoff3492.github.io/Tomestead/monthly.json']) {
+      try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok) Keeps0.addMonthly(await r.json()); } catch {}
+    }
+  }
+  function giveMonthly() {
+    if (!Patron.is() || !Keeps0 || !Keeps0.monthlyFor) return false;
+    const d = new Date(), ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const it = Keeps0.monthlyFor(ym);
+    if (!it || (prefs.keeps || {})[it.key]) return false;
+    prefs.keeps = { ...(prefs.keeps || {}), [it.key]: { at: today(), line: it.plaque } };
+    savePrefs(); roomRefresh();
+    const mon = d.toLocaleDateString(undefined, { month: 'long' });
+    letters.post({ key: 'kp-' + ym, kind: 'keepsake', title: `Your keepsake for ${mon}`,
+      body: [`This month’s Patron keepsake has arrived: the ${it.name.toLowerCase()}${it.book ? `, for “${it.book}”, the book everyone is reading this ${mon}` : ''}.`, 'It is standing on your shelves with the others. Tap it there to see its brass plaque.'],
+      sign: 'With thanks for keeping the lamps lit,' });
+    return true;
+  }
+  let perksAt = 0;
+  function patronPerks() {
+    if (!Patron.is() || Sync.gated) return;
+    if (Date.now() - perksAt < 60000) return;
+    perksAt = Date.now();
+    giveMonthly();
+    if (almanac) almanac.check();
+    if (releases) releases.check().catch(() => {});
+    renderLetterChip();
+  }
+  function paintPatronMenu() {
+    const b = $('#patronBtn'); if (!b) return;
+    const on = Patron.is();
+    b.querySelector('b').textContent = on ? 'Patron' : 'Become a Patron';
+    b.querySelector('small').textContent = on ? 'Ask the tome, the Almanac, your series' : 'All decor, new-release letters, the Almanac';
+  }
+  const renderCustomizeIfOpen = () => { const c = $("#customizePage"); if (c && !c.hidden) renderCustomize(); };
+  loadMonthly().then(() => { patronPerks(); renderCustomizeIfOpen(); });
+  Patron.onChange(() => { perksAt = 0; paintPatronMenu(); patronPerks(); roomRefresh(); renderCustomizeIfOpen(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) patronPerks(); });
+  paintPatronMenu();
+  window.addEventListener('tomestead:patron-go', (e) => {
+    const a = e.detail;
+    if (a === 'ask' && ask) ask.open();
+    else if (a === 'series' && ask) ask.openSeries();
+    else if (a === 'decor') { czTab = 'trinkets'; location.hash = 'customize'; setTimeout(() => { const h = $('#czPatron'); h && h.scrollIntoView({ block: 'center' }); }, 400); }
+    else if (a === 'almanac') {
+      const back = letters.archive('almanac');
+      if (back.length) letters.reopen(back[0].key);
+      else if (almanac && almanac.check()) letters.open();
+      else toast('Your first Almanac arrives on the 1st of next month.');
+    }
+  });
+  window.TomesteadPerks = { ask: () => ask && ask.open(), series: () => ask && ask.openSeries() };
   // props on the reading table
   wire();
   render();

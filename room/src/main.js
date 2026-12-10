@@ -325,7 +325,7 @@ function trinketPicks() {
 const pieceCache = new Map();
 function loadPiece(path, spec = {}) {
   const key = path + '|' + (spec.h || '') + '|' + (spec.ry || '') + '|' + (spec.lie ? 1 : '');
-  if (!pieceCache.has(key)) pieceCache.set(key, gltfLoader.loadAsync(asset(`models/${path}.glb`)).then((g) => {
+  if (!pieceCache.has(key)) pieceCache.set(key, gltfLoader.loadAsync(spec.url || asset(`models/${path}.glb`)).then((g) => {
     const m = g.scene;
     if (spec.parts) {   // (cup and saucer sit apart in the source file: stack them)
       m.updateMatrixWorld(true);
@@ -358,11 +358,19 @@ const trinketModel = (k) => loadPiece(`trinkets/${k}`, TRINKET3D[k]);
 // the keepsakes your reading has earned (keepsakes.js): out on the shelves with the trinkets, newest
 // first, unless you've put one away (Customize → Trinkets). Book nooks stand among the books instead.
 const KS = () => window.TomesteadKeepsakes || null;
+// a keepsake's 3D spec: the built-in ones (KEEP3D), or a month's Patron keepsake (keepsakes.js MONTHLY:
+// a model in room/models/, or at a web address, at a given height)
+const specOf = (k) => {
+  const K = KS(); if (!K) return null;
+  const m = K.modelOf(k); if (KEEP3D[m]) return KEEP3D[m];
+  const it = K.item(k);
+  return it && it.model ? { file: it.model, url: it.url || null, h: it.h || 0.16, turn: it.turn || 0.25, centre: !!it.centre } : null;
+};
 const keepsOff = () => new Set(Array.isArray(lib.theme.keepsOff) ? lib.theme.keepsOff : []);
 function keepPicks() {
   const K = KS(); if (!K) return [];
   const off = keepsOff();
-  return Object.entries(lib.keeps || {}).filter(([k]) => K.kindOf(k) === 'keep' && !off.has(k) && KEEP3D[K.modelOf(k)])
+  return Object.entries(lib.keeps || {}).filter(([k]) => K.kindOf(k) === 'keep' && !off.has(k) && specOf(k))
     .sort((a, b) => String((b[1] && b[1].at) || '').localeCompare(String((a[1] && a[1].at) || '')) || a[0].localeCompare(b[0])).map(([k]) => k);
 }
 function nookPicks() {
@@ -370,9 +378,9 @@ function nookPicks() {
   const off = keepsOff();
   return K.LIST.filter((x) => x.kind === 'nook' && lib.keeps && lib.keeps[x.key] && !off.has(x.key)).map((x) => x.key);
 }
-const keepSpec = (k) => KEEP3D[KS().modelOf(k)];
+const keepSpec = (k) => specOf(k);
 async function keepModel(k) {
-  const m = KS().modelOf(k), spec = KEEP3D[m];
+  const m = KS().modelOf(k), spec = specOf(k);
   if (spec.made) return madePiece(m, m === 'ornament' ? k.slice(9) : undefined);
   const p = await loadPiece(spec.file, spec);
   return spec.plinth ? (p.plinthed || (p.plinthed = onPlinth(p))) : p;
@@ -3443,8 +3451,8 @@ function keepHit(px, py) {
 function keepCard(key) {
   const K = KS(), it = K && K.item(key), rec = (lib.keeps || {})[key] || {};
   if (!it) return;
-  openCard(`<div class="eyebrow">${it.kind === 'nook' ? 'Book nook' : 'Keepsake'}</div><h2>${esc(it.name.replace(/^Book nook: /, ''))}</h2>
-    <div class="plaque"><span>Earned ${rec.at ? esc(fmtDate(rec.at)) : ''}</span><span>${esc(rec.line || it.plaque || '')}</span></div>
+  openCard(`<div class="eyebrow">${it.patron ? 'Patron decor' : it.monthly ? 'Patron’s keepsake' : it.kind === 'nook' ? 'Book nook' : 'Keepsake'}</div><h2>${esc(it.name.replace(/^Book nook: /, ''))}</h2>
+    <div class="plaque">${rec.at ? `<span>${it.monthly ? 'Arrived' : 'Earned'} ${esc(fmtDate(rec.at))}</span>` : ''}<span>${esc(rec.line || it.plaque || '')}</span></div>
     <div class="acts">${HOST ? '<button type="button" data-act="keeps">All keepsakes</button>' : ''}${HOST ? `<button type="button" class="quiet" data-act="keep-away" data-k="${esc(key)}">Put it away</button>` : ''}</div>`, 'keep');
 }
 // ---------------------------------------------------------------- browsing the bookcase
@@ -4531,6 +4539,7 @@ function applyEarned() {
 }
 // the big floor pieces (keepsakes.js kind 'floor'), in the rooms with space for them: the suit of
 // armour stands to the right of the tall front doors, facing in
+const patronNow = () => !!(window.TomesteadPatron && window.TomesteadPatron.is());
 let floorG = null, floorTok = 0;
 const floorModels = {};
 const loadFloor = (n) => (floorModels[n] ||= loadModel(n));
@@ -4539,9 +4548,12 @@ function buildFloorNow() {
   if (floorG) { scene.remove(floorG); floorG = null; }
   if (world.shell.tier === 'study') return;
   const off = keepsOff();
-  if (!(lib.keeps && lib.keeps.armour) || off.has('armour')) return;
-  // a scanned suit of plate (models/armour.glb) on an oak plinth, and a lion banner hung on the wall behind
-  Promise.all([loadFloor('armour'), loadFloor('banner')]).then(([arm, ban]) => {
+  // Patron decor: the black knight's suit (it stands here for a Patron whether or not the steel one is earned)
+  const black = patronNow() && lib.theme.patronArmour === 'black';
+  if (!black && (!(lib.keeps && lib.keeps.armour) || off.has('armour'))) return;
+  // a suit of plate (models/armour.glb, or later/breastplate-legendary.glb for the black knight) on an
+  // oak plinth, and a lion banner hung on the wall behind
+  Promise.all([loadFloor(black ? 'later/breastplate-legendary' : 'armour'), loadFloor('banner')]).then(([arm, ban]) => {
     if (tok !== floorTok || !world || !arm) return;
     const zF = world.shell.dims.zF, x = -1.7, z = zF - 0.55;
     floorG = new THREE.Group(); floorG.userData.dyn = true; scene.add(floorG);
@@ -4550,7 +4562,7 @@ function buildFloorNow() {
     const WM = world.M; box(0.7, 0.08, 0.56, WM.caseDark, 0, 0.04, 0, plinth); box(0.64, 0.035, 0.5, WM.caseShelf, 0, 0.0975, 0, plinth);
     const a = fit(arm, 1.8); a.position.set(x, 0.115, z); a.rotation.y = Math.PI; floorG.add(a);
     if (ban) { const b = fit(ban, 1.35); b.position.set(x, 1.45, zF - 0.06); b.rotation.y = Math.PI; floorG.add(b); }
-    floorG.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.floorKeep = 'armour'; if (o.material) o.material.envMapIntensity = 1.8; } });
+    floorG.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.floorKeep = black ? 'armour-black' : 'armour'; if (o.material) o.material.envMapIntensity = 1.8; } });
     renderer.shadowMap.needsUpdate = true; kick();
   });
 }
@@ -4638,7 +4650,7 @@ function queueArrivals() {
   if (q.length) { pendingArrive.push(...q); syncShown(); }
   playArrival();
 }
-function syncShown() { if (!world) return; const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive, !!(lib.keeps && lib.keeps.armour), keepsOff().has('armour')]); if (sig !== lastEarned) { lastEarned = sig; applyEarned(); } }
+function syncShown() { if (!world) return; const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive, !!(lib.keeps && lib.keeps.armour), keepsOff().has('armour'), patronNow(), lib.theme.patronArmour || '']); if (sig !== lastEarned) { lastEarned = sig; applyEarned(); } }
 function idle() { return world && !arriving && !outBook && !tween && !customizing && !settled && where === 'main' && $('card').hidden && !document.querySelector('dialog[open]') && active; }
 function playArrival() {
   if (!pendingArrive.length || !idle()) return;

@@ -638,6 +638,11 @@ window.TomesteadWrapped = function (api) {
   function renderStill(c, W, H, t) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); background(x, W, H, c.pal, 3); c.draw(x, W, H, t, S); return cv; }
   async function savePicture() {
     const cv = renderStill(list[list.length - 1], 1080, 1920, 20);
+    // a Patron's wax seal in the corner
+    if (window.TomesteadPatron && window.TomesteadPatron.is()) {
+      const im = await new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'tex/seal.svg'; });
+      if (im) { const x = cv.getContext('2d'); x.save(); x.translate(1080 - 120, 1920 - 140); x.rotate(-0.12); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 14; x.shadowOffsetY = 6; x.drawImage(im, -85, -85, 170, 170); x.restore(); }
+    }
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
     if (blob) await deliver(blob, `My ${S.year} in books.png`);
   }

@@ -43,6 +43,7 @@
     { key: 'whale', name: 'Bronze whale', genre: 'nature', need: 3, hint: 'Finish 3 books on science or nature', plaque: 'for your third book about the natural world' },
     // floor pieces: life-size, standing in the Study and the bigger rooms
     { key: 'armour', kind: 'floor', name: 'Suit of armour', genre: 'legend', need: 5, hint: 'Finish 5 fantasy books or tales of knights and legends', plaque: 'for five tales of knights and legends' },
+    { key: 'armour-black', kind: 'floor', patron: true, name: 'Black knight’s armour', hint: 'Patron decor', plaque: 'Patron decor: a black knight’s suit of plate' },
     { key: 'clock', name: 'Mantel clock', milestone: 25, hint: 'Finish 25 books', plaque: 'for your 25th book' },
     { key: 'chest', name: 'Treasure chest', milestone: 50, hint: 'Finish 50 books', plaque: 'for your 50th book' },
     { key: 'hourglass', name: 'Hourglass', streak: 30, hint: 'Read 30 days in a row', plaque: 'for thirty days of reading in a row' },
@@ -57,6 +58,24 @@
     { key: 'nook-village', kind: 'nook', name: 'Book nook: Snowy village', milestone: 100, hint: 'Finish 100 books', plaque: 'for your 100th book' },
   ];
   const BY = Object.fromEntries(LIST.map((k) => [k.key, k]));
+
+  // the Patron's keepsake of the month (key 'month-YYYY-MM'): one piece, picked for that month's big
+  // book, arriving on the 1st. The list ships with the app (monthly.json) and is refreshed from the
+  // website, so a new month's piece can arrive without an app update (its model can live on the web).
+  // model: a file in room/models/ (without .glb), or url: a .glb on the web; h: its height in metres.
+  const MONTHLY = {};
+  function addMonthly(list) {
+    for (const m of Array.isArray(list) ? list : []) {
+      if (!m || !/^\d{4}-\d\d$/.test(m.month) || !(m.model || m.url) || !m.name) continue;
+      const [y, mo] = m.month.split('-').map(Number);
+      const monthName = new Date(y, mo - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      MONTHLY['month-' + m.month] = { key: 'month-' + m.month, kind: 'keep', monthly: true, month: m.month, name: m.name, book: m.book || '',
+        model: m.model || ('web-' + m.month), url: m.url || null, h: Number(m.h) || 0.16, turn: m.turn || 0.25, centre: !!m.centre,
+        thumb: m.thumb || null, hint: 'A Patron’s keepsake for ' + monthName,
+        plaque: m.plaque || ('the Patron’s keepsake for ' + monthName + (m.book ? ', for “' + m.book + '”' : '')) };
+    }
+  }
+  const monthlyFor = (ym) => MONTHLY['month-' + ym] || null;
 
   const idOf = (b) => String(b.olKey || b.isbn || (String(b.title || '').trim().toLowerCase() + '|' + String(b.author || '').trim().toLowerCase()));
   const finishes = (b) => [b.finished, ...(Array.isArray(b.rereads) ? b.rereads : [])].filter(Boolean).map(String);
@@ -138,6 +157,7 @@
   // the catalog entry for a saved key ('ornament-2026' → the ornament)
   function item(key) {
     if (BY[key]) return BY[key];
+    if (MONTHLY[key]) return MONTHLY[key];
     const m = /^ornament-(\d{4})$/.exec(key);
     if (m) return Object.assign({}, BY.ornament, { key, year: m[1], name: `Glass ornament, ${m[1]}` });
     return null;
@@ -146,5 +166,5 @@
   // the model a key uses (the ornaments share one, coloured by year)
   const modelOf = (key) => (/^ornament-/.test(key) ? 'ornament' : key);
 
-  window.TomesteadKeepsakes = { LIST, item, kindOf, modelOf, stats, progressOf, earnedBy, update, genresOf };
+  window.TomesteadKeepsakes = { LIST, item, kindOf, modelOf, stats, progressOf, earnedBy, update, genresOf, addMonthly, monthlyFor, MONTHLY };
 })();

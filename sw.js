@@ -1,5 +1,5 @@
 /* Tomestead service worker: always fresh when online, still works offline */
-const VERSION = 'tomestead-v81';
+const VERSION = 'tomestead-v82';
 const SHELL = [
   './',
   'index.html',
@@ -23,6 +23,11 @@ const SHELL = [
   'importer.js',
   'scan.js',
   'letters.js',
+  'patron.js',
+  'almanac.js',
+  'releases.js',
+  'asktome.js',
+  'monthly.json',
   'wrapped.js',
   'yearreview.js',
   'share.js',

@@ -2,7 +2,10 @@
    desk. Tap it and the seal breaks and the letter unfolds. Milestones: books finished (1, 5, 10, 25,
    50, 100, 250, 500), a year's goal met, streaks (7, 30, 100, 365 days) and a year since your first
    book. The first time this runs, milestones already reached are noted quietly (no pile of old
-   mail); only new ones arrive. Kept in settings (prefs.letters = { sent: {key: time}, read: {key: 1} }). */
+   mail); only new ones arrive. Kept in settings (prefs.letters = { sent: {key: time}, read: {key: 1},
+   posts: {key: {title, body[], sign, kind}} }). Other parts of the app can post a letter of their own
+   (Patron letters: a new book from an author you love, the monthly Almanac, the month's keepsake):
+   post({ key, title, body, sign, kind }); each key arrives once. */
 window.TomesteadLetters = function (api) {
   'use strict';
   const esc = api.esc;
@@ -38,11 +41,30 @@ window.TomesteadLetters = function (api) {
       const yrs = Math.floor((Date.now() - first) / (365.25 * 86400000));
       for (let y = 1; y <= yrs; y++) out.push({ key: 'anniv' + y, make: () => WORDS.anniv(y) });
     }
+    for (const [k, p] of Object.entries(state().posts)) out.push({ key: k, make: () => p });
     return out;
   }
   function state() {
     const s = api.get() || {};
-    return { sent: s.sent || {}, read: s.read || {}, started: !!s.started };
+    return { sent: s.sent || {}, read: s.read || {}, started: !!s.started, posts: s.posts || {} };
+  }
+  // a letter from elsewhere in the app; true if it's new (each key is only ever posted once)
+  function post(L) {
+    const st = state();
+    if (!L || !L.key || st.posts[L.key] || st.sent[L.key]) return false;
+    st.posts[L.key] = { title: String(L.title || ''), body: (L.body || []).map(String), sign: L.sign || '', kind: L.kind || '', action: L.action || null };
+    st.sent[L.key] = Date.now(); st.started = true;
+    // keep the post box from growing forever: the newest 60 stay
+    const keys = Object.keys(st.posts).sort((a, b) => (st.sent[b] || 0) - (st.sent[a] || 0));
+    for (const k of keys.slice(60)) { delete st.posts[k]; }
+    api.set(st); api.changed();
+    return true;
+  }
+  // every posted letter of one kind, newest first (the Almanac's back issues)
+  const archive = (kind) => { const st = state(); return Object.entries(st.posts).filter(([, p]) => !kind || p.kind === kind).map(([key, p]) => ({ key, ...p, at: st.sent[key] || 0 })).sort((a, b) => b.at - a.at); };
+  function reopen(key) {
+    const st = state(); if (!st.posts[key]) return false;
+    delete st.read[key]; api.set(st); return open(key);
   }
   // note anything newly reached; returns true if something new arrived
   function check() {
@@ -57,9 +79,9 @@ window.TomesteadLetters = function (api) {
     if (!st.started || fresh) { st.started = true; api.set(st); }
     return fresh;
   }
-  function pending() {
+  function pending(only) {
     const st = state();
-    const keys = Object.keys(st.sent).filter(k => !st.read[k]).sort((a, b) => st.sent[a] - st.sent[b]);
+    const keys = only ? [only] : Object.keys(st.sent).filter(k => !st.read[k]).sort((a, b) => st.sent[a] - st.sent[b]);
     const all = Object.fromEntries(reached().map(r => [r.key, r]));
     const k = keys.find(x => all[x]);
     return k ? { key: k, ...all[k].make(), at: st.sent[k] } : null;
@@ -67,8 +89,8 @@ window.TomesteadLetters = function (api) {
 
   // ---------- the letter itself ----------
   let el = null;
-  function open() {
-    const L = pending();
+  function open(only) {
+    const L = pending(only);
     if (!L) return false;
     if (!el) {
       el = document.createElement('div');
@@ -81,6 +103,8 @@ window.TomesteadLetters = function (api) {
           setTimeout(() => { const b = el.querySelector('[data-lt="close"]'); if (b) b.focus({ preventScroll: true }); }, 900);
           return;
         }
+        const act = e.target.closest('[data-lt="act"]');
+        if (act) { const P = state().posts[el.dataset.key]; if (P && P.action && api.action) { api.action(P.action); act.disabled = true; act.textContent = P.action.done || 'Done'; } return; }
         if (e.target.closest('[data-lt="close"]') || e.target === el) close();
       });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el && !el.hidden) close(); });
@@ -92,7 +116,8 @@ window.TomesteadLetters = function (api) {
           <p class="lt-date">${esc(date)}</p>
           <h2 id="ltTitle">${esc(L.title)}</h2>
           ${L.body.map(p => `<p>${esc(p)}</p>`).join('')}
-          <p class="lt-sign">With warm regards,<br><span>the Reading Room</span></p>
+          <p class="lt-sign">${L.sign ? esc(L.sign) : 'With warm regards,'}<br><span>the Reading Room</span></p>
+          ${L.action ? `<button type="button" class="btn btn-gold lt-act" data-lt="act">${esc(L.action.label)}</button>` : ''}
           <button type="button" class="btn btn-ink lt-close" data-lt="close">Put it away</button>
         </div>
         <div class="lt-flap" aria-hidden="true"></div>
@@ -113,5 +138,5 @@ window.TomesteadLetters = function (api) {
     api.changed();
   }
 
-  return { check, pending, open };
+  return { check, pending, open, post, archive, reopen };
 };

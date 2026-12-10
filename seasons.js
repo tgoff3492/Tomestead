@@ -34,7 +34,13 @@
   function now(theme, d) {
     const mode = theme && theme.seasons ? theme.seasons : 'auto';
     if (mode === 'off') return { season: null, holiday: null, year: null };
-    const a = at(d);
+    let a = at(d);
+    // Patrons get each season and holiday a week before everyone else (early access): what arrives in
+    // seven days arrives now (a holiday already under way isn't cut short)
+    if (window.TomesteadPatron && window.TomesteadPatron.is()) {
+      const b = at(new Date((d || new Date()).getTime() + 7 * 86400000));
+      if (ON[b.season] && ((!a.holiday && b.holiday) || (b.season !== a.season && !a.holiday))) a = { ...b, early: true };
+    }
     return ON[a.season] ? a : { season: null, holiday: null, year: null };
   }
   window.TomesteadSeasons = { NAMES, BLURB, ON, at, now };
