@@ -165,7 +165,8 @@
   let user = null;
   let hooks = null;
   let ready = false;
-  let family = false;   // on the guest list with family: true (see the family paintings)
+  let family = false;   // in a household (see the family room and paintings)
+  let legacyFamily = false;   // marked family: true on the old guest list: moves into the founders household
   let admin = false;    // admin: true on the guest list: can read the error reports and feedback
   let leaving = false;  // deleting the account: nothing more goes up to the cloud
 
@@ -202,11 +203,11 @@
     // marks family (family: true), who share the family paintings and shelves.
     // true when checked, or null when we can't tell (offline)
     const email = String(u.email || '').toLowerCase();
-    family = false;
+    legacyFamily = false;
     if (!email) return true;
     try {
       const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'invites', email));
-      family = snap.exists() && (snap.data() || {}).family === true;
+      legacyFamily = snap.exists() && (snap.data() || {}).family === true;
       admin = snap.exists() && (snap.data() || {}).admin === true;
       return true;
     } catch (e) {
@@ -244,8 +245,7 @@
     hide();
     listen();
     if (admin) window.dispatchEvent(new CustomEvent('tomestead:admin'));
-    loadFamily();
-    loadFamilyShelves();
+    loadHousehold().then(() => { loadFamily(); loadFamilyShelves(); publishShelf(); });
   }
 
   async function onGateSubmit(e) {
@@ -370,12 +370,12 @@
       }
       await F.deleteDoc(F.doc(db, 'users', me));
       // family paintings this account added, and its family shelf
-      if (family) {
+      if (household) {
         for (const p of famList.filter((x) => x.by === me && !x.src)) {
-          await F.deleteDoc(F.doc(db, 'familyPaintings', p.id)).catch(() => {});
-          await S.deleteObject(S.ref(storage, `family/${p.id}.jpg`)).catch(() => {});
+          await F.deleteDoc(F.doc(db, 'households', household.id, 'paintings', p.id)).catch(() => {});
+          if (p.path) await S.deleteObject(S.ref(storage, p.path)).catch(() => {});
         }
-        await F.deleteDoc(F.doc(db, 'familyShelves', me)).catch(() => {});
+        await leaveHousehold().catch(() => {});
       }
       // cover photos: the ones this device knows about, plus anything else in the folder
       const paths = new Set((hooks.books() || []).map((b) => b && b.art && b.art.path).filter((p) => typeof p === 'string' && p.startsWith(`covers/${me}/`)));
@@ -638,6 +638,142 @@
     fb.S.deleteObject(fb.S.ref(fb.storage, path)).catch(() => {});
   }
 
+
+  // ---------- households ----------
+  // A household is a private family group: its own family room (each member's shelves) and its own
+  // family paintings. households/<id> { name, owner, members: [uid], names: { uid: name } }, with
+  // shelves/ and paintings/ inside it; only members can read any of it (see the rules). People join
+  // with a one-time invite code (householdInvites/<code>), made by any member and good for 14 days.
+  // The readers marked family: true on the old guest list are moved into the 'founders' household.
+  const HH_KEY = 'tomestead.household' + (uid ? ':' + uid : '');
+  let household = (() => { try { const h = JSON.parse(ls.get(HH_KEY)); return h && h.id ? h : null; } catch { return null; } })();
+  family = !!household;
+  const FOUNDERS = 'founders';
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I: easy to read out
+  function keepHousehold(h) {
+    household = h ? { id: h.id, name: String(h.name || 'Our family').slice(0, 40), owner: h.owner || '', members: Array.isArray(h.members) ? h.members.slice(0, 12) : [], names: h.names || {} } : null;
+    family = !!household;
+    if (household) ls.set(HH_KEY, JSON.stringify(household)); else ls.del(HH_KEY);
+    window.dispatchEvent(new Event('tomestead:household'));
+  }
+  const hhDoc = (id) => fb.F.doc(fb.db, 'households', id || household.id);
+  async function loadHousehold() {
+    if (!user || !fb) return household;
+    const { F } = fb;
+    try {
+      const snap = await F.getDocs(F.query(F.collection(fb.db, 'households'), F.where('members', 'array-contains', user.uid), F.limit(1)));
+      if (!snap.empty) { const d = snap.docs[0]; keepHousehold({ id: d.id, ...d.data() }); return household; }
+      // not in one yet: the old family list moves into the founders household
+      if (legacyFamily) { await joinFounders(); return household; }
+      keepHousehold(null);
+    } catch (e) { console.warn('Tomestead: household not loaded', e); }
+    return household;
+  }
+  async function joinFounders() {
+    const { F } = fb, ref = hhDoc(FOUNDERS);
+    const snap = await F.getDoc(ref).catch(() => null);
+    const name = myName();
+    if (snap && snap.exists()) {
+      await F.updateDoc(ref, { members: F.arrayUnion(user.uid), [`names.${user.uid}`]: name });
+    } else {
+      await F.setDoc(ref, { name: 'Our family', owner: user.uid, members: [user.uid], names: { [user.uid]: name }, at: F.serverTimestamp() });
+    }
+    const after = await F.getDoc(ref);
+    keepHousehold({ id: FOUNDERS, ...after.data() });
+    // the family paintings come along (once): copied from the old shared list
+    try {
+      const have = await F.getDocs(F.collection(fb.db, 'households', FOUNDERS, 'paintings'));
+      if (have.empty) {
+        const old = await F.getDocs(F.collection(fb.db, 'familyPaintings'));
+        for (const d of old.docs) await F.setDoc(F.doc(fb.db, 'households', FOUNDERS, 'paintings', d.id), d.data());
+      }
+    } catch (e) { console.warn('Tomestead: family paintings not moved', e); }
+  }
+  async function createHousehold(name) {
+    if (!user || !fb) throw new Error('signed-out');
+    if (household) throw Object.assign(new Error('You’re already in a household.'), { code: 'tomestead/in-household' });
+    const { F } = fb, ref = F.doc(F.collection(fb.db, 'households'));
+    const nm = String(name || '').trim().slice(0, 40) || 'Our family';
+    await F.setDoc(ref, { name: nm, owner: user.uid, members: [user.uid], names: { [user.uid]: myName() }, at: F.serverTimestamp() });
+    keepHousehold({ id: ref.id, name: nm, owner: user.uid, members: [user.uid], names: { [user.uid]: myName() } });
+    publishShelf(true); loadFamily(); loadFamilyShelves();
+    return household;
+  }
+  async function inviteCode() {
+    if (!user || !fb || !household) throw new Error('no-household');
+    const { F } = fb;
+    for (let tries = 0; tries < 4; tries++) {
+      const bytes = crypto.getRandomValues(new Uint8Array(8));
+      const code = Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+      const ref = F.doc(fb.db, 'householdInvites', code);
+      try {
+        await F.setDoc(ref, { hid: household.id, by: user.uid, name: household.name, at: F.serverTimestamp(), until: F.Timestamp.fromMillis(Date.now() + 14 * 86400000) });
+        return code;
+      } catch (e) { if (!(e && e.code === 'permission-denied')) throw e; }   // (taken: try another)
+    }
+    throw new Error('Couldn’t make an invite just now. Please try again.');
+  }
+  // what an invite is for, before joining (so the person sees the household's name)
+  async function lookInvite(code) {
+    if (!user || !fb) throw new Error('signed-out');
+    const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'householdInvites', c));
+    if (!snap.exists()) return null;
+    const x = snap.data() || {};
+    if (x.until && x.until.toMillis && x.until.toMillis() < Date.now()) return { expired: true };
+    return { code: c, hid: x.hid, name: String(x.name || 'a household').slice(0, 40) };
+  }
+  async function joinHousehold(code) {
+    const inv = await lookInvite(code);
+    if (!inv) throw Object.assign(new Error('That invite code wasn’t found. Check it and try again.'), { code: 'tomestead/no-invite' });
+    if (inv.expired) throw Object.assign(new Error('That invite has expired. Ask for a new one.'), { code: 'tomestead/expired' });
+    if (household && household.id === inv.hid) return household;
+    if (household) await leaveHousehold();
+    const { F } = fb;
+    await F.updateDoc(hhDoc(inv.hid), { members: F.arrayUnion(user.uid), [`names.${user.uid}`]: myName(), joinCode: inv.code });
+    const snap = await F.getDoc(hhDoc(inv.hid));
+    keepHousehold({ id: inv.hid, ...snap.data() });
+    shelfSent = null; publishShelf(true); loadFamily(); loadFamilyShelves();
+    return household;
+  }
+  // leave (or, for the owner, remove someone); the last one out closes the household
+  async function leaveHousehold() {
+    if (!user || !fb || !household) return;
+    const { F } = fb, h = household, me = user.uid;
+    await F.deleteDoc(F.doc(fb.db, 'households', h.id, 'shelves', me)).catch(() => {});
+    const rest = h.members.filter((m) => m !== me);
+    if (!rest.length) {
+      // the last one: take down this household's paintings, then the household
+      try {
+        const ps = await F.getDocs(F.collection(fb.db, 'households', h.id, 'paintings'));
+        for (const d of ps.docs) { const x = d.data() || {}; await F.deleteDoc(d.ref).catch(() => {}); if (x.path && String(x.path).startsWith(`households/${h.id}/`)) fb.S.deleteObject(fb.S.ref(fb.storage, x.path)).catch(() => {}); }
+      } catch {}
+      await F.deleteDoc(hhDoc(h.id)).catch(() => {});
+    } else {
+      const upd = { members: F.arrayRemove(me), [`names.${me}`]: F.deleteField() };
+      if (h.owner === me) upd.owner = rest[0];   // someone else looks after it now
+      await F.updateDoc(hhDoc(h.id), upd);
+    }
+    keepHousehold(null);
+    famShelves = []; ls.del(SHELF_KEY); keepFamily([]);
+    window.dispatchEvent(new Event('tomestead:familyshelves'));
+  }
+  async function removeMember(who) {
+    if (!user || !fb || !household || household.owner !== user.uid || who === user.uid) throw new Error('not-allowed');
+    const { F } = fb;
+    await F.deleteDoc(F.doc(fb.db, 'households', household.id, 'shelves', who)).catch(() => {});
+    await F.updateDoc(hhDoc(), { members: F.arrayRemove(who), [`names.${who}`]: F.deleteField() });
+    const snap = await F.getDoc(hhDoc());
+    keepHousehold({ id: household.id, ...snap.data() });
+    loadFamilyShelves();
+  }
+  async function renameHousehold(name) {
+    if (!user || !fb || !household) return;
+    const nm = String(name || '').trim().slice(0, 40); if (!nm) return;
+    await fb.F.updateDoc(hhDoc(), { name: nm });
+    keepHousehold({ ...household, name: nm });
+  }
+
   // ---------- family paintings ----------
   // Pictures for the reading room's frames, shared only between readers whose guest-list entry
   // (invites/<email>) has family: true. Files in Storage under family/, listed in the Firestore
@@ -681,12 +817,12 @@
     if (!family) { if (famList.length) keepFamily([]); return famList; }
     try {
       const { F } = fb;
-      const snap = await F.getDocs(F.collection(fb.db, 'familyPaintings'));
+      const snap = await F.getDocs(F.collection(fb.db, 'households', household.id, 'paintings'));
       keepFamily(snap.docs.map((d) => {
         const x = d.data() || {};
         const sealed = typeof x.src === 'string' && /^[\w/.-]+\.bin$/.test(x.src) && typeof x.key === 'string';
         return { id: d.id, name: String(x.name || 'Family painting').slice(0, 60), url: sealed ? null : x.url, src: sealed ? x.src : undefined, key: sealed ? x.key : undefined,
-          by: x.by || '', at: x.at && x.at.toMillis ? x.at.toMillis() : Date.now() };
+          path: typeof x.path === 'string' ? x.path : '', by: x.by || '', at: x.at && x.at.toMillis ? x.at.toMillis() : Date.now() };
       }).filter((x) => x.src || (typeof x.url === 'string' && x.url.startsWith('https://'))).sort((a, b) => a.at - b.at));
     } catch (e) {
       if (e && e.code === 'permission-denied') keepFamily([]);   // not (or no longer) family
@@ -697,21 +833,21 @@
   async function addFamilyPainting(name, blob) {
     if (!user || !fb || !family) throw new Error('not-family');
     const { F, S } = fb;
-    const ref = F.doc(F.collection(fb.db, 'familyPaintings'));
-    const path = `family/${ref.id}.jpg`;
+    const ref = F.doc(F.collection(fb.db, 'households', household.id, 'paintings'));
+    const path = `households/${household.id}/${ref.id}.jpg`;
     const r = S.ref(fb.storage, path);
     await S.uploadBytes(r, blob, { contentType: 'image/jpeg', cacheControl: 'private, max-age=31536000', customMetadata: { by: user.uid } });
     const url = await S.getDownloadURL(r);
     await F.setDoc(ref, { name: String(name).slice(0, 60), url, path, by: user.uid, at: F.serverTimestamp() });
-    keepFamily([...famList, { id: ref.id, name: String(name).slice(0, 60), url, by: user.uid, at: Date.now() }]);
+    keepFamily([...famList, { id: ref.id, name: String(name).slice(0, 60), url, path, by: user.uid, at: Date.now() }]);
     return ref.id;
   }
   async function removeFamilyPainting(id) {
     const p = famList.find((x) => x.id === id);
     if (!user || !fb || !p || p.by !== user.uid) throw new Error('not-yours');
     const { F, S } = fb;
-    await F.deleteDoc(F.doc(fb.db, 'familyPaintings', id));
-    S.deleteObject(S.ref(fb.storage, `family/${id}.jpg`)).catch(() => {});
+    await F.deleteDoc(F.doc(fb.db, 'households', household.id, 'paintings', id));
+    if (p.path) S.deleteObject(S.ref(fb.storage, p.path)).catch(() => {});
     keepFamily(famList.filter((x) => x.id !== id));
   }
 
@@ -758,7 +894,7 @@
     if (!user || !fb || !family || !ready || leaving) return;
     const { F } = fb;
     const f = (hooks.family && hooks.family()) || {};
-    const ref = F.doc(fb.db, 'familyShelves', user.uid);
+    const ref = F.doc(fb.db, 'households', household.id, 'shelves', user.uid);
     if (f.share === false) {
       if (shelfSent !== 'off') { shelfSent = 'off'; F.deleteDoc(ref).catch(() => { shelfSent = null; }); }
       return;
@@ -774,7 +910,7 @@
     if (!family) { if (famShelves.length) { famShelves = []; ls.del(SHELF_KEY); window.dispatchEvent(new Event('tomestead:familyshelves')); } return famShelves; }
     try {
       const { F } = fb;
-      const snap = await F.getDocs(F.collection(fb.db, 'familyShelves'));
+      const snap = await F.getDocs(F.collection(fb.db, 'households', household.id, 'shelves'));
       famShelves = snap.docs.filter((d) => d.id !== user.uid).map((d) => {
         const x = d.data() || {};
         return { uid: d.id, name: String(x.name || 'Family').slice(0, 40), sig: String(x.sig || ''), at: x.at && x.at.toMillis ? x.at.toMillis() : 0,
@@ -923,6 +1059,8 @@
     uploadCover,
     removeCover,
     isFamily: () => !!user && family,
+    household: () => (user && household ? { ...household, me: user.uid, owner: household.owner === user.uid } : null),
+    createHousehold, inviteCode, lookInvite, joinHousehold, leaveHousehold, removeMember, renameHousehold,
     familyPaintings: () => famList,
     familyShelves: () => famShelves,
     loadFamilyShelves,

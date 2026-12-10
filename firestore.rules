@@ -18,6 +18,23 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.get('family', false) == true;
     }
 
+    // Whoever runs Tomestead: admin: true on their guest-list entry (you set it in the console).
+    function admin() {
+      return reader()
+        && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.get('admin', false) == true;
+    }
+
+    // In household <hid> (a private family group).
+    function member(hid) {
+      return reader()
+        && request.auth.uid in get(/databases/$(database)/documents/households/$(hid)).data.members;
+    }
+    function owns(hid) {
+      return reader()
+        && get(/databases/$(database)/documents/households/$(hid)).data.owner == request.auth.uid;
+    }
+
     // The guest list (family only). You edit it in the console; the app may only check its own entry.
     match /invites/{email} {
       allow get: if request.auth != null && request.auth.token.email.lower() == email;
@@ -35,6 +52,78 @@ service cloud.firestore {
       }
     }
 
+    // Households: private family groups (the family room and the family paintings). Only members can
+    // read a household or anything in it. People join with an invite code a member made; the readers
+    // marked family on the guest list join the 'founders' household. The owner can rename it and
+    // remove people; anyone can leave; the last one out closes it.
+    match /households/{hid} {
+      allow read: if reader() && request.auth.uid in resource.data.members;
+      allow get: if hid == 'founders' && family();
+      allow create: if reader()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && (hid != 'founders' || family())
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+      allow update: if reader() && request.resource.data.members.size() <= 12 && (
+        // the owner: the name, the names, removing people, handing on the household
+        (resource.data.owner == request.auth.uid
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40)
+        // a member: their own name, or leaving (taking only themselves off)
+        || (request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names', 'owner'])
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
+          && resource.data.members.toSet().difference(request.resource.data.members.toSet()).hasOnly([request.auth.uid])
+          && (request.resource.data.owner == resource.data.owner || resource.data.owner == request.auth.uid))
+        // joining: adding only themselves, with a live invite to this household (or the old family list)
+        || (!(request.auth.uid in resource.data.members)
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet()) == [request.auth.uid].toSet()
+          && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0
+          && request.resource.data.owner == resource.data.owner
+          && request.resource.data.name == resource.data.name
+          && ((hid == 'founders' && family())
+            || (request.resource.data.joinCode is string
+              && get(/databases/$(database)/documents/householdInvites/$(request.resource.data.joinCode)).data.hid == hid
+              && get(/databases/$(database)/documents/householdInvites/$(request.resource.data.joinCode)).data.until > request.time)))
+        // whoever runs Tomestead can look after the founders household
+        || (hid == 'founders' && admin())
+      );
+      allow delete: if reader() && resource.data.owner == request.auth.uid && resource.data.members.size() <= 1;
+
+      // each member's shelves (titles, authors, stars, status; never reviews or notes)
+      match /shelves/{uid} {
+        allow read: if member(hid);
+        allow create, update: if member(hid) && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'books', 'sig', 'at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.books is list && request.resource.data.books.size() <= 1200;
+        allow delete: if reader() && (request.auth.uid == uid || owns(hid));
+      }
+      // the household's paintings (the picture itself is in Storage at households/<hid>/<id>.jpg)
+      match /paintings/{id} {
+        allow read: if member(hid);
+        allow create: if member(hid)
+          && request.resource.data.keys().hasOnly(['name', 'url', 'path', 'by', 'at', 'src', 'key'])
+          && (request.resource.data.by == request.auth.uid || hid == 'founders')
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && (!('url' in request.resource.data) || request.resource.data.url.size() <= 1000);
+        allow delete: if member(hid) && (resource.data.by == request.auth.uid || owns(hid));
+      }
+    }
+    // Invite codes: anyone signed in can look one up (by its code); members make them for their household.
+    match /householdInvites/{code} {
+      allow get: if reader();
+      allow create: if reader()
+        && code.matches('^[A-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['hid', 'by', 'name', 'at', 'until'])
+        && request.resource.data.by == request.auth.uid
+        && member(request.resource.data.hid)
+        && request.resource.data.until < request.time + duration.value(15, 'd');
+      allow delete: if reader() && resource.data.by == request.auth.uid;
+    }
+
+    // (Before households: the one shared family's paintings and shelves. Read once to move them into
+    // the founders household; kept so nothing is lost.)
     // Family paintings (Customize → Paintings): only family can see them; each person can
     // add their own and remove only their own. The picture itself is in Storage at family/<id>.jpg.
     match /familyPaintings/{id} {
@@ -77,13 +166,6 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['isbn', 'title', 'uid', 'at'])
         && request.resource.data.isbn is string && request.resource.data.isbn.size() <= 13;
-    }
-
-    // Whoever runs Tomestead: admin: true on their guest-list entry (you set it in the console).
-    function admin() {
-      return reader()
-        && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
-        && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.get('admin', false) == true;
     }
 
     // Feedback from inside the app (••• → Send feedback) and automatic error reports.
