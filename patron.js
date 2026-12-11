@@ -180,12 +180,12 @@
         <p class="pt-lede">Every premium piece of decor, a new keepsake each month, and letters about the books you’ll love next.</p></div>
         <ul class="pt-perks">${perks}</ul>
         <div class="pt-plans" role="radiogroup" aria-label="Choose a plan">
-          ${plan(P.yearly, 'Yearly', perMonth() + ' · shared with family', 'Best value')}
+          ${plan(P.yearly, 'Yearly', perMonth(), 'Best value')}
           ${plan(P.monthly, 'Monthly', '', '')}
           ${plan(P.lifetime, 'Lifetime', 'Pay once, keep it forever', '')}
         </div>
         <div class="pt-foot">
-          <button type="button" class="pt-buy" data-pt="buy"${busy ? ' disabled' : ''}>${busy ? 'One moment…' : APP ? 'Become a Patron' : 'Available in the iPhone and iPad app'}</button>
+          <button type="button" class="pt-buy" data-pt="buy"${busy ? ' disabled' : ''}>${busy ? 'One moment…' : 'I’m a Patron'}</button>
           ${note ? `<p class="pt-note" role="status">${esc(note)}</p>` : ''}
           <p class="pt-fine">${esc(renew)} Everything you log stays free, always.</p>
           <p class="pt-legal"><a href="${TERMS}" target="_blank" rel="noopener">Terms of Use</a> · <a href="${PRIVACY}" target="_blank" rel="noopener">Privacy</a></p>
