@@ -2942,7 +2942,7 @@ function framing(name) {
   const fov = fovFor(name), vt = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
   const hf = 2 * Math.atan(vt * camera.aspect);
   if (name === 'house') return houseFraming(s, t, dir, vt, hf);
-  if (name === 'mailview') return { pos: p, dir, dist: base };   // (the lab's look at the mailbox: out on the path, as placed)
+  if (name === 'mailbox') return { pos: p, dir, dist: base };   // (out on the path, as placed: not pulled back inside the house)
   const need = Math.max(s.w / 2 / Math.tan(hf / 2), s.h / 2 / vt);
   const d = Math.min(s.max, Math.max(base, need));
   const pos = t.clone().addScaledVector(dir, -d);
@@ -3029,6 +3029,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const haptic = (k) => { if (window.TomesteadHaptic) window.TomesteadHaptic(k); };
 function go(name, dur = 1.5, { arrive = true } = {}) {
   if (!outBook && name !== station) haptic('select');
+  if (name !== 'mailbox' && doorA > 0) swingDoor(false);
   if (name !== 'shelf' && asideNow.length) { for (const o of asideNow) o.visible = true; asideNow = []; }
   if (outBook && outBook.phase === 'held') dropOutBook();     // going somewhere else: the book you're holding goes home
   if (outBook) return;              // the book is open: closing it brings you back
@@ -3078,6 +3079,7 @@ function arrived(name) {
   else if (name === 'family') familyCard();
   else if (/^fam\d$/.test(name)) famPersonCard(Number(name.slice(3)));
   else if (name === 'paper') { peekNext = false; triviaCard(); } // the day's question opens in full
+  else if (name === 'mailbox') { peekNext = false; openMailbox(); }
   else if (isHome(name)) { peekNext = false; if (!growIntro()) firstRun(); }
   peekNext = false;
   setTimeout(playArrival, 400);
@@ -3231,7 +3233,7 @@ function outside() {
   const away = Math.hypot(dx, dy, dz);
   const out = away > 0.02;
   fitHaze(out);
-  const near = out ? THREE.MathUtils.clamp(away * 0.5, 0.05, 3) : 0.05, far = out ? 30 + away * 2 : 150;
+  const near = out && station !== 'mailbox' ? THREE.MathUtils.clamp(away * 0.5, 0.05, 3) : 0.05, far = out ? 30 + away * 2 : 150;
   if (Math.abs(camera.near - near) > 0.01 || Math.abs(camera.far - far) > 0.5) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
   if (out === isOut) return;
   isOut = out;
@@ -3250,8 +3252,12 @@ function buildYardNow() {
   world.yard.setLook(mode);
   world.yard.setSeason(seasonNow().season);
   syncMail();
-  // the lab page: a close look at the mailbox (?st=mailview)
-  if (!HOST && world.yard.mailAt && world.yard.mailAt()) { const [mx, my, mz] = world.yard.mailAt(); STATIONS.mailview = { p: [mx + 3.2, my + 0.45, mz + 0.9], t: [mx, my - 0.02, mz + 0.05], w: 1.1, h: 1.0, max: 5, fov: 20, free: true }; }
+  // the mailbox close up: standing on the path a little to its right, looking at its front door
+  // (the lab page can start there: ?st=mailbox)
+  const ma = world.yard.mailAt && world.yard.mailAt();
+  if (ma) { const [mx, my, mz] = ma; STATIONS.mailbox = { p: [mx + 0.5, my + 0.28, mz + 1.15], t: [mx, my + 0.02, mz + 0.18], w: 0.6, h: 0.5, max: 2, fov: 40 }; }
+  else delete STATIONS.mailbox;
+  if (world.yard.setDoor) world.yard.setDoor(doorA);
 }
 // The haze: from outside it starts a little beyond the room and closes in over the far woods; inside the
 // room there's none (it's pushed out of reach rather than switched off, which would rebuild every shader).
@@ -3377,7 +3383,8 @@ function tap(px, py) {
     if (kindOf(first.object.userData) === 'shelf' && station !== 'shelf' && world.books.page !== 0 && !first.object.userData.book) { world.books.showPage(0); shelfTools(); }
     const st = kindOf(first.object.userData);
     // the mailbox by the path: a letter waiting opens straight from it; otherwise in to the morning paper
-    if (st === 'mailbox') { if (pulled) putBack(); if (letterWaiting() && HOST && HOST.openLetter) { closeCard(); HOST.openLetter(); return; } return go('paper'); }
+    // the mailbox by the path: the view leans in, the front door drops open and what's inside comes out
+    if (st === 'mailbox') { if (pulled) putBack(); if (station === 'mailbox') return openMailbox(); return go('mailbox'); }
     // the door to the family parlour: through it, or (no household yet) start or join one
     if (st === 'familydoor') { if (isOut) return; if (pulled) putBack(); return throughFamilyDoor(); }
     // a floor piece (the suit of armour): its brass plaque
@@ -3747,6 +3754,7 @@ $('card-body').addEventListener('click', (e) => {
     if (a === 'arrange-reset') { setArrange({}); arrangeCard('The room has set them out again. Pick one up to move it, or tap Done.'); return; }
     if (a === 'arrange') { closeCard(); arrange(true); return; }
     if (a === 'letter' && HOST && HOST.openLetter) { closeCard(); HOST.openLetter(); return; }
+    if (a === 'go-paper') { closeCard(); go('paper'); return; }
     if (a === 'keeps' && HOST) { closeCard(); if (HOST.openCustomize) HOST.openCustomize('trinkets'); return; }
     if (a === 'keep-away' && HOST && HOST.keepAway) { closeCard(); HOST.keepAway(act.dataset.k); return; }
     if (a === 'fam-page') { const n = world.fam ? world.fam.pages : 1; famPage = (famPage + Number(act.dataset.d) + n) % n; closeCard(); crossTo('family', true); return; }
@@ -5196,9 +5204,38 @@ let lastSig = '', lastPaint = '', lastCups = '', lastDesk = '', lastWood = '', l
 function letterWaiting() { return HOST ? !!(HOST.letter && HOST.letter()) : params.get('mail') === '1'; }   // (the lab page: ?mail=1)
 function syncMail() {
   if (!world || !world.yard || !world.yard.setMail) return;
-  const q = window.TomesteadTrivia ? window.TomesteadTrivia.state().picked < 0 : false, L = letterWaiting();
-  world.yard.setMail(q || L, L);
+  const q = window.TomesteadTrivia ? window.TomesteadTrivia.state().picked < 0 : false;
+  world.yard.setMail(q || letterWaiting());
   kick();
+}
+// the mailbox's front door: swings down open (or shut again) on its bottom hinge
+let doorA = 0, doorRaf = 0;
+function swingDoor(open, then) {
+  cancelAnimationFrame(doorRaf);
+  const from = doorA, to = open ? 1 : 0, t0 = performance.now(), dur = calm.matches ? 120 : 620;
+  if (from === to) { if (then) then(); return; }
+  if (open) haptic('light');
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur), e = open ? 1 - (1 - k) ** 3 : k * k * (3 - 2 * k);
+    doorA = from + (to - from) * e;
+    if (world && world.yard && world.yard.setDoor) world.yard.setDoor(doorA);
+    renderer.shadowMap.needsUpdate = true; kick();
+    if (k < 1) doorRaf = requestAnimationFrame(step); else if (then) then();
+  };
+  doorRaf = requestAnimationFrame(step);
+}
+// arriving at the mailbox: the door drops open, then the letter (or word that the box is empty)
+function openMailbox() {
+  closeCard();
+  swingDoor(true, () => setTimeout(() => {
+    if (station !== 'mailbox') return;
+    if (letterWaiting() && HOST && HOST.openLetter) { HOST.openLetter(); return; }
+    const sample = !HOST && letterWaiting();
+    const q = Trivia && Trivia.state().picked < 0;
+    openCard(sample
+      ? '<div class="eyebrow">The mailbox</div><h2>A letter has come for you</h2><div class="meta">In the app, the sealed letter opens here: tap the seal to break it.</div>'
+      : `<div class="eyebrow">The mailbox</div><h2>No letters today</h2><div class="meta">Letters come when your reading reaches a milestone: the flag goes up when one is waiting.${q ? ' Today’s Paper is waiting on the armchair.' : ''}</div>${q ? '<div class="acts"><button type="button" data-act="go-paper">Read today’s Paper</button></div>' : ''}`, 'mailbox');
+  }, 220));
 }
 function refresh() {
   if (!HOST || !world) return;

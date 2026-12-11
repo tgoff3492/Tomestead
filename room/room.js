@@ -49457,7 +49457,7 @@ function buildForestYard(K, dims2, tier, ground) {
   ironParts.forEach((x) => x.dispose());
   m(mergeGeometries2(glassParts), glassM, 0, 0, 0);
   glassParts.forEach((x) => x.dispose());
-  let flag = null, mailEnv = null, mailBox = null;
+  let flag = null, mailBox = null, mailDoor = null;
   {
     const t = tier === "study" ? 0.11 : 0.09, p = curve.getPointAt(t), tg = curve.getTangentAt(t), side = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
     const q = p.clone().addScaledVector(side, -1.2);
@@ -49479,9 +49479,28 @@ function buildForestYard(K, dims2, tier, ground) {
     add2(new THREE.BoxGeometry(0.2, 0.1, 0.46), box2, 0, 1.07, 0);
     add2(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 24).rotateX(Math.PI / 2), box2, 0, 1.12, 0);
     const doorM = own(std3({ color: "#365443", roughness: 0.5, metalness: 0.3 }));
-    add2(new THREE.CylinderGeometry(0.101, 0.101, 8e-3, 24).rotateX(Math.PI / 2), doorM, 0, 1.12, 0.231);
-    add2(new THREE.BoxGeometry(0.202, 0.1, 8e-3), doorM, 0, 1.07, 0.231);
-    add2(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 1.12, 0.235);
+    mailDoor = new THREE.Group();
+    mailDoor.position.set(0, 1.02, 0.236);
+    MB.add(mailDoor);
+    const dpart = (geo, mat, x, y, z) => {
+      const o = new THREE.Mesh(own(geo), mat);
+      o.position.set(x, y, z);
+      o.userData.station = "mailbox";
+      mailDoor.add(o);
+      return o;
+    };
+    dpart(new THREE.CylinderGeometry(0.101, 0.101, 8e-3, 24).rotateX(Math.PI / 2), doorM, 0, 0.1, 0);
+    dpart(new THREE.BoxGeometry(0.202, 0.1, 8e-3), doorM, 0, 0.05, 0);
+    dpart(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 0.1, 8e-3);
+    {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.09, -0.045);
+      sh.lineTo(0.09, -0.045);
+      sh.lineTo(0.09, 0.05);
+      sh.absarc(0, 0.05, 0.09, 0, Math.PI, false);
+      sh.lineTo(-0.09, -0.045);
+      add2(new THREE.ShapeGeometry(sh, 16), own(new THREE.MeshBasicMaterial({ color: "#0d0a08" })), 0, 1.07, 0.2313);
+    }
     flag = new THREE.Group();
     flag.position.set(0.11, 1.08, -0.1);
     MB.add(flag);
@@ -49495,24 +49514,6 @@ function buildForestYard(K, dims2, tier, ground) {
     fl.userData.station = "mailbox";
     flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
-    mailEnv = new THREE.Group();
-    mailEnv.position.set(0.01, 1.19, 0.24);
-    mailEnv.rotation.set(-0.35, 0.55, 0.1);
-    mailEnv.scale.setScalar(1.5);
-    mailEnv.visible = false;
-    MB.add(mailEnv);
-    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, 0.11, 4e-3)), lambert({ color: "#f1e6cc" }));
-    envB.position.y = 0.045;
-    envB.userData.station = "mailbox";
-    mailEnv.add(envB);
-    const envF = new THREE.Mesh(own(new THREE.CylinderGeometry(1e-4, 0.08, 2e-3, 3).rotateX(Math.PI / 2)), lambert({ color: "#e2d2ae" }));
-    envF.rotation.z = Math.PI;
-    envF.scale.set(1, 0.7, 1);
-    envF.position.set(0, 0.07, 35e-4);
-    mailEnv.add(envF);
-    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.014, 0.015, 5e-3, 16).rotateX(Math.PI / 2)), own(std3({ color: "#8e1820", roughness: 0.35, metalness: 0.05 })));
-    envS.position.set(0, 0.05, 5e-3);
-    mailEnv.add(envS);
     caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
   }
   const patchT = tex2(512, 512, (x, w, h) => {
@@ -49855,7 +49856,7 @@ function buildForestYard(K, dims2, tier, ground) {
   });
   return {
     group: G,
-    // where the mailbox stands, in the world (the lab page's close look at it)
+    // where the mailbox stands, in the world (the room's close look at it)
     mailAt() {
       if (!mailBox) return null;
       G.updateMatrixWorld(true);
@@ -49917,17 +49918,19 @@ function buildForestYard(K, dims2, tier, ground) {
         g.visible = n;
       });
     },
-    // the mailbox flag: up while today's Paper or a letter is waiting; the envelope shows for a letter
-    setMail(up, letter) {
+    // the mailbox flag: up while today's Paper or a letter is waiting
+    setMail(up) {
       if (!flag) return;
       flag.rotation.x = up ? 0 : -Math.PI / 2;
       flag.updateMatrix();
       flag.updateMatrixWorld(true);
-      if (mailEnv && letter !== void 0) {
-        mailEnv.visible = !!letter;
-        mailEnv.updateMatrix();
-        mailEnv.updateMatrixWorld(true);
-      }
+    },
+    // the front door: 0 shut, 1 hanging open
+    setDoor(k) {
+      if (!mailDoor) return;
+      mailDoor.rotation.x = k * 1.55;
+      mailDoor.updateMatrix();
+      mailDoor.updateMatrixWorld(true);
     },
     dispose() {
       K.scene.remove(G);
@@ -55509,7 +55512,7 @@ function framing(name) {
   const fov2 = fovFor(name), vt = Math.tan(MathUtils.degToRad(fov2) / 2);
   const hf = 2 * Math.atan(vt * camera.aspect);
   if (name === "house") return houseFraming(s, t, dir, vt, hf);
-  if (name === "mailview") return { pos: p, dir, dist: base };
+  if (name === "mailbox") return { pos: p, dir, dist: base };
   const need = Math.max(s.w / 2 / Math.tan(hf / 2), s.h / 2 / vt);
   const d = Math.min(s.max, Math.max(base, need));
   const pos = t.clone().addScaledVector(dir, -d);
@@ -55587,6 +55590,7 @@ var haptic = (k) => {
 };
 function go(name, dur = 1.5, { arrive = true } = {}) {
   if (!outBook && name !== station) haptic("select");
+  if (name !== "mailbox" && doorA > 0) swingDoor(false);
   if (name !== "shelf" && asideNow.length) {
     for (const o of asideNow) o.visible = true;
     asideNow = [];
@@ -55646,6 +55650,9 @@ function arrived(name) {
   else if (name === "paper") {
     peekNext = false;
     triviaCard();
+  } else if (name === "mailbox") {
+    peekNext = false;
+    openMailbox();
   } else if (isHome(name)) {
     peekNext = false;
     if (!growIntro()) firstRun();
@@ -55855,7 +55862,7 @@ function outside() {
   const away = Math.hypot(dx, dy, dz);
   const out = away > 0.02;
   fitHaze(out);
-  const near = out ? MathUtils.clamp(away * 0.5, 0.05, 3) : 0.05, far = out ? 30 + away * 2 : 150;
+  const near = out && station !== "mailbox" ? MathUtils.clamp(away * 0.5, 0.05, 3) : 0.05, far = out ? 30 + away * 2 : 150;
   if (Math.abs(camera.near - near) > 0.01 || Math.abs(camera.far - far) > 0.5) {
     camera.near = near;
     camera.far = far;
@@ -55883,10 +55890,12 @@ function buildYardNow() {
   world.yard.setLook(mode);
   world.yard.setSeason(seasonNow().season);
   syncMail();
-  if (!HOST && world.yard.mailAt && world.yard.mailAt()) {
-    const [mx, my, mz] = world.yard.mailAt();
-    STATIONS.mailview = { p: [mx + 3.2, my + 0.45, mz + 0.9], t: [mx, my - 0.02, mz + 0.05], w: 1.1, h: 1, max: 5, fov: 20, free: true };
-  }
+  const ma = world.yard.mailAt && world.yard.mailAt();
+  if (ma) {
+    const [mx, my, mz] = ma;
+    STATIONS.mailbox = { p: [mx + 0.5, my + 0.28, mz + 1.15], t: [mx, my + 0.02, mz + 0.18], w: 0.6, h: 0.5, max: 2, fov: 40 };
+  } else delete STATIONS.mailbox;
+  if (world.yard.setDoor) world.yard.setDoor(doorA);
 }
 var groundTex = {};
 var hazeC = new Vector3();
@@ -56058,12 +56067,8 @@ function tap(px2, py2) {
     const st = kindOf(first.object.userData);
     if (st === "mailbox") {
       if (pulled) putBack();
-      if (letterWaiting() && HOST && HOST.openLetter) {
-        closeCard();
-        HOST.openLetter();
-        return;
-      }
-      return go("paper");
+      if (station === "mailbox") return openMailbox();
+      return go("mailbox");
     }
     if (st === "familydoor") {
       if (isOut) return;
@@ -56601,6 +56606,11 @@ $("card-body").addEventListener("click", (e) => {
     if (a === "letter" && HOST && HOST.openLetter) {
       closeCard();
       HOST.openLetter();
+      return;
+    }
+    if (a === "go-paper") {
+      closeCard();
+      go("paper");
       return;
     }
     if (a === "keeps" && HOST) {
@@ -58522,9 +58532,43 @@ function letterWaiting() {
 }
 function syncMail() {
   if (!world || !world.yard || !world.yard.setMail) return;
-  const q = window.TomesteadTrivia ? window.TomesteadTrivia.state().picked < 0 : false, L = letterWaiting();
-  world.yard.setMail(q || L, L);
+  const q = window.TomesteadTrivia ? window.TomesteadTrivia.state().picked < 0 : false;
+  world.yard.setMail(q || letterWaiting());
   kick();
+}
+var doorA = 0;
+var doorRaf = 0;
+function swingDoor(open, then) {
+  cancelAnimationFrame(doorRaf);
+  const from = doorA, to = open ? 1 : 0, t0 = performance.now(), dur = calm.matches ? 120 : 620;
+  if (from === to) {
+    if (then) then();
+    return;
+  }
+  if (open) haptic("light");
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur), e = open ? 1 - (1 - k) ** 3 : k * k * (3 - 2 * k);
+    doorA = from + (to - from) * e;
+    if (world && world.yard && world.yard.setDoor) world.yard.setDoor(doorA);
+    renderer.shadowMap.needsUpdate = true;
+    kick();
+    if (k < 1) doorRaf = requestAnimationFrame(step);
+    else if (then) then();
+  };
+  doorRaf = requestAnimationFrame(step);
+}
+function openMailbox() {
+  closeCard();
+  swingDoor(true, () => setTimeout(() => {
+    if (station !== "mailbox") return;
+    if (letterWaiting() && HOST && HOST.openLetter) {
+      HOST.openLetter();
+      return;
+    }
+    const sample = !HOST && letterWaiting();
+    const q = Trivia && Trivia.state().picked < 0;
+    openCard(sample ? '<div class="eyebrow">The mailbox</div><h2>A letter has come for you</h2><div class="meta">In the app, the sealed letter opens here: tap the seal to break it.</div>' : `<div class="eyebrow">The mailbox</div><h2>No letters today</h2><div class="meta">Letters come when your reading reaches a milestone: the flag goes up when one is waiting.${q ? " Today\u2019s Paper is waiting on the armchair." : ""}</div>${q ? '<div class="acts"><button type="button" data-act="go-paper">Read today\u2019s Paper</button></div>' : ""}`, "mailbox");
+  }, 220));
 }
 function refresh() {
   if (!HOST || !world) return;

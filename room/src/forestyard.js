@@ -119,7 +119,7 @@ export function buildForestYard(K, dims, tier, ground) {
   m(mergeGeometries(glassParts), glassM, 0, 0, 0); glassParts.forEach((x) => x.dispose());
 
   // a mailbox where the walk leaves the clearing; its red flag goes up when today's Paper is waiting
-  let flag = null, mailEnv = null, mailBox = null;
+  let flag = null, mailBox = null, mailDoor = null;
   {
     const t = tier === 'study' ? 0.11 : 0.09, p = curve.getPointAt(t), tg = curve.getTangentAt(t), side = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
     const q = p.clone().addScaledVector(side, -1.2);
@@ -132,23 +132,24 @@ export function buildForestYard(K, dims, tier, ground) {
     // in its side), and a slightly lighter door on the front
     add(new THREE.BoxGeometry(0.2, 0.1, 0.46), box, 0, 1.07, 0);
     add(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 24).rotateX(Math.PI / 2), box, 0, 1.12, 0);
+    // the front door, hinged along its bottom edge: tap the mailbox and it swings down open (setDoor)
     const doorM = own(std({ color: '#365443', roughness: 0.5, metalness: 0.3 }));
-    add(new THREE.CylinderGeometry(0.101, 0.101, 0.008, 24).rotateX(Math.PI / 2), doorM, 0, 1.12, 0.231);
-    add(new THREE.BoxGeometry(0.202, 0.1, 0.008), doorM, 0, 1.07, 0.231);
-    add(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 1.12, 0.235);
+    mailDoor = new THREE.Group(); mailDoor.position.set(0, 1.02, 0.236); MB.add(mailDoor);
+    const dpart = (geo, mat, x, y, z) => { const o = new THREE.Mesh(own(geo), mat); o.position.set(x, y, z); o.userData.station = 'mailbox'; mailDoor.add(o); return o; };
+    dpart(new THREE.CylinderGeometry(0.101, 0.101, 0.008, 24).rotateX(Math.PI / 2), doorM, 0, 0.1, 0);
+    dpart(new THREE.BoxGeometry(0.202, 0.1, 0.008), doorM, 0, 0.05, 0);
+    dpart(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 0.1, 0.008);
+    // inside, a dark interior so the open box reads as hollow
+    {
+      const sh = new THREE.Shape(); sh.moveTo(-0.09, -0.045); sh.lineTo(0.09, -0.045); sh.lineTo(0.09, 0.05); sh.absarc(0, 0.05, 0.09, 0, Math.PI, false); sh.lineTo(-0.09, -0.045);
+      add(new THREE.ShapeGeometry(sh, 16), own(new THREE.MeshBasicMaterial({ color: '#0d0a08' })), 0, 1.07, 0.2313);
+    }
     // the flag on its pivot: upright when there's a question waiting, down when it's been answered
     flag = new THREE.Group(); flag.position.set(0.11, 1.08, -0.1); MB.add(flag);
     const fm = lambert({ color: '#c0262d' });
     const arm = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.2, 0.025)), fm); arm.position.y = 0.1; arm.userData.station = 'mailbox'; flag.add(arm);
     const fl = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.07, 0.09)), fm); fl.position.set(0, 0.17, 0.05); fl.userData.station = 'mailbox'; flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
-    // a letter waiting (letters.js): a cream envelope with a red wax seal poking out of the box's door
-    // (it stands up out of the top of the door, leaning out and turned a little, so it shows from the path
-    // and from either side)
-    mailEnv = new THREE.Group(); mailEnv.position.set(0.01, 1.19, 0.24); mailEnv.rotation.set(-0.35, 0.55, 0.1); mailEnv.scale.setScalar(1.5); mailEnv.visible = false; MB.add(mailEnv);
-    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, 0.11, 0.004)), lambert({ color: '#f1e6cc' })); envB.position.y = 0.045; envB.userData.station = 'mailbox'; mailEnv.add(envB);
-    const envF = new THREE.Mesh(own(new THREE.CylinderGeometry(0.0001, 0.08, 0.002, 3).rotateX(Math.PI / 2)), lambert({ color: '#e2d2ae' })); envF.rotation.z = Math.PI; envF.scale.set(1, 0.7, 1); envF.position.set(0, 0.07, 0.0035); mailEnv.add(envF);
-    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.014, 0.015, 0.005, 16).rotateX(Math.PI / 2)), own(std({ color: '#8e1820', roughness: 0.35, metalness: 0.05 }))); envS.position.set(0, 0.05, 0.005); mailEnv.add(envS);
     caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
   }
 
@@ -345,7 +346,7 @@ export function buildForestYard(K, dims, tier, ground) {
   G.traverse((o) => { if (o.isMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   return {
     group: G,
-    // where the mailbox stands, in the world (the lab page's close look at it)
+    // where the mailbox stands, in the world (the room's close look at it)
     mailAt() { if (!mailBox) return null; G.updateMatrixWorld(true); return mailBox.localToWorld(new THREE.Vector3(0, 1.1, 0)).toArray(); },
     setGround,
     // the seasons (seasons.js): snow lies on the forest floor in winter, the ferns turn copper in autumn and
@@ -376,9 +377,10 @@ export function buildForestYard(K, dims, tier, ground) {
     },
     setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#aab6d2' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night';
       const n = mode === 'night'; glassM.emissiveIntensity = n ? 2.4 : 0; glassM.color.set(n ? '#ffe2a8' : '#4a3a28'); glowM.opacity = n ? 0.9 : 0; poolM.opacity = n ? 0.45 : 0; glows.forEach((g) => { g.visible = n; }); },
-    // the mailbox flag: up while today's Paper or a letter is waiting; the envelope shows for a letter
-    setMail(up, letter) { if (!flag) return; flag.rotation.x = up ? 0 : -Math.PI / 2; flag.updateMatrix(); flag.updateMatrixWorld(true);
-      if (mailEnv && letter !== undefined) { mailEnv.visible = !!letter; mailEnv.updateMatrix(); mailEnv.updateMatrixWorld(true); } },
+    // the mailbox flag: up while today's Paper or a letter is waiting
+    setMail(up) { if (!flag) return; flag.rotation.x = up ? 0 : -Math.PI / 2; flag.updateMatrix(); flag.updateMatrixWorld(true); },
+    // the front door: 0 shut, 1 hanging open
+    setDoor(k) { if (!mailDoor) return; mailDoor.rotation.x = k * 1.55; mailDoor.updateMatrix(); mailDoor.updateMatrixWorld(true); },
     dispose() { K.scene.remove(G); geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); texs.forEach((x) => x.dispose()); },
   };
 }
