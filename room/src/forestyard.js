@@ -119,17 +119,22 @@ export function buildForestYard(K, dims, tier, ground) {
   m(mergeGeometries(glassParts), glassM, 0, 0, 0); glassParts.forEach((x) => x.dispose());
 
   // a mailbox where the walk leaves the clearing; its red flag goes up when today's Paper is waiting
-  let flag = null, mailEnv = null;
+  let flag = null, mailEnv = null, mailBox = null;
   {
     const t = tier === 'study' ? 0.11 : 0.09, p = curve.getPointAt(t), tg = curve.getTangentAt(t), side = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
     const q = p.clone().addScaledVector(side, -1.2);
-    const MB = new THREE.Group(); MB.position.set(q.x, Y0, q.z); MB.rotation.y = 0; G.add(MB);   // faces the front, the same way as the house
+    const MB = new THREE.Group(); MB.position.set(q.x, Y0, q.z); MB.rotation.y = 0; G.add(MB); mailBox = MB;   // faces the front, the same way as the house
     const post = lambert({ color: '#5a4030' }), box = own(std({ color: '#2f4a3a', roughness: 0.5, metalness: 0.3 }));
     const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(own(geo), mat); o.position.set(x, y, z); o.userData.station = 'mailbox'; MB.add(o); return o; };
     add(new THREE.BoxGeometry(0.08, 1.0, 0.08), post, 0, 0.5, 0);
     add(new THREE.BoxGeometry(0.12, 0.04, 0.4), post, 0, 1.0, 0);
-    add(new THREE.BoxGeometry(0.2, 0.12, 0.46), box, 0, 1.08, 0);
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 18, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), box, 0, 1.14, 0);
+    // the body: a square bottom under a round top, closed at both ends (the old half-round left a hole
+    // in its side), and a slightly lighter door on the front
+    add(new THREE.BoxGeometry(0.2, 0.1, 0.46), box, 0, 1.07, 0);
+    add(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 24).rotateX(Math.PI / 2), box, 0, 1.12, 0);
+    const doorM = own(std({ color: '#365443', roughness: 0.5, metalness: 0.3 }));
+    add(new THREE.CylinderGeometry(0.101, 0.101, 0.008, 24).rotateX(Math.PI / 2), doorM, 0, 1.12, 0.231);
+    add(new THREE.BoxGeometry(0.202, 0.1, 0.008), doorM, 0, 1.07, 0.231);
     add(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 1.12, 0.235);
     // the flag on its pivot: upright when there's a question waiting, down when it's been answered
     flag = new THREE.Group(); flag.position.set(0.11, 1.08, -0.1); MB.add(flag);
@@ -138,9 +143,12 @@ export function buildForestYard(K, dims, tier, ground) {
     const fl = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.07, 0.09)), fm); fl.position.set(0, 0.17, 0.05); fl.userData.station = 'mailbox'; flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
     // a letter waiting (letters.js): a cream envelope with a red wax seal poking out of the box's door
-    mailEnv = new THREE.Group(); mailEnv.position.set(0, 1.1, 0.25); mailEnv.rotation.set(-0.35, 0, 0.12); mailEnv.visible = false; MB.add(mailEnv);
-    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.15, 0.004, 0.11)), lambert({ color: '#efe3c6' })); envB.position.z = 0.03; envB.userData.station = 'mailbox'; mailEnv.add(envB);
-    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.013, 0.014, 0.005, 16)), own(std({ color: '#8e1820', roughness: 0.35, metalness: 0.05 }))); envS.position.set(0, 0.004, 0.05); mailEnv.add(envS);
+    // (it stands up out of the top of the door, leaning out and turned a little, so it shows from the path
+    // and from either side)
+    mailEnv = new THREE.Group(); mailEnv.position.set(0.01, 1.19, 0.24); mailEnv.rotation.set(-0.35, 0.55, 0.1); mailEnv.scale.setScalar(1.5); mailEnv.visible = false; MB.add(mailEnv);
+    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, 0.11, 0.004)), lambert({ color: '#f1e6cc' })); envB.position.y = 0.045; envB.userData.station = 'mailbox'; mailEnv.add(envB);
+    const envF = new THREE.Mesh(own(new THREE.CylinderGeometry(0.0001, 0.08, 0.002, 3).rotateX(Math.PI / 2)), lambert({ color: '#e2d2ae' })); envF.rotation.z = Math.PI; envF.scale.set(1, 0.7, 1); envF.position.set(0, 0.07, 0.0035); mailEnv.add(envF);
+    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.014, 0.015, 0.005, 16).rotateX(Math.PI / 2)), own(std({ color: '#8e1820', roughness: 0.35, metalness: 0.05 }))); envS.position.set(0, 0.05, 0.005); mailEnv.add(envS);
     caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
   }
 
@@ -337,6 +345,8 @@ export function buildForestYard(K, dims, tier, ground) {
   G.traverse((o) => { if (o.isMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   return {
     group: G,
+    // where the mailbox stands, in the world (the lab page's close look at it)
+    mailAt() { if (!mailBox) return null; G.updateMatrixWorld(true); return mailBox.localToWorld(new THREE.Vector3(0, 1.1, 0)).toArray(); },
     setGround,
     // the seasons (seasons.js): snow lies on the forest floor in winter, the ferns turn copper in autumn and
     // fresh green in spring

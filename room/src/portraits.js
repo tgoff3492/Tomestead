@@ -19,12 +19,23 @@ export function buildPortraits(K, tier, authors) {
   const faceMats = [];
   // the picture light's fan of light on the wall: brightest just under the hood, spreading and fading down
   const fanM = (() => {
-    const [c, x] = K.mkCanvas(256, 256);
-    const g = x.createRadialGradient(128, 14, 4, 128, 40, 230);
-    g.addColorStop(0, 'rgba(255,214,150,0.9)'); g.addColorStop(0.35, 'rgba(255,190,120,0.4)'); g.addColorStop(1, 'rgba(255,170,100,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-    return new THREE.MeshBasicMaterial({ map: K.canvasTex(c, { repeat: false }), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    // drawn pixel by pixel as a cone: tight under the hood, widening and fading as it falls, and gone
+    // well before every edge of the plane (no lit rectangle on the wall)
+    const S = 256, hy = 40, [c, x] = K.mkCanvas(S, S), img = x.createImageData(S, S), d = img.data;
+    for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+      const dx = Math.abs(px - S / 2), dy = py - hy;
+      const v = dy < 0 ? Math.exp(-((dy / 9) ** 2)) : Math.max(0, 1 - dy / (S - hy - 8)) ** 1.6;
+      const wdt = 22 + Math.max(0, dy) * 0.55;
+      const edge = Math.max(0, 1 - (dx / (S / 2)) ** 4);
+      const a = v * Math.exp(-((dx / wdt) ** 2)) * edge, o = (py * S + px) * 4;
+      d[o] = 255; d[o + 1] = 200; d[o + 2] = 135; d[o + 3] = Math.round(255 * Math.min(1, a));
+    }
+    x.putImageData(img, 0, 0);
+    return new THREE.MeshBasicMaterial({ map: K.canvasTex(c, { repeat: false }), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   })();
+  // the frames' gilt: the room's gold, a little less mirror-like, so no frame flares white or goes black
+  // depending on what it happens to reflect
+  const frameGold = M.gold.clone(); frameGold.color.set('#9c7434'); frameGold.roughness = 0.4; frameGold.metalness = 0.9; frameGold.envMapIntensity = 0.65;
   // an oval, with texture coordinates running 0…1 across it
   const ovalGeo = (w, h) => {
     const s = new THREE.Shape(); s.absellipse(0, 0, w / 2, h / 2, 0, Math.PI * 2, false);
@@ -41,12 +52,12 @@ export function buildPortraits(K, tier, authors) {
     // the gilt frame: an oval ring with a bead inside
     const ring = new THREE.Shape(); ring.absellipse(0, 0, W / 2 + 0.045, H / 2 + 0.045, 0, Math.PI * 2, false);
     const hole = new THREE.Path(); hole.absellipse(0, 0, W / 2, H / 2, 0, Math.PI * 2, true); ring.holes = [hole];
-    K.mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 48 }), M.gold, P, { cast: false });
+    K.mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 48 }), frameGold, P, { cast: false, recv: false });   // (the window's shadow edge never slices a frame in two)
     const bead = new THREE.Shape(); bead.absellipse(0, 0, W / 2 + 0.006, H / 2 + 0.006, 0, Math.PI * 2, false);
     const bh = new THREE.Path(); bh.absellipse(0, 0, W / 2 - 0.004, H / 2 - 0.004, 0, Math.PI * 2, true); bead.holes = [bh];
-    const bm = K.mesh(new THREE.ExtrudeGeometry(bead, { depth: 0.042, bevelEnabled: false, curveSegments: 48 }), M.brass, P, { cast: false }); bm.position.z = -0.002;
+    const bm = K.mesh(new THREE.ExtrudeGeometry(bead, { depth: 0.042, bevelEnabled: false, curveSegments: 48 }), M.brass, P, { cast: false, recv: false }); bm.position.z = -0.002;
     // a small crest at the top
-    const top = K.mesh(new THREE.SphereGeometry(0.018, 14, 10), M.gold, P, { cast: false }); top.position.set(0, H / 2 + 0.06, 0.03);
+    const top = K.mesh(new THREE.SphereGeometry(0.018, 14, 10), frameGold, P, { cast: false, recv: false }); top.position.set(0, H / 2 + 0.06, 0.03);
     // the portrait
     const mat = K.std({ map: K.canvasTex(cameo(K, a.name), { repeat: false }), roughness: 0.62 });
     faceMats.push(mat);
@@ -55,7 +66,7 @@ export function buildPortraits(K, tier, authors) {
     face.userData = { author: a, dyn: true };
     // a brass plate with the name and dates
     const years = a.born ? `${a.born}–${a.died || ''}` : '';
-    const plate = K.mesh(new THREE.PlaneGeometry(0.3, 0.05), K.std({ map: K.canvasTex(K.plateTex(years ? `${a.name} · ${years}` : a.name, 768, 128), { repeat: false }), roughness: 0.35, metalness: 0.6 }), P, { cast: false });
+    const plate = K.mesh(new THREE.PlaneGeometry(0.3, 0.05), K.std({ map: K.canvasTex(K.plateTex(years ? `${a.name} · ${years}` : a.name, 768, 128), { repeat: false }), roughness: 0.35, metalness: 0.6 }), P, { cast: false, recv: false });
     plate.position.set(0, -H / 2 - 0.085, 0.005);
     plate.userData = { author: a, dyn: true };
     items.push(face);
@@ -72,7 +83,7 @@ export function buildPortraits(K, tier, authors) {
     // (no real spotlight: one a few centimetres from the canvas burned a hot crescent into the top of each
     // face and a white blot on the wall under the hood. After dark the portrait glows evenly with its own
     // colours, and a soft fan of warm light spreads down the wall)
-    const fan = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, H + 0.45), fanM); fan.position.set(0, 0.02, 0.003); fan.renderOrder = 2; P.add(fan);
+    const FH = 1.0, fan = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.55, FH), fanM); fan.position.set(0, yL - 0.02 - FH * (0.5 - 40 / 256), 0.003); fan.renderOrder = 2; P.add(fan);
     spots.push(fan);
     if (a.photo) K.loadImg(a.photo, true).then((img) => { if (!img) return; const old = mat.map; mat.map = K.canvasTex(oilPortrait(K, img), { repeat: false }); if (mat.emissiveMap === old) mat.emissiveMap = mat.map; mat.needsUpdate = true; old.dispose(); K.kick(); });
   });
@@ -100,7 +111,7 @@ export function buildPortraits(K, tier, authors) {
       glowM.emissiveIntensity = night ? 2.2 : 0; glowM.color.set(night ? '#ffe2b0' : '#5a4428');
       K.kick && K.kick();
     },
-    dispose() { K.scene.remove(G); glowM.dispose(); fanM.map.dispose(); fanM.dispose(); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass) { o.material.map.dispose(); o.material.dispose(); } } }); },
+    dispose() { K.scene.remove(G); glowM.dispose(); fanM.map.dispose(); fanM.dispose(); frameGold.dispose(); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass && o.material !== frameGold && o.material !== fanM) { o.material.map.dispose(); o.material.dispose(); } } }); },
   };
 }
 

@@ -48778,15 +48778,26 @@ function buildPortraits(K, tier, authors) {
   const glowM = new THREE.MeshStandardMaterial({ color: "#3a2c1a", emissive: "#ffcf8a", emissiveIntensity: 0, roughness: 0.6 });
   const faceMats = [];
   const fanM = (() => {
-    const [c, x] = K.mkCanvas(256, 256);
-    const g = x.createRadialGradient(128, 14, 4, 128, 40, 230);
-    g.addColorStop(0, "rgba(255,214,150,0.9)");
-    g.addColorStop(0.35, "rgba(255,190,120,0.4)");
-    g.addColorStop(1, "rgba(255,170,100,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 256, 256);
-    return new THREE.MeshBasicMaterial({ map: K.canvasTex(c, { repeat: false }), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const S = 256, hy = 40, [c, x] = K.mkCanvas(S, S), img = x.createImageData(S, S), d = img.data;
+    for (let py2 = 0; py2 < S; py2++) for (let px2 = 0; px2 < S; px2++) {
+      const dx = Math.abs(px2 - S / 2), dy = py2 - hy;
+      const v = dy < 0 ? Math.exp(-((dy / 9) ** 2)) : Math.max(0, 1 - dy / (S - hy - 8)) ** 1.6;
+      const wdt = 22 + Math.max(0, dy) * 0.55;
+      const edge = Math.max(0, 1 - (dx / (S / 2)) ** 4);
+      const a = v * Math.exp(-((dx / wdt) ** 2)) * edge, o = (py2 * S + px2) * 4;
+      d[o] = 255;
+      d[o + 1] = 200;
+      d[o + 2] = 135;
+      d[o + 3] = Math.round(255 * Math.min(1, a));
+    }
+    x.putImageData(img, 0, 0);
+    return new THREE.MeshBasicMaterial({ map: K.canvasTex(c, { repeat: false }), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   })();
+  const frameGold = M.gold.clone();
+  frameGold.color.set("#9c7434");
+  frameGold.roughness = 0.4;
+  frameGold.metalness = 0.9;
+  frameGold.envMapIntensity = 0.65;
   const ovalGeo = (w, h) => {
     const s = new THREE.Shape();
     s.absellipse(0, 0, w / 2, h / 2, 0, Math.PI * 2, false);
@@ -48807,15 +48818,15 @@ function buildPortraits(K, tier, authors) {
     const hole = new THREE.Path();
     hole.absellipse(0, 0, W / 2, H / 2, 0, Math.PI * 2, true);
     ring.holes = [hole];
-    K.mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.035, bevelEnabled: true, bevelThickness: 8e-3, bevelSize: 8e-3, bevelSegments: 2, curveSegments: 48 }), M.gold, P, { cast: false });
+    K.mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.035, bevelEnabled: true, bevelThickness: 8e-3, bevelSize: 8e-3, bevelSegments: 2, curveSegments: 48 }), frameGold, P, { cast: false, recv: false });
     const bead = new THREE.Shape();
     bead.absellipse(0, 0, W / 2 + 6e-3, H / 2 + 6e-3, 0, Math.PI * 2, false);
     const bh = new THREE.Path();
     bh.absellipse(0, 0, W / 2 - 4e-3, H / 2 - 4e-3, 0, Math.PI * 2, true);
     bead.holes = [bh];
-    const bm = K.mesh(new THREE.ExtrudeGeometry(bead, { depth: 0.042, bevelEnabled: false, curveSegments: 48 }), M.brass, P, { cast: false });
+    const bm = K.mesh(new THREE.ExtrudeGeometry(bead, { depth: 0.042, bevelEnabled: false, curveSegments: 48 }), M.brass, P, { cast: false, recv: false });
     bm.position.z = -2e-3;
-    const top = K.mesh(new THREE.SphereGeometry(0.018, 14, 10), M.gold, P, { cast: false });
+    const top = K.mesh(new THREE.SphereGeometry(0.018, 14, 10), frameGold, P, { cast: false, recv: false });
     top.position.set(0, H / 2 + 0.06, 0.03);
     const mat = K.std({ map: K.canvasTex(cameo(K, a.name), { repeat: false }), roughness: 0.62 });
     faceMats.push(mat);
@@ -48823,7 +48834,7 @@ function buildPortraits(K, tier, authors) {
     face.position.z = 0.012;
     face.userData = { author: a, dyn: true };
     const years = a.born ? `${a.born}\u2013${a.died || ""}` : "";
-    const plate = K.mesh(new THREE.PlaneGeometry(0.3, 0.05), K.std({ map: K.canvasTex(K.plateTex(years ? `${a.name} \xB7 ${years}` : a.name, 768, 128), { repeat: false }), roughness: 0.35, metalness: 0.6 }), P, { cast: false });
+    const plate = K.mesh(new THREE.PlaneGeometry(0.3, 0.05), K.std({ map: K.canvasTex(K.plateTex(years ? `${a.name} \xB7 ${years}` : a.name, 768, 128), { repeat: false }), roughness: 0.35, metalness: 0.6 }), P, { cast: false, recv: false });
     plate.position.set(0, -H / 2 - 0.085, 5e-3);
     plate.userData = { author: a, dyn: true };
     items.push(face);
@@ -48847,8 +48858,8 @@ function buildPortraits(K, tier, authors) {
       cap.position.set(sx * 0.121, yL, 0.085);
       P.add(cap);
     }
-    const fan = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, H + 0.45), fanM);
-    fan.position.set(0, 0.02, 3e-3);
+    const FH = 1, fan = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.55, FH), fanM);
+    fan.position.set(0, yL - 0.02 - FH * (0.5 - 40 / 256), 3e-3);
     fan.renderOrder = 2;
     P.add(fan);
     spots.push(fan);
@@ -48902,10 +48913,11 @@ function buildPortraits(K, tier, authors) {
       glowM.dispose();
       fanM.map.dispose();
       fanM.dispose();
+      frameGold.dispose();
       G.traverse((o) => {
         if (o.isMesh) {
           o.geometry.dispose();
-          if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass) {
+          if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass && o.material !== frameGold && o.material !== fanM) {
             o.material.map.dispose();
             o.material.dispose();
           }
@@ -49445,7 +49457,7 @@ function buildForestYard(K, dims2, tier, ground) {
   ironParts.forEach((x) => x.dispose());
   m(mergeGeometries2(glassParts), glassM, 0, 0, 0);
   glassParts.forEach((x) => x.dispose());
-  let flag = null, mailEnv = null;
+  let flag = null, mailEnv = null, mailBox = null;
   {
     const t = tier === "study" ? 0.11 : 0.09, p = curve.getPointAt(t), tg = curve.getTangentAt(t), side = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
     const q = p.clone().addScaledVector(side, -1.2);
@@ -49453,6 +49465,7 @@ function buildForestYard(K, dims2, tier, ground) {
     MB.position.set(q.x, Y0, q.z);
     MB.rotation.y = 0;
     G.add(MB);
+    mailBox = MB;
     const post = lambert({ color: "#5a4030" }), box2 = own(std3({ color: "#2f4a3a", roughness: 0.5, metalness: 0.3 }));
     const add2 = (geo, mat, x, y, z) => {
       const o = new THREE.Mesh(own(geo), mat);
@@ -49463,8 +49476,11 @@ function buildForestYard(K, dims2, tier, ground) {
     };
     add2(new THREE.BoxGeometry(0.08, 1, 0.08), post, 0, 0.5, 0);
     add2(new THREE.BoxGeometry(0.12, 0.04, 0.4), post, 0, 1, 0);
-    add2(new THREE.BoxGeometry(0.2, 0.12, 0.46), box2, 0, 1.08, 0);
-    add2(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 18, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), box2, 0, 1.14, 0);
+    add2(new THREE.BoxGeometry(0.2, 0.1, 0.46), box2, 0, 1.07, 0);
+    add2(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 24).rotateX(Math.PI / 2), box2, 0, 1.12, 0);
+    const doorM = own(std3({ color: "#365443", roughness: 0.5, metalness: 0.3 }));
+    add2(new THREE.CylinderGeometry(0.101, 0.101, 8e-3, 24).rotateX(Math.PI / 2), doorM, 0, 1.12, 0.231);
+    add2(new THREE.BoxGeometry(0.202, 0.1, 8e-3), doorM, 0, 1.07, 0.231);
     add2(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 1.12, 0.235);
     flag = new THREE.Group();
     flag.position.set(0.11, 1.08, -0.1);
@@ -49480,16 +49496,22 @@ function buildForestYard(K, dims2, tier, ground) {
     flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
     mailEnv = new THREE.Group();
-    mailEnv.position.set(0, 1.1, 0.25);
-    mailEnv.rotation.set(-0.35, 0, 0.12);
+    mailEnv.position.set(0.01, 1.19, 0.24);
+    mailEnv.rotation.set(-0.35, 0.55, 0.1);
+    mailEnv.scale.setScalar(1.5);
     mailEnv.visible = false;
     MB.add(mailEnv);
-    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.15, 4e-3, 0.11)), lambert({ color: "#efe3c6" }));
-    envB.position.z = 0.03;
+    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, 0.11, 4e-3)), lambert({ color: "#f1e6cc" }));
+    envB.position.y = 0.045;
     envB.userData.station = "mailbox";
     mailEnv.add(envB);
-    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.013, 0.014, 5e-3, 16)), own(std3({ color: "#8e1820", roughness: 0.35, metalness: 0.05 })));
-    envS.position.set(0, 4e-3, 0.05);
+    const envF = new THREE.Mesh(own(new THREE.CylinderGeometry(1e-4, 0.08, 2e-3, 3).rotateX(Math.PI / 2)), lambert({ color: "#e2d2ae" }));
+    envF.rotation.z = Math.PI;
+    envF.scale.set(1, 0.7, 1);
+    envF.position.set(0, 0.07, 35e-4);
+    mailEnv.add(envF);
+    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.014, 0.015, 5e-3, 16).rotateX(Math.PI / 2)), own(std3({ color: "#8e1820", roughness: 0.35, metalness: 0.05 })));
+    envS.position.set(0, 0.05, 5e-3);
     mailEnv.add(envS);
     caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
   }
@@ -49833,6 +49855,12 @@ function buildForestYard(K, dims2, tier, ground) {
   });
   return {
     group: G,
+    // where the mailbox stands, in the world (the lab page's close look at it)
+    mailAt() {
+      if (!mailBox) return null;
+      G.updateMatrixWorld(true);
+      return mailBox.localToWorld(new THREE.Vector3(0, 1.1, 0)).toArray();
+    },
     setGround,
     // the seasons (seasons.js): snow lies on the forest floor in winter, the ferns turn copper in autumn and
     // fresh green in spring
@@ -55481,6 +55509,7 @@ function framing(name) {
   const fov2 = fovFor(name), vt = Math.tan(MathUtils.degToRad(fov2) / 2);
   const hf = 2 * Math.atan(vt * camera.aspect);
   if (name === "house") return houseFraming(s, t, dir, vt, hf);
+  if (name === "mailview") return { pos: p, dir, dist: base };
   const need = Math.max(s.w / 2 / Math.tan(hf / 2), s.h / 2 / vt);
   const d = Math.min(s.max, Math.max(base, need));
   const pos = t.clone().addScaledVector(dir, -d);
@@ -55854,6 +55883,10 @@ function buildYardNow() {
   world.yard.setLook(mode);
   world.yard.setSeason(seasonNow().season);
   syncMail();
+  if (!HOST && world.yard.mailAt && world.yard.mailAt()) {
+    const [mx, my, mz] = world.yard.mailAt();
+    STATIONS.mailview = { p: [mx + 3.2, my + 0.45, mz + 0.9], t: [mx, my - 0.02, mz + 0.05], w: 1.1, h: 1, max: 5, fov: 20, free: true };
+  }
 }
 var groundTex = {};
 var hazeC = new Vector3();
@@ -58485,7 +58518,7 @@ var lastDesk = "";
 var lastWood = "";
 var lastVine = "";
 function letterWaiting() {
-  return !!(HOST && HOST.letter && HOST.letter());
+  return HOST ? !!(HOST.letter && HOST.letter()) : params.get("mail") === "1";
 }
 function syncMail() {
   if (!world || !world.yard || !world.yard.setMail) return;

@@ -2942,6 +2942,7 @@ function framing(name) {
   const fov = fovFor(name), vt = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
   const hf = 2 * Math.atan(vt * camera.aspect);
   if (name === 'house') return houseFraming(s, t, dir, vt, hf);
+  if (name === 'mailview') return { pos: p, dir, dist: base };   // (the lab's look at the mailbox: out on the path, as placed)
   const need = Math.max(s.w / 2 / Math.tan(hf / 2), s.h / 2 / vt);
   const d = Math.min(s.max, Math.max(base, need));
   const pos = t.clone().addScaledVector(dir, -d);
@@ -3249,6 +3250,8 @@ function buildYardNow() {
   world.yard.setLook(mode);
   world.yard.setSeason(seasonNow().season);
   syncMail();
+  // the lab page: a close look at the mailbox (?st=mailview)
+  if (!HOST && world.yard.mailAt && world.yard.mailAt()) { const [mx, my, mz] = world.yard.mailAt(); STATIONS.mailview = { p: [mx + 3.2, my + 0.45, mz + 0.9], t: [mx, my - 0.02, mz + 0.05], w: 1.1, h: 1.0, max: 5, fov: 20, free: true }; }
 }
 // The haze: from outside it starts a little beyond the room and closes in over the far woods; inside the
 // room there's none (it's pushed out of reach rather than switched off, which would rebuild every shader).
@@ -5190,7 +5193,7 @@ let lastSig = '', lastPaint = '', lastCups = '', lastDesk = '', lastWood = '', l
 // the app calls this after anything changes (a book added or edited, settings, a sync)
 // a letter waiting (letters.js) comes to the mailbox by the path: its flag goes up and an envelope with a
 // red wax seal pokes out of the door (the flag is also up while today's Paper is waiting)
-function letterWaiting() { return !!(HOST && HOST.letter && HOST.letter()); }
+function letterWaiting() { return HOST ? !!(HOST.letter && HOST.letter()) : params.get('mail') === '1'; }   // (the lab page: ?mail=1)
 function syncMail() {
   if (!world || !world.yard || !world.yard.setMail) return;
   const q = window.TomesteadTrivia ? window.TomesteadTrivia.state().picked < 0 : false, L = letterWaiting();
