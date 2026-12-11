@@ -64,30 +64,40 @@ service cloud.firestore {
         && request.resource.data.members == [request.auth.uid]
         && (hid != 'founders' || family())
         && request.resource.data.name is string && request.resource.data.name.size() <= 40;
-      allow update: if reader() && request.resource.data.members.size() <= 12 && (
-        // the owner: the name, the names, removing people, handing on the household
-        (resource.data.owner == request.auth.uid
+      // (each way of changing a household is its own function, so the rule below reads plainly)
+      // the owner: the name, the names, removing people, handing on the household
+      function ownerEdit() {
+        return resource.data.owner == request.auth.uid
           && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
-          && request.resource.data.name is string && request.resource.data.name.size() <= 40)
-        // a member: their own name, or leaving (taking only themselves off)
-        || (request.auth.uid in resource.data.members
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 40;
+      }
+      // a member: their own name, or leaving (taking only themselves off)
+      function memberEdit() {
+        return request.auth.uid in resource.data.members
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names', 'owner'])
           && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
           && resource.data.members.toSet().difference(request.resource.data.members.toSet()).hasOnly([request.auth.uid])
-          && (request.resource.data.owner == resource.data.owner || resource.data.owner == request.auth.uid))
-        // joining: adding only themselves, with a live invite to this household (or the old family list)
-        || (!(request.auth.uid in resource.data.members)
+          && (request.resource.data.owner == resource.data.owner || resource.data.owner == request.auth.uid);
+      }
+      // a live invite code for this household
+      function invited(hid) {
+        return request.resource.data.joinCode is string
+          && get(/databases/$(database)/documents/householdInvites/$(request.resource.data.joinCode)).data.hid == hid
+          && get(/databases/$(database)/documents/householdInvites/$(request.resource.data.joinCode)).data.until > request.time;
+      }
+      // joining: adding only themselves, with an invite (or, for the founders, the old family list)
+      function joining(hid) {
+        return !(request.auth.uid in resource.data.members)
           && request.resource.data.members.toSet().difference(resource.data.members.toSet()) == [request.auth.uid].toSet()
           && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0
           && request.resource.data.owner == resource.data.owner
           && request.resource.data.name == resource.data.name
-          && ((hid == 'founders' && family())
-            || (request.resource.data.joinCode is string
-              && get(/databases/$(database)/documents/householdInvites/$(request.resource.data.joinCode)).data.hid == hid
-              && get(/databases/$(database)/documents/householdInvites/$(request.resource.data.joinCode)).data.until > request.time)))
-        // whoever runs Tomestead can look after the founders household
-        || (hid == 'founders' && admin())
-      );
+          && ((hid == 'founders' && family()) || invited(hid));
+      }
+      allow update: if reader()
+        && request.resource.data.members.size() <= 12
+        && (ownerEdit() || memberEdit() || joining(hid) || (hid == 'founders' && admin()));
       allow delete: if reader() && resource.data.owner == request.auth.uid && resource.data.members.size() <= 1;
 
       // each member's shelves (titles, authors, stars, status; never reviews or notes)
