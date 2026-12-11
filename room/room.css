@@ -297,3 +297,11 @@ html.ritual-on .rm .rm-sound, html.cz-on .rm .rm-sound, html.reading .rm .rm-sou
 .rm .card .desk-letter .seal { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #c13a42, #7d141b 70%); box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .rm .card .desk-letter b { display: block; }
 .rm .card .desk-letter .meta { display: block; font-style: italic; }
+/* No frosted blur over the 3D room: the phone would have to re-blur the moving view under these
+   on every frame, which makes camera moves choppy. Slightly more solid backgrounds instead. */
+.rm .stations, .rm .shelf-tools .st-bar, .rm .shelf-tools .st-tabs button, .rm .view-swap, .rm .rm-sound { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.rm .stations { background: rgba(24,15,10,.9); }
+.rm .shelf-tools .st-bar { background: rgba(20,12,6,.8); }
+.rm .shelf-tools .st-tabs button { background: rgba(20,12,6,.82); }
+.rm .view-swap { background: rgba(20,13,8,.84); }
+.rm .rm-sound { background: rgba(25,16,10,.72); }

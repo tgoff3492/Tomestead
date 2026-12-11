@@ -5146,6 +5146,7 @@ function frame(now) {
   if (document.documentElement.classList.contains('wrapped-on')) return;
   const busy = !!tween || !!drag || !!turning || (outBook && outBook.phase !== 'desk' && outBook.phase !== 'held') || !!cam.vx || Math.abs(cam.vyaw) + Math.abs(cam.vpitch) > 1e-4 || now < activeUntil;
   // when nothing is moving, only the dust and candles drift: 30 frames a second is plenty
+  if (!busy && dprNext) applyDpr();
   if (!busy && now - lastRender < restInterval(now)) return;   // reading mode: the fire still flickers, at 15 fps
   const dt = Math.min(tween ? 1 / 30 : 0.1, (now - last) / 1000) / SLOWMO; last = now;
   const t = now / 1000;
@@ -5178,11 +5179,18 @@ function frame(now) {
 }
 // if the phone struggles while moving, draw at a lower resolution
 let slow = 0;
+// (applied once the camera is still: resizing mid-move is itself a hitch)
+let dprNext = 0;
+function applyDpr() {
+  if (!dprNext) return;
+  dpr = dprNext; dprNext = 0;
+  renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); world.tome.setDpr(dpr); world.motes.material.uniforms.uSize.value = 7 * dpr;
+}
 function adapt() {
   if (perf.busy.length < 20 || (tween && tween.intro)) return;
   const span = perf.busy[perf.busy.length - 1] - perf.busy[0];
   const fps = (perf.busy.length - 1) * 1000 / Math.max(1, span);
-  if (fps < 40 && dpr > 1) { if (++slow > 45) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); world.tome.setDpr(dpr); world.motes.material.uniforms.uSize.value = 7 * dpr; slow = 0; } }
+  if (fps < 40 && dpr > 1) { if (++slow > 45) { dprNext = Math.max(1, (dprNext || dpr) - 0.25); slow = 0; } }
   else slow = Math.max(0, slow - 1);
 }
 function showPerf() {
