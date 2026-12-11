@@ -4,7 +4,7 @@ name: App Store screenshots → App Store Connect
 on:
   push:
     branches: [asc-upload]
-    paths: ['store/appstore/**', '.github/asc/**', '.github/workflows/asc-screenshots.yml']
+    paths: ['store/appstore/**', '.github/asc/upload_screenshots.py', '.github/workflows/asc-screenshots.yml']
   workflow_dispatch:
 permissions:
   contents: read
