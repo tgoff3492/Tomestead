@@ -1,4 +1,4 @@
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { snowMat, snowCap, lumpy, snowMound, setSparkle } from './snow.js';
 /* Tomestead · the dollhouse in the pine forest: what the room stands on when you see it from outside.
    A stone foundation, a plain wooden porch deck across the open front with three steps down, and a
    gravel path with stone edging that leaves the steps head-on and bends away through the ferns. It's
@@ -149,7 +149,7 @@ export function buildForestYard(K, dims, tier, ground) {
     const arm = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.2, 0.025)), fm); arm.position.y = 0.1; arm.userData.station = 'mailbox'; flag.add(arm);
     const fl = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.07, 0.09)), fm); fl.position.set(0, 0.17, 0.05); fl.userData.station = 'mailbox'; flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
-    caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
+    caps.push([q.x, Y0 + 1.12 + R, q.z, 0.16, MB.rotation.y, R, 0.47]);
   }
 
   // the forest floor: earth, needles and low clover at the house's own scale, with soft patches of moss
@@ -233,30 +233,32 @@ export function buildForestYard(K, dims, tier, ground) {
   // every trunk, and a snowman just outside the desk window, looking in
   function buildWinter() {
     const W = new THREE.Group(); G.add(W);
-    const snowM = lambert({ color: '#f4f7fc' });
-    const soft = (w, d, h = 0.05) => own(new RoundedBoxGeometry(w, h, d, 3, Math.min(h / 2 - 0.001, 0.03)));
+    const snowM = own(snowMat(THREE));
+    // soft drifts (snow.js): thickest in the middle, thinning to a drooping lip at the edges
+    let seedN = 1;
+    const soft = (w, d, h = 0.05, arc = 0) => own(snowCap(THREE, w, d, h, seedN++, arc));
     // the porch boards: snow banked along the house wall and the open edges, the middle swept
     const pyTop = 0.0;
-    const bank = (w, d, x, z, h) => { const o = new THREE.Mesh(soft(w, d, h), snowM); o.position.set(x, pyTop + h / 2 - 0.008, z); W.add(o); return o; };
+    const bank = (w, d, x, z, h) => { const o = new THREE.Mesh(soft(w, d, h), snowM); o.position.set(x, pyTop - 0.004, z); W.add(o); return o; };
     bank(PX1 - PX0 - 0.1, 0.22, (PX0 + PX1) / 2, PZ0 + 0.13, 0.07);
     bank(0.35, PZ1 - PZ0 - 0.3, PX0 + 0.2, (PZ0 + PZ1) / 2, 0.06);
     bank(0.35, PZ1 - PZ0 - 0.3, PX1 - 0.2, (PZ0 + PZ1) / 2, 0.06);
     bank(stepX - 0.75 - PX0 - 0.1, 0.18, (PX0 + stepX - 0.75) / 2, PZ1 - 0.1, 0.05);
     bank(PX1 - (stepX + 0.75) - 0.1, 0.18, (PX1 + stepX + 0.75) / 2, PZ1 - 0.1, 0.05);
     // the steps: a little at each end
-    for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) { const o = new THREE.Mesh(soft(0.3, 0.3, 0.04), snowM); o.position.set(stepX + sx * 0.55, -0.1 - i * 0.12 + 0.012, PZ1 + 0.17 + i * 0.32); W.add(o); }
+    for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) { const o = new THREE.Mesh(soft(0.3, 0.3, 0.04), snowM); o.position.set(stepX + sx * 0.55, -0.1 - i * 0.12 - 0.006, PZ1 + 0.17 + i * 0.32); o.rotation.y = (i + sx) * 0.12; W.add(o); }
     // the stone foundation's top ledge, round the sides and back
     const ledgeY = Y0 + 0.4 + 0.012;
-    for (const [w, d, x, z] of [[0.18, len + 0.5, -3.27, midZ], [0.14, len + 0.5, 3.2, midZ], [6.5, 0.16, -0.05, zB - 0.22]]) { const o = new THREE.Mesh(soft(w, d, 0.035), snowM); o.position.set(x, ledgeY, z); W.add(o); }
+    for (const [w, d, x, z] of [[0.18, len + 0.5, -3.27, midZ], [0.14, len + 0.5, 3.2, midZ], [6.5, 0.16, -0.05, zB - 0.22]]) { const o = new THREE.Mesh(soft(w, d, 0.035), snowM); o.position.set(x, ledgeY - 0.02, z); W.add(o); }
     // drifts round the trunks
-    const mound = own(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2));
-    const inst = new THREE.InstancedMesh(mound, snowM, trees.length), o3 = new THREE.Object3D();
-    trees.forEach(([x, z, rad], i) => { o3.position.set(x, Y0 - 0.02, z); o3.scale.set(rad * 1.7 + 0.12, 0.05 + rad * 0.22, rad * 1.7 + 0.12); o3.rotation.y = r() * 3; o3.updateMatrix(); inst.setMatrixAt(i, o3.matrix); });
+    const mound = own(snowMound(THREE, 3));
+    const inst = new THREE.InstancedMesh(mound, own(snowMat(THREE, { vertexColors: true })), trees.length), o3 = new THREE.Object3D();
+    trees.forEach(([x, z, rad], i) => { o3.position.set(x, Y0 - 0.015, z); o3.scale.set(rad * 2.4 + 0.25, 0.06 + rad * 0.25, rad * 2.4 + 0.25); o3.rotation.y = r() * 3; o3.updateMatrix(); inst.setMatrixAt(i, o3.matrix); });
     W.add(inst);
     // the snowman, built once and placed twice (below)
     const sm = new THREE.Group();
     const snowman = (x, z, ry, k = 1) => { const c = sm.clone(true); c.position.set(x, Y0, z); c.rotation.y = ry; c.scale.setScalar(k); W.add(c); return c; };
-    const ball = (rad, y) => { const b = new THREE.Mesh(own(new THREE.SphereGeometry(rad, 28, 20)), snowM); b.position.y = y; b.scale.y = 0.92; sm.add(b); };
+    const ball = (rad, y) => { const b = new THREE.Mesh(own(lumpy(new THREE.SphereGeometry(rad, 32, 24), 0.035, rad * 40)), snowM); b.position.y = y; b.scale.y = 0.92; sm.add(b); };
     ball(0.42, 0.36); ball(0.3, 0.98); ball(0.21, 1.42);
     const coal = lambert({ color: '#1b1a1d' });
     const dot = (x, y, z, rad = 0.025) => { const d = new THREE.Mesh(own(new THREE.SphereGeometry(rad, 10, 8)), coal); d.position.set(x, y, z); sm.add(d); };
@@ -287,7 +289,11 @@ export function buildForestYard(K, dims, tier, ground) {
     for (const sx of [-1, 1]) { const cu = new THREE.Mesh(own(curlG), runner); cu.position.set(sx * 0.17, 0.425, 0.47); sled.add(cu); }
     for (const z of [-0.3, 0.3]) { const cb = new THREE.Mesh(own(new THREE.BoxGeometry(0.4, 0.025, 0.05)), slat); cb.position.set(0, 0.405, z); sled.add(cb); }
     // snow on the lantern roofs and the mailbox
-    for (const [x, y, z, w, ry = 0] of caps) { const o = new THREE.Mesh(soft(w, w > 0.15 ? 0.48 : w, 0.035), snowM); o.position.set(x, y, z); o.rotation.y = ry; W.add(o); }
+    // (the mailbox's lies draped over its round top: caps with an arc radius)
+    for (const [x, y, z, w, ry = 0, arc = 0, len = 0] of caps) {
+      const o = new THREE.Mesh(arc ? soft(w, len, 0.03, arc) : soft(w, w, 0.03), snowM);
+      o.position.set(x, arc ? y : y - 0.012, z); o.rotation.y = ry; W.add(o);
+    }
     W.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     return W;
   }
@@ -365,7 +371,7 @@ export function buildForestYard(K, dims, tier, ground) {
           for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(255,255,255,${r() * 0.25})`; x.fillRect(r() * w, r() * h, 2, 2); }
         }, [240 / 7, 240 / 7]);
         at.wrapS = at.wrapT = THREE.RepeatWrapping;
-        const sm = lambert({ color: '#ffffff', alphaMap: at, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+        const sm = own(snowMat(THREE, { color: '#ffffff', alphaMap: at, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
         snow = new THREE.Mesh(own(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2)), sm);
         snow.position.set(0, Y0 - 0.011, midZ); snow.renderOrder = 0; snow.updateMatrix(); snow.matrixAutoUpdate = false; G.add(snow);
       }
@@ -374,7 +380,7 @@ export function buildForestYard(K, dims, tier, ground) {
       if (winterG) winterG.visible = season === 'winter';
       this.setLook(this.mode || 'day');
     },
-    setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#aab6d2' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night';
+    setLook(mode) { this.mode = mode; setSparkle(mode === 'night'); floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#aab6d2' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night';
       const n = mode === 'night'; glassM.emissiveIntensity = n ? 2.4 : 0; glassM.color.set(n ? '#ffe2a8' : '#4a3a28'); glowM.opacity = n ? 0.9 : 0; poolM.opacity = n ? 0.45 : 0; glows.forEach((g) => { g.visible = n; }); },
     // the mailbox flag: up while today's Paper or a letter is waiting
     setMail(up) { if (!flag) return; flag.rotation.x = up ? 0 : -Math.PI / 2; flag.updateMatrix(); flag.updateMatrixWorld(true); },

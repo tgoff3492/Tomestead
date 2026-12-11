@@ -49277,6 +49277,109 @@ function buildPaper(K) {
   };
 }
 
+// src/snow.js
+var sparkle = { value: 1.1 };
+function setSparkle(night) {
+  sparkle.value = night ? 0.55 : 1.1;
+}
+function snowMat(THREE, opts = {}) {
+  const m = new THREE.MeshLambertMaterial(Object.assign({ color: "#eef2f8" }, opts));
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSparkle = sparkle;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSnowW;").replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 snowW = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          snowW = instanceMatrix * snowW;
+        #endif
+        vSnowW = (modelMatrix * snowW).xyz;`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+        varying vec3 vSnowW; uniform float uSparkle;
+        float snowHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float snowNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(snowHash(i), snowHash(i + vec3(1,0,0)), f.x), mix(snowHash(i + vec3(0,1,0)), snowHash(i + vec3(1,1,0)), f.x), f.y),
+                     mix(mix(snowHash(i + vec3(0,0,1)), snowHash(i + vec3(1,0,1)), f.x), mix(snowHash(i + vec3(0,1,1)), snowHash(i + vec3(1,1,1)), f.x), f.y), f.z); }`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        {
+          // soft cool patches and a fine grain, so it isn't one flat white
+          float n = snowNoise(vSnowW * 6.0) * 0.6 + snowNoise(vSnowW * 23.0) * 0.4;
+          diffuseColor.rgb *= mix(vec3(0.86, 0.9, 0.98), vec3(1.0), smoothstep(0.25, 0.75, n));
+          // glints: a few ice crystals in each small cell catch the light, and which ones changes as you move
+          vec3 cell = floor(vSnowW * 220.0);
+          vec3 V = normalize(cameraPosition - vSnowW);
+          float g = snowHash(cell + floor(V * 9.0) * 7.31);
+          totalEmissiveRadiance += vec3(0.95, 0.97, 1.0) * smoothstep(0.988, 0.998, g) * uSparkle;
+        }`);
+  };
+  m.customProgramCacheKey = () => "tomestead-snow" + (opts.alphaMap ? "-a" : "") + (opts.vertexColors ? "-c" : "");
+  return m;
+}
+function snowCap(THREE, w, d, h, seed = 1, arc = 0) {
+  const nx = Math.max(6, Math.min(40, Math.round(w / 0.025))), nz = Math.max(6, Math.min(70, Math.round(d / 0.025)));
+  const rad = Math.max(0.01, Math.min(w, d) * 0.38);
+  const noise = (x, z) => 0.5 + 0.22 * Math.sin(x * 23 + seed * 3.1) * Math.cos(z * 19 + seed) + 0.16 * Math.sin((x - z) * 61 + seed * 5.3) + 0.08 * Math.sin(z * 113 + x * 7 + seed);
+  const pos = [], idx = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    let a = 2 * (i / nx) - 1, b = 2 * (j / nz) - 1;
+    const wob = 1 + 0.06 * Math.sin(Math.atan2(b, a) * 5 + seed * 2.3);
+    const rr = Math.pow(Math.abs(a) ** 4 + Math.abs(b) ** 4, 0.25) * wob;
+    if (rr > 1) {
+      a /= rr;
+      b /= rr;
+    }
+    const edgeR = Math.min(1, rr);
+    const x = a * w / 2 * 1.04, z = b * d / 2 * 1.04;
+    const m = (1 - edgeR) * Math.min(w, d) / 2 * 1.6;
+    const t = Math.min(1, m / rad), prof = t * t * (3 - 2 * t);
+    let y = h * (0.1 + 0.9 * prof) * (0.75 + 0.5 * noise(x, z));
+    if (m < 1e-6) y = -h * 0.3;
+    if (arc) {
+      const ax = Math.min(Math.abs(x), arc * 0.85);
+      const base = Math.sqrt(arc * arc - ax * ax) - arc;
+      y = base + y * Math.max(0, 1 - (ax / arc) ** 2 * 1.3);
+    }
+    pos.push(x, y, z);
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1;
+    idx.push(a, c, b, b, c, e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+function lumpy(geo, amt = 0.04, seed = 1, floor = -Infinity) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y <= floor) continue;
+    const l = Math.hypot(x, y, z) || 1, nx = x / l, ny = y / l, nz = z / l;
+    const k = 1 + amt * (Math.sin(nx * 7 + seed) * Math.cos(nz * 6 + seed * 2) * 0.6 + Math.sin(ny * 11 + nx * 5 + seed * 3) * 0.4);
+    p.setXYZ(i, x * k, y * k, z * k);
+  }
+  p.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+function snowMound(THREE, seed = 1) {
+  const pts = [];
+  for (let i = 0; i <= 14; i++) {
+    const r = i / 14;
+    pts.push(new THREE.Vector2(r, (1 - r * r) ** 2));
+  }
+  const g = lumpy(new THREE.LatheGeometry(pts.reverse(), 24), 0.14, seed, 0.03);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.74 + 0.16 * Math.min(1, Math.max(0, p.getY(i)));
+    col[i * 3] = k * 0.97;
+    col[i * 3 + 1] = k * 0.98;
+    col[i * 3 + 2] = k;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
 // src/forestyard.js
 function buildForestYard(K, dims2, tier, ground) {
   const { THREE, std: std3, mkCanvas: mkCanvas2, canvasTex: canvasTex2, rng: rng3, mergeGeometries: mergeGeometries2 } = K;
@@ -49524,7 +49627,7 @@ function buildForestYard(K, dims2, tier, ground) {
     fl.userData.station = "mailbox";
     flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
-    caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
+    caps.push([q.x, Y0 + 1.12 + R, q.z, 0.16, MB.rotation.y, R, 0.47]);
   }
   const patchT = tex2(512, 512, (x, w, h) => {
     x.fillStyle = "#c4bca8";
@@ -49644,12 +49747,13 @@ function buildForestYard(K, dims2, tier, ground) {
   function buildWinter() {
     const W = new THREE.Group();
     G.add(W);
-    const snowM = lambert({ color: "#f4f7fc" });
-    const soft = (w, d, h = 0.05) => own(new RoundedBoxGeometry(w, h, d, 3, Math.min(h / 2 - 1e-3, 0.03)));
+    const snowM = own(snowMat(THREE));
+    let seedN = 1;
+    const soft = (w, d, h = 0.05, arc = 0) => own(snowCap(THREE, w, d, h, seedN++, arc));
     const pyTop = 0;
     const bank = (w, d, x, z, h) => {
       const o = new THREE.Mesh(soft(w, d, h), snowM);
-      o.position.set(x, pyTop + h / 2 - 8e-3, z);
+      o.position.set(x, pyTop - 4e-3, z);
       W.add(o);
       return o;
     };
@@ -49660,20 +49764,21 @@ function buildForestYard(K, dims2, tier, ground) {
     bank(PX1 - (stepX + 0.75) - 0.1, 0.18, (PX1 + stepX + 0.75) / 2, PZ1 - 0.1, 0.05);
     for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) {
       const o = new THREE.Mesh(soft(0.3, 0.3, 0.04), snowM);
-      o.position.set(stepX + sx * 0.55, -0.1 - i * 0.12 + 0.012, PZ1 + 0.17 + i * 0.32);
+      o.position.set(stepX + sx * 0.55, -0.1 - i * 0.12 - 6e-3, PZ1 + 0.17 + i * 0.32);
+      o.rotation.y = (i + sx) * 0.12;
       W.add(o);
     }
     const ledgeY = Y0 + 0.4 + 0.012;
     for (const [w, d, x, z] of [[0.18, len + 0.5, -3.27, midZ], [0.14, len + 0.5, 3.2, midZ], [6.5, 0.16, -0.05, zB - 0.22]]) {
       const o = new THREE.Mesh(soft(w, d, 0.035), snowM);
-      o.position.set(x, ledgeY, z);
+      o.position.set(x, ledgeY - 0.02, z);
       W.add(o);
     }
-    const mound = own(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2));
-    const inst = new THREE.InstancedMesh(mound, snowM, trees.length), o32 = new THREE.Object3D();
+    const mound = own(snowMound(THREE, 3));
+    const inst = new THREE.InstancedMesh(mound, own(snowMat(THREE, { vertexColors: true })), trees.length), o32 = new THREE.Object3D();
     trees.forEach(([x, z, rad], i) => {
-      o32.position.set(x, Y0 - 0.02, z);
-      o32.scale.set(rad * 1.7 + 0.12, 0.05 + rad * 0.22, rad * 1.7 + 0.12);
+      o32.position.set(x, Y0 - 0.015, z);
+      o32.scale.set(rad * 2.4 + 0.25, 0.06 + rad * 0.25, rad * 2.4 + 0.25);
       o32.rotation.y = r() * 3;
       o32.updateMatrix();
       inst.setMatrixAt(i, o32.matrix);
@@ -49689,7 +49794,7 @@ function buildForestYard(K, dims2, tier, ground) {
       return c;
     };
     const ball = (rad, y) => {
-      const b = new THREE.Mesh(own(new THREE.SphereGeometry(rad, 28, 20)), snowM);
+      const b = new THREE.Mesh(own(lumpy(new THREE.SphereGeometry(rad, 32, 24), 0.035, rad * 40)), snowM);
       b.position.y = y;
       b.scale.y = 0.92;
       sm.add(b);
@@ -49768,9 +49873,9 @@ function buildForestYard(K, dims2, tier, ground) {
       cb.position.set(0, 0.405, z);
       sled.add(cb);
     }
-    for (const [x, y, z, w, ry = 0] of caps) {
-      const o = new THREE.Mesh(soft(w, w > 0.15 ? 0.48 : w, 0.035), snowM);
-      o.position.set(x, y, z);
+    for (const [x, y, z, w, ry = 0, arc = 0, len2 = 0] of caps) {
+      const o = new THREE.Mesh(arc ? soft(w, len2, 0.03, arc) : soft(w, w, 0.03), snowM);
+      o.position.set(x, arc ? y : y - 0.012, z);
       o.rotation.y = ry;
       W.add(o);
     }
@@ -49899,7 +50004,7 @@ function buildForestYard(K, dims2, tier, ground) {
           }
         }, [240 / 7, 240 / 7]);
         at.wrapS = at.wrapT = THREE.RepeatWrapping;
-        const sm = lambert({ color: "#ffffff", alphaMap: at, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+        const sm = own(snowMat(THREE, { color: "#ffffff", alphaMap: at, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
         snow = new THREE.Mesh(own(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2)), sm);
         snow.position.set(0, Y0 - 0.011, midZ);
         snow.renderOrder = 0;
@@ -49914,6 +50019,7 @@ function buildForestYard(K, dims2, tier, ground) {
     },
     setLook(mode2) {
       this.mode = mode2;
+      setSparkle(mode2 === "night");
       floorMat.color.set(mode2 === "night" ? "#c8d0e0" : "#ecdfcf").multiplyScalar(1.55);
       if (snow) snow.material.color.set(mode2 === "night" ? "#aab6d2" : "#ffffff").multiplyScalar(mode2 === "night" ? 1 : 1.15);
       barkMat.emissive.set(mode2 === "night" ? "#000000" : "#120a05");
@@ -51056,9 +51162,10 @@ function windowWinter({ x, yTop, yBot, z0, z1 }) {
     const ic = add(g, new ConeGeometry(w, L, 6).rotateX(Math.PI), ice, x, yTop - L / 2, z);
     ic.castShadow = false;
   }
-  add(g, new RoundedBoxGeometry(0.05, 0.03, z1 - z0 + 0.06, 2, 0.012), std({ color: "#f4f7fc", roughness: 0.9 }), x, yTop + 0.01, (z0 + z1) / 2).castShadow = false;
+  const snowM = snowMat(three_module_exports);
+  add(g, snowCap(three_module_exports, 0.06, z1 - z0 + 0.06, 0.025, 7), snowM, x, yTop - 4e-3, (z0 + z1) / 2).castShadow = false;
   add(g, new BoxGeometry(0.12, 0.05, z1 - z0 + 0.16), std({ color: "#5a3a22", roughness: 0.7 }), x - 0.03, yBot - 0.03, (z0 + z1) / 2);
-  const bank = add(g, new RoundedBoxGeometry(0.13, 0.07, z1 - z0 + 0.14, 3, 0.03), std({ color: "#f4f7fc", roughness: 0.9 }), x - 0.035, yBot + 0.02, (z0 + z1) / 2);
+  const bank = add(g, snowCap(three_module_exports, 0.13, z1 - z0 + 0.14, 0.06, 11), snowM, x - 0.035, yBot - 6e-3, (z0 + z1) / 2);
   bank.castShadow = false;
   return g;
 }
@@ -51090,6 +51197,8 @@ function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, kh], N 
         if (uKind > 2.5) y = p.y * 0.25 + 0.3 + sin(uTime * 0.7 + seed * 40.0) * 0.25;
         p.y = mod(y, uH);
         float sway = uKind < 0.5 ? 0.35 : 0.6;
+        // (each flake flutters a little on its own as it falls)
+        if (uKind < 0.5) { p.x += sin(uTime * 3.1 + seed * 91.0) * 0.04; p.z += cos(uTime * 2.7 + seed * 53.0) * 0.04; }
         // (snow drifts on a slow wind that gusts now and then)
         float gust = uKind < 0.5 ? 1.0 + 0.8 * max(0.0, sin(uTime * 0.21)) : 1.0;
         p.x += sin(uTime * (0.5 + seed) + seed * 30.0) * sway * gust + (gust - 1.0) * 0.6;
@@ -51098,16 +51207,19 @@ function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, kh], N 
         if (p.x > uKeep.x && p.x < uKeep.y && p.z > uKeep.z && p.z < uKeep.w && p.y < uKH) p.y += 1000.0;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        float sz = uKind < 0.5 ? 0.03 + seed * 0.04 : uKind < 2.5 ? 0.05 : 0.03;
-        gl_PointSize = clamp(sz * uScale / -mv.z, 1.0, 40.0);
+        // snow: mostly fine flakes, a few big soft ones; close to the eye they fade rather than swell
+        // into white discs, and far away they thin out into the haze
+        float sz = uKind < 0.5 ? 0.012 + pow(seed, 3.0) * 0.05 : uKind < 2.5 ? 0.05 : 0.03;
+        gl_PointSize = clamp(sz * uScale / -mv.z, 1.0, uKind < 0.5 ? 18.0 : 40.0);
         vA = uKind > 2.5 ? uNight * (0.5 + 0.5 * sin(uTime * 2.0 + seed * 60.0)) : 1.0;
+        if (uKind < 0.5) vA = smoothstep(0.6, 2.4, -mv.z) * (1.0 - smoothstep(18.0, 34.0, -mv.z)) * (0.55 + 0.45 * seed);
       }`,
     fragmentShader: `
       uniform float uKind; varying float vA; varying float vSeed;
       void main() {
         vec2 c = gl_PointCoord - 0.5; float d = length(c);
         vec3 col; float a;
-        if (uKind < 0.5) { col = vec3(1.0); a = smoothstep(0.5, 0.15, d) * 0.9; }
+        if (uKind < 0.5) { col = vec3(0.95, 0.97, 1.0); a = (smoothstep(0.5, 0.0, d) * 0.6 + smoothstep(0.22, 0.05, d) * 0.4) * 0.85; }
         else if (uKind < 1.5) { col = mix(vec3(1.0, 0.82, 0.87), vec3(1.0, 0.95, 0.96), vSeed); a = smoothstep(0.5, 0.3, length(c * vec2(1.0, 1.8))) * 0.9; }
         else if (uKind < 2.5) { col = mix(vec3(0.85, 0.35, 0.08), vec3(0.75, 0.55, 0.12), vSeed); a = smoothstep(0.5, 0.35, length(c * vec2(1.0, 1.6))) ; }
         else { col = vec3(0.9, 1.0, 0.5); a = smoothstep(0.5, 0.0, d); }

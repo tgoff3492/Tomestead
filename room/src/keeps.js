@@ -11,6 +11,7 @@
    Everything stands on y = 0, centred, at real size (metres). */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { snowMat, snowCap } from './snow.js';
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
 const phys = (o) => new THREE.MeshPhysicalMaterial(o);
@@ -799,10 +800,11 @@ export function windowWinter({ x, yTop, yBot, z0, z1 }) {
     const ic = add(g, new THREE.ConeGeometry(w, L, 6).rotateX(Math.PI), ice, x, yTop - L / 2, z);
     ic.castShadow = false;
   }
-  add(g, new RoundedBoxGeometry(0.05, 0.03, z1 - z0 + 0.06, 2, 0.012), std({ color: '#f4f7fc', roughness: 0.9 }), x, yTop + 0.01, (z0 + z1) / 2).castShadow = false;
+  const snowM = snowMat(THREE);
+  add(g, snowCap(THREE, 0.06, z1 - z0 + 0.06, 0.025, 7), snowM, x, yTop - 0.004, (z0 + z1) / 2).castShadow = false;
   // the sill: a wooden ledge, a soft bank of snow on it
   add(g, new THREE.BoxGeometry(0.12, 0.05, z1 - z0 + 0.16), std({ color: '#5a3a22', roughness: 0.7 }), x - 0.03, yBot - 0.03, (z0 + z1) / 2);
-  const bank = add(g, new RoundedBoxGeometry(0.13, 0.07, z1 - z0 + 0.14, 3, 0.03), std({ color: '#f4f7fc', roughness: 0.9 }), x - 0.035, yBot + 0.02, (z0 + z1) / 2);
+  const bank = add(g, snowCap(THREE, 0.13, z1 - z0 + 0.14, 0.06, 11), snowM, x - 0.035, yBot - 0.006, (z0 + z1) / 2);
   bank.castShadow = false;
   return g;
 }
@@ -832,6 +834,8 @@ export function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, 
         if (uKind > 2.5) y = p.y * 0.25 + 0.3 + sin(uTime * 0.7 + seed * 40.0) * 0.25;
         p.y = mod(y, uH);
         float sway = uKind < 0.5 ? 0.35 : 0.6;
+        // (each flake flutters a little on its own as it falls)
+        if (uKind < 0.5) { p.x += sin(uTime * 3.1 + seed * 91.0) * 0.04; p.z += cos(uTime * 2.7 + seed * 53.0) * 0.04; }
         // (snow drifts on a slow wind that gusts now and then)
         float gust = uKind < 0.5 ? 1.0 + 0.8 * max(0.0, sin(uTime * 0.21)) : 1.0;
         p.x += sin(uTime * (0.5 + seed) + seed * 30.0) * sway * gust + (gust - 1.0) * 0.6;
@@ -840,16 +844,19 @@ export function drift({ box: [x0, x1, z0, z1, H], keepOut: [kx0, kx1, kz0, kz1, 
         if (p.x > uKeep.x && p.x < uKeep.y && p.z > uKeep.z && p.z < uKeep.w && p.y < uKH) p.y += 1000.0;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        float sz = uKind < 0.5 ? 0.03 + seed * 0.04 : uKind < 2.5 ? 0.05 : 0.03;
-        gl_PointSize = clamp(sz * uScale / -mv.z, 1.0, 40.0);
+        // snow: mostly fine flakes, a few big soft ones; close to the eye they fade rather than swell
+        // into white discs, and far away they thin out into the haze
+        float sz = uKind < 0.5 ? 0.012 + pow(seed, 3.0) * 0.05 : uKind < 2.5 ? 0.05 : 0.03;
+        gl_PointSize = clamp(sz * uScale / -mv.z, 1.0, uKind < 0.5 ? 18.0 : 40.0);
         vA = uKind > 2.5 ? uNight * (0.5 + 0.5 * sin(uTime * 2.0 + seed * 60.0)) : 1.0;
+        if (uKind < 0.5) vA = smoothstep(0.6, 2.4, -mv.z) * (1.0 - smoothstep(18.0, 34.0, -mv.z)) * (0.55 + 0.45 * seed);
       }`,
     fragmentShader: `
       uniform float uKind; varying float vA; varying float vSeed;
       void main() {
         vec2 c = gl_PointCoord - 0.5; float d = length(c);
         vec3 col; float a;
-        if (uKind < 0.5) { col = vec3(1.0); a = smoothstep(0.5, 0.15, d) * 0.9; }
+        if (uKind < 0.5) { col = vec3(0.95, 0.97, 1.0); a = (smoothstep(0.5, 0.0, d) * 0.6 + smoothstep(0.22, 0.05, d) * 0.4) * 0.85; }
         else if (uKind < 1.5) { col = mix(vec3(1.0, 0.82, 0.87), vec3(1.0, 0.95, 0.96), vSeed); a = smoothstep(0.5, 0.3, length(c * vec2(1.0, 1.8))) * 0.9; }
         else if (uKind < 2.5) { col = mix(vec3(0.85, 0.35, 0.08), vec3(0.75, 0.55, 0.12), vSeed); a = smoothstep(0.5, 0.35, length(c * vec2(1.0, 1.6))) ; }
         else { col = vec3(0.9, 1.0, 0.5); a = smoothstep(0.5, 0.0, d); }
