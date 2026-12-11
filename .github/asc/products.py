@@ -136,6 +136,8 @@ for S in SUBS:
             if "_error" not in r: n += 1
         print(f"   prices: ${S['price']} in the US, and its equivalent in {n} more territories")
     else: print(f"   prices: already set ({len(priced)} territories)")
+    usp = [p for p in call("GET", f"/v1/subscriptions/{sid}/prices?filter[territory]=USA&include=subscriptionPricePoint")["included"] if p["type"] == "subscriptionPricePoints"]
+    print("   US price now:", [p["attributes"]["customerPrice"] for p in usp], "· Family Sharing:", call("GET", f"/v1/subscriptions/{sid}")["data"]["attributes"].get("familySharable"))
     shot = call("GET", f"/v1/subscriptions/{sid}/appStoreReviewScreenshot", ok_codes=(404,))
     upload_shot("/v1/subscriptionAppStoreReviewScreenshots", "subscriptionAppStoreReviewScreenshots", "subscription", "subscriptions", sid,
                 existing=("_error" not in shot and shot.get("data")))
@@ -161,8 +163,10 @@ if "_error" in av or not av.get("data"):
     call("POST", "/v1/inAppPurchaseAvailabilities", {"data": {"type": "inAppPurchaseAvailabilities", "attributes": {"availableInNewTerritories": True},
         "relationships": {"inAppPurchase": rel("inAppPurchases", iid), "availableTerritories": {"data": [{"type": "territories", "id": t} for t in territories]}}}})
     print("   available in every territory")
-sched = call("GET", f"/v2/inAppPurchases/{iid}/iapPriceSchedule", ok_codes=(404,))
-if "_error" in sched or not sched.get("data"):
+mp = call("GET", f"/v1/inAppPurchasePriceSchedules/{iid}/manualPrices?include=inAppPurchasePricePoint,territory&limit=50", ok_codes=(404,))
+cur = [(x["attributes"].get("customerPrice"), x["relationships"].get("territory", {}).get("id")) for x in mp.get("included", []) if x["type"] == "inAppPurchasePricePoints"]
+print("   current manual prices:", cur or "none")
+if not cur:
     pts = all_pages(f"/v2/inAppPurchases/{iid}/pricePoints?filter[territory]=USA&limit=200")
     us = next((p for p in pts if p["attributes"]["customerPrice"] == LIFE["price"]), None)
     if not us: sys.exit(f"::error::No US price point of ${LIFE['price']} for the lifetime purchase")
