@@ -3756,6 +3756,9 @@
     toast(`Added ${n} ${n === 1 ? 'book' : 'books'} to your library.`);
   }
 
+  // the room's title screen holds until the library has come in from the cloud (or this device's copy has)
+  let syncedNow = null;
+  const syncedP = Sync.enabled && !Sync.gated ? new Promise(r => { syncedNow = r; }) : Promise.resolve();
   if (Sync.enabled) {
     document.querySelectorAll('.signed-in-only').forEach(el => { el.hidden = false; });
     Sync.start({
@@ -3763,7 +3766,7 @@
       applyBooks,
       settings: settingsForSync,
       applySettings,
-      onReady: () => { offerLegacy(); syncCovers(); syncEarned(); syncKeeps(); },
+      onReady: () => { offerLegacy(); syncCovers(); syncEarned(); syncKeeps(); if (syncedNow) syncedNow(); },
       family: () => prefs.family,
       showcase: () => showcaseIds(),
     });
@@ -3901,6 +3904,7 @@
     return el;
   }
   window.TomesteadRoomHost = {
+    synced: () => syncedP,
     openHousehold: () => openHousehold(),
     letter: () => (letters && !Sync.gated ? letters.pending() : null),
     openLetter: () => { if (letters) letters.open(); },
@@ -3953,7 +3957,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261211154658';
+  const ROOM_SRC = './room/room.js?v=20261211162844';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {

@@ -207,8 +207,30 @@ canvas.addEventListener('webglcontextrestored', () => {
   kick(1500);
 });
 
+// ---------------------------------------------------------------- what's still loading
+// The title screen is the loading screen: it stays up until nothing is still on its way (models,
+// textures, pictures, portraits), so nothing arrives, gets prepared and stalls the opening glide.
+const loads = { n: 0, last: performance.now() };
+const loadEnd = () => { loads.n = Math.max(0, loads.n - 1); loads.last = performance.now(); };
+const track = (p) => { loads.n++; loads.last = performance.now(); Promise.resolve(p).then(loadEnd, loadEnd); return p; };
+{ // every texture and model three.js fetches goes through its default loading manager
+  const LM = THREE.DefaultLoadingManager, is = LM.itemStart, ie = LM.itemEnd;
+  LM.itemStart = function (u) { loads.n++; loads.last = performance.now(); return is.call(this, u); };
+  LM.itemEnd = function (u) { loadEnd(); return ie.call(this, u); };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const nextFrames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+// resolves once nothing has been loading for a moment (or at the cap, on a slow connection)
+async function loadsQuiet(cap) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < cap) {
+    if (!loads.n && performance.now() - loads.last > 350) return;
+    await sleep(80);
+  }
+}
+
 // ---------------------------------------------------------------- textures
-const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const loadImg = (src) => track(new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
 function canvasTex(c, { repeat = true, srgb = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -281,7 +303,7 @@ async function hangPainting(slot) {
     kick();
   } catch (e) { console.warn('painting failed', slot, e && e.message); }
 }
-const hangPaintings = () => { hangPainting('mantel'); hangPainting('nook'); hangPainting('door'); };
+const hangPaintings = () => { track(hangPainting('mantel')); track(hangPainting('nook')); track(hangPainting('door')); };
 function loadTex(n, srgb) {
   return new Promise((res) => texLoader.load(asset('tex/' + n + '.webp'), (t) => {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -633,7 +655,7 @@ async function build() {
     rugMap: rugMaps.damask,
     smallFire: (parent, pos, rotY) => smallFire(parent, pos, rotY),
     get season() { const sn = seasonNow(); return { xmas: sn.holiday === 'holiday', garland, tree: christmasTree }; },
-    loadImg: (src, cors) => new Promise((res) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; const t = setTimeout(() => res(null), 10000); i.onload = () => { clearTimeout(t); res(i.naturalWidth > 2 ? i : null); }; i.onerror = () => { clearTimeout(t); res(null); }; i.src = src; }),
+    loadImg: (src, cors) => track(new Promise((res) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; const t = setTimeout(() => res(null), 10000); i.onload = () => { clearTimeout(t); res(i.naturalWidth > 2 ? i : null); }; i.onerror = () => { clearTimeout(t); res(null); }; i.src = src; })),
   };
   let shell = buildShell(K, tierNow());
   BAYS = shell.slots || [];
@@ -3925,7 +3947,7 @@ function buildCarry(b, m) {
 const coverImgs = new Map();
 function coverImage(b) {
   const key = b.id + '|' + JSON.stringify(b.art || null);
-  if (!coverImgs.has(key)) coverImgs.set(key, (async () => {
+  if (!coverImgs.has(key)) coverImgs.set(key, track((async () => {
     const C = window.TomesteadCovers;
     if (!C || !C.coverSrc) return null;
     let src = null; try { src = await C.coverSrc(b, 'L'); } catch {}
@@ -3938,7 +3960,7 @@ function coverImage(b) {
       im.onerror = () => { clearTimeout(t); res(null); };
       im.src = src;
     });
-  })());
+  })()));
   return coverImgs.get(key);
 }
 const COVER_W = 512;
@@ -5129,6 +5151,7 @@ function frame(now) {
   const t = now / 1000;
   if (turning && (turning.t += dt) > 0.34) finishTurn();
   updateCamera(dt);
+  if (refreshAfterIntro && !(tween && tween.intro)) { refreshAfterIntro = false; refresh(); }
   overlays();
   stepDesk(dt);
   const booksMoving = animateBooks(dt);
@@ -5237,8 +5260,11 @@ function openMailbox() {
       : `<div class="eyebrow">The mailbox</div><h2>No letters today</h2><div class="meta">Letters come when your reading reaches a milestone: the flag goes up when one is waiting.${q ? ' Today’s Paper is waiting on the armchair.' : ''}</div>${q ? '<div class="acts"><button type="button" data-act="go-paper">Read today’s Paper</button></div>' : ''}`, 'mailbox');
   }, 220));
 }
+let refreshAfterIntro = false;
 function refresh() {
   if (!HOST || !world) return;
+  // the library changed during the opening glide (a sync arriving): re-shelve once the camera has landed
+  if (tween && tween.intro) { refreshAfterIntro = true; return; }
   syncMail();
   lib = fromHost();
   const sig = libSig();
@@ -5374,21 +5400,37 @@ function setActive(on) {
   if (HOST && HOST.ready) HOST.ready(window.TomesteadRoom);
   // something earned while a dialog was open (or the room was busy) arrives once things are quiet
   setInterval(() => { if (pendingArrive.length) playArrival(); }, 2500);
-  // the title screen stays up long enough to read its quote (tap to step in sooner)
+  // The title screen is the loading screen: it holds until the library has arrived from the cloud,
+  // every picture and model has loaded, every shader is compiled and every texture is on the
+  // graphics card, and a few frames have been drawn behind it, so the glide starts with nothing left
+  // to prepare. It also stays up long enough to read its quote (a tap skips the quote, not the loading).
   const Q = window.TomesteadQuotes, veil = $('veil');
+  $('veil-sub').textContent = 'Lighting the lamps…';
+  const loaded = (async () => {
+    await Promise.race([Promise.all([
+      HOST && HOST.synced ? HOST.synced() : null,
+      groundTex.ready || null,
+      document.fonts ? document.fonts.ready.catch(() => {}) : null,
+    ]), sleep(4000)]);
+    await nextFrames(2);          // (whatever the sync changed gets re-shelved, and starts loading)
+    await loadsQuiet(6000);
+    await warmUp();
+    kick(1500);
+    await nextFrames(4);          // the first frames' one-off costs, paid behind the title
+  })().catch(() => {});
   const wait = Math.max(0, (Q ? T0 + Q.readMs : 0) - performance.now());
   await new Promise((done) => {
-    if (!wait) return done();
-    veil.classList.add('ready');
-    $('veil-sub').textContent = 'Tap to step inside';
-    const t = setTimeout(done, wait);
-    veil.addEventListener('pointerup', () => { clearTimeout(t); done(); }, { once: true });
+    let ready = false, read = !wait;
+    const t = read ? null : setTimeout(() => { read = true; go(); }, wait);
+    function go() { if (ready && read) { clearTimeout(t); done(); } }
+    veil.addEventListener('pointerup', () => { read = true; if (!ready) $('veil-sub').textContent = 'Almost ready…'; go(); }, { once: true });
+    loaded.then(() => {
+      ready = true;
+      if (!read) { veil.classList.add('ready'); $('veil-sub').textContent = 'Tap to step inside'; }
+      go();
+    });
   });
   if (Q) Q.seen();
-  if (intro) {
-    await Promise.race([groundTex.ready || Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]);
-    await warmUp();
-  }
   requestAnimationFrame(() => {
     veil.classList.add('gone');
     setTimeout(() => veil.remove(), 1400);
