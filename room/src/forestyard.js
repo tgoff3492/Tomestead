@@ -119,13 +119,13 @@ export function buildForestYard(K, dims, tier, ground) {
   m(mergeGeometries(glassParts), glassM, 0, 0, 0); glassParts.forEach((x) => x.dispose());
 
   // a mailbox where the walk leaves the clearing; its red flag goes up when today's Paper is waiting
-  let flag = null;
+  let flag = null, mailEnv = null;
   {
     const t = tier === 'study' ? 0.11 : 0.09, p = curve.getPointAt(t), tg = curve.getTangentAt(t), side = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
     const q = p.clone().addScaledVector(side, -1.2);
     const MB = new THREE.Group(); MB.position.set(q.x, Y0, q.z); MB.rotation.y = 0; G.add(MB);   // faces the front, the same way as the house
     const post = lambert({ color: '#5a4030' }), box = own(std({ color: '#2f4a3a', roughness: 0.5, metalness: 0.3 }));
-    const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(own(geo), mat); o.position.set(x, y, z); o.userData.station = 'paper'; MB.add(o); return o; };
+    const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(own(geo), mat); o.position.set(x, y, z); o.userData.station = 'mailbox'; MB.add(o); return o; };
     add(new THREE.BoxGeometry(0.08, 1.0, 0.08), post, 0, 0.5, 0);
     add(new THREE.BoxGeometry(0.12, 0.04, 0.4), post, 0, 1.0, 0);
     add(new THREE.BoxGeometry(0.2, 0.12, 0.46), box, 0, 1.08, 0);
@@ -134,9 +134,13 @@ export function buildForestYard(K, dims, tier, ground) {
     // the flag on its pivot: upright when there's a question waiting, down when it's been answered
     flag = new THREE.Group(); flag.position.set(0.11, 1.08, -0.1); MB.add(flag);
     const fm = lambert({ color: '#c0262d' });
-    const arm = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.2, 0.025)), fm); arm.position.y = 0.1; arm.userData.station = 'paper'; flag.add(arm);
-    const fl = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.07, 0.09)), fm); fl.position.set(0, 0.17, 0.05); fl.userData.station = 'paper'; flag.add(fl);
+    const arm = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.2, 0.025)), fm); arm.position.y = 0.1; arm.userData.station = 'mailbox'; flag.add(arm);
+    const fl = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.07, 0.09)), fm); fl.position.set(0, 0.17, 0.05); fl.userData.station = 'mailbox'; flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
+    // a letter waiting (letters.js): a cream envelope with a red wax seal poking out of the box's door
+    mailEnv = new THREE.Group(); mailEnv.position.set(0, 1.1, 0.25); mailEnv.rotation.set(-0.35, 0, 0.12); mailEnv.visible = false; MB.add(mailEnv);
+    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.15, 0.004, 0.11)), lambert({ color: '#efe3c6' })); envB.position.z = 0.03; envB.userData.station = 'mailbox'; mailEnv.add(envB);
+    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.013, 0.014, 0.005, 16)), own(std({ color: '#8e1820', roughness: 0.35, metalness: 0.05 }))); envS.position.set(0, 0.004, 0.05); mailEnv.add(envS);
     caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
   }
 
@@ -362,8 +366,9 @@ export function buildForestYard(K, dims, tier, ground) {
     },
     setLook(mode) { this.mode = mode; floorMat.color.set(mode === 'night' ? '#c8d0e0' : '#ecdfcf').multiplyScalar(1.55); if (snow) snow.material.color.set(mode === 'night' ? '#aab6d2' : '#ffffff').multiplyScalar(mode === 'night' ? 1 : 1.15); barkMat.emissive.set(mode === 'night' ? '#000000' : '#120a05'); pool.material.opacity = mode === 'night' ? 0.55 : 0; pool.visible = mode === 'night';
       const n = mode === 'night'; glassM.emissiveIntensity = n ? 2.4 : 0; glassM.color.set(n ? '#ffe2a8' : '#4a3a28'); glowM.opacity = n ? 0.9 : 0; poolM.opacity = n ? 0.45 : 0; glows.forEach((g) => { g.visible = n; }); },
-    // the mailbox flag: up while today's Paper is waiting
-    setMail(up) { if (!flag) return; flag.rotation.x = up ? 0 : -Math.PI / 2; flag.updateMatrix(); flag.updateMatrixWorld(true); },
+    // the mailbox flag: up while today's Paper or a letter is waiting; the envelope shows for a letter
+    setMail(up, letter) { if (!flag) return; flag.rotation.x = up ? 0 : -Math.PI / 2; flag.updateMatrix(); flag.updateMatrixWorld(true);
+      if (mailEnv && letter !== undefined) { mailEnv.visible = !!letter; mailEnv.updateMatrix(); mailEnv.updateMatrixWorld(true); } },
     dispose() { K.scene.remove(G); geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); texs.forEach((x) => x.dispose()); },
   };
 }

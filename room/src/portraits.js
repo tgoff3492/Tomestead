@@ -17,6 +17,14 @@ export function buildPortraits(K, tier, authors) {
   // the inside of each picture light's hood: warm, glowing after dark
   const glowM = new THREE.MeshStandardMaterial({ color: '#3a2c1a', emissive: '#ffcf8a', emissiveIntensity: 0, roughness: 0.6, });
   const faceMats = [];
+  // the picture light's fan of light on the wall: brightest just under the hood, spreading and fading down
+  const fanM = (() => {
+    const [c, x] = K.mkCanvas(256, 256);
+    const g = x.createRadialGradient(128, 14, 4, 128, 40, 230);
+    g.addColorStop(0, 'rgba(255,214,150,0.9)'); g.addColorStop(0.35, 'rgba(255,190,120,0.4)'); g.addColorStop(1, 'rgba(255,170,100,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    return new THREE.MeshBasicMaterial({ map: K.canvasTex(c, { repeat: false }), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  })();
   // an oval, with texture coordinates running 0…1 across it
   const ovalGeo = (w, h) => {
     const s = new THREE.Shape(); s.absellipse(0, 0, w / 2, h / 2, 0, Math.PI * 2, false);
@@ -42,7 +50,8 @@ export function buildPortraits(K, tier, authors) {
     // the portrait
     const mat = K.std({ map: K.canvasTex(cameo(K, a.name), { repeat: false }), roughness: 0.62 });
     faceMats.push(mat);
-    const face = K.mesh(ovalGeo(W, H), mat, P, { cast: false, recv: false });   // no window-light shadow cut across a face face.position.z = 0.012;
+    const face = K.mesh(ovalGeo(W, H), mat, P, { cast: false, recv: false });   // no window-light shadow cut across a face
+    face.position.z = 0.012;
     face.userData = { author: a, dyn: true };
     // a brass plate with the name and dates
     const years = a.born ? `${a.born}–${a.died || ''}` : '';
@@ -51,7 +60,7 @@ export function buildPortraits(K, tier, authors) {
     plate.userData = { author: a, dyn: true };
     items.push(face);
     // a brass picture light above the frame: a wall plate, a swan-neck arm and a hood with a warm strip
-    // of light under it, and a real spotlight aimed down at the face (lit after dark)
+    // of light under it (lit after dark)
     const yL = H / 2 + 0.15;
     const plateM = K.mesh(new THREE.BoxGeometry(0.07, 0.045, 0.012), M.brass, P, { cast: false }); plateM.position.set(0, yL, 0.006);
     const arm = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.006, 8, 16, Math.PI / 2), M.brass); arm.rotation.y = -Math.PI / 2; arm.position.set(0, yL - 0.07, 0.012); arm.rotation.z = 0; P.add(arm);
@@ -60,10 +69,12 @@ export function buildPortraits(K, tier, authors) {
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.004, 0.022), glowM); slot.position.set(0, yL - 0.021, 0.085);
     P.add(hood, slot);
     for (const sx of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.006, 20), M.brass); cap.rotation.z = Math.PI / 2; cap.position.set(sx * 0.121, yL, 0.085); P.add(cap); }
-    const spot = new THREE.SpotLight('#ffcf8a', 0, 1.4, 0.62, 0.75, 2);
-    spot.position.set(0, yL - 0.01, 0.1); spot.target.position.set(0, -0.1, 0); P.add(spot, spot.target);
-    spots.push(spot);
-    if (a.photo) K.loadImg(a.photo, true).then((img) => { if (!img) return; const old = mat.map; mat.map = K.canvasTex(oilPortrait(K, img), { repeat: false }); mat.needsUpdate = true; old.dispose(); K.kick(); });
+    // (no real spotlight: one a few centimetres from the canvas burned a hot crescent into the top of each
+    // face and a white blot on the wall under the hood. After dark the portrait glows evenly with its own
+    // colours, and a soft fan of warm light spreads down the wall)
+    const fan = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, H + 0.45), fanM); fan.position.set(0, 0.02, 0.003); fan.renderOrder = 2; P.add(fan);
+    spots.push(fan);
+    if (a.photo) K.loadImg(a.photo, true).then((img) => { if (!img) return; const old = mat.map; mat.map = K.canvasTex(oilPortrait(K, img), { repeat: false }); if (mat.emissiveMap === old) mat.emissiveMap = mat.map; mat.needsUpdate = true; old.dispose(); K.kick(); });
   });
   // one generous tap target over the whole gallery
   if (list.length) {
@@ -79,11 +90,17 @@ export function buildPortraits(K, tier, authors) {
     pin: [2.9, Math.max(...rows) + 0.42, Z0],
     // picture lights: on after dark, off by day (the room is bright enough then)
     setLight(night) {
-      for (const sp of spots) sp.intensity = night ? 3 : 0;
+      for (const f of spots) f.visible = night;
+      // the portrait itself, lit by the picture light: its own colours glowing softly and evenly
+      for (const m of faceMats) {
+        if (night) { m.emissive.set('#ffd9a8'); m.emissiveMap = m.map; m.emissiveIntensity = 0.42; }
+        else { m.emissive.set('#000000'); m.emissiveIntensity = 0; }
+        m.needsUpdate = true;
+      }
       glowM.emissiveIntensity = night ? 2.2 : 0; glowM.color.set(night ? '#ffe2b0' : '#5a4428');
       K.kick && K.kick();
     },
-    dispose() { K.scene.remove(G); glowM.dispose(); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass) { o.material.map.dispose(); o.material.dispose(); } } }); },
+    dispose() { K.scene.remove(G); glowM.dispose(); fanM.map.dispose(); fanM.dispose(); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass) { o.material.map.dispose(); o.material.dispose(); } } }); },
   };
 }
 

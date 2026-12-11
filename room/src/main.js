@@ -3183,7 +3183,7 @@ function updateCamera(dt) {
   const orbit = station === 'house' && !tween;
   // standing in the room you can turn all the way round (the display case and the portraits are behind
   // you there); elsewhere the view only sways a little around what you came to see
-  const yl = orbit ? 0.55 : station === 'room' ? Math.PI : portrait() ? 0.7 : 0.5;
+  const yl = orbit ? 0.55 : station === 'room' ? Math.PI : yawLimit();
   cam.yaw = station === 'room' && !orbit ? Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)) : THREE.MathUtils.clamp(cam.yaw, -yl, yl);
   cam.pitch = THREE.MathUtils.clamp(cam.pitch, orbit ? -0.12 : -0.3, orbit ? 0.22 : 0.3);
   if (orbit) {
@@ -3200,6 +3200,17 @@ function updateCamera(dt) {
   outside();
 }
 const UP = new THREE.Vector3(0, 1, 0);
+// at a place (the tome, the desk, the fire…) the view only sways so far; keep dragging past the edge and
+// you step back out into the room, so a look round never leaves you stuck facing one thing
+function yawLimit() { return portrait() ? 0.7 : 0.5; }
+const canStepOut = () => !isHome(station) && !settled && !outBook && !tween && !searching && !/^(read|family|fam\d)$/.test(station);
+const OUT_KEY = 'tomestead.stepout';
+function stepOutHint() {
+  let n = 0; try { n = Number(localStorage.getItem(OUT_KEY)) || 0; } catch {}
+  if (n >= 3) return;
+  try { localStorage.setItem(OUT_KEY, String(n + 1)); } catch {}
+  showHint('Keep dragging to step back into the room · or tap Room', 3200);
+}
 function setFov(f) { if (Math.abs(camera.fov - f) > 1e-3) { camera.fov = f; camera.updateProjectionMatrix(); } }
 // leaving the dollhouse: the turned view becomes the starting point of the glide
 function bakeOrbit() {
@@ -3237,7 +3248,7 @@ function buildYardNow() {
   world.yard.group.visible = true;      // seen from the dollhouse and through the windows alike
   world.yard.setLook(mode);
   world.yard.setSeason(seasonNow().season);
-  if (window.TomesteadTrivia && world.yard.setMail) world.yard.setMail(window.TomesteadTrivia.state().picked < 0);
+  syncMail();
 }
 // The haze: from outside it starts a little beyond the room and closes in over the far woods; inside the
 // room there's none (it's pushed out of reach rather than switched off, which would rebuild every shader).
@@ -3284,6 +3295,15 @@ canvas.addEventListener('pointermove', (e) => {
     if (world && world.books.pages > 1) return;
   }
   const k = 2.2 / Math.max(innerWidth, innerHeight);
+  // pushing on past the edge of a place's view: past a little more, glide back out into the room
+  if (canStepOut()) {
+    const yl = yawLimit(), want = cam.yaw + dx * k;
+    if (Math.abs(want) > yl && Math.sign(want) === Math.sign(dx)) {
+      if (!drag.edge) { drag.edge = true; stepOutHint(); }
+      drag.out = (drag.out || 0) + Math.abs(dx * k) - Math.max(0, yl - Math.abs(cam.yaw));
+      if (drag.out > 0.4) { drag.moved = 1e9; drag.out = -1e9; putBack(); go('room'); kick(); return; }
+    }
+  }
   cam.yaw += dx * k; cam.pitch += dy * k * 0.8;
   cam.vyaw = dx * k * 0.6; cam.vpitch = dy * k * 0.5;
   kick();
@@ -3353,6 +3373,8 @@ function tap(px, py) {
     // the first bookcase, while the view was last on another one
     if (kindOf(first.object.userData) === 'shelf' && station !== 'shelf' && world.books.page !== 0 && !first.object.userData.book) { world.books.showPage(0); shelfTools(); }
     const st = kindOf(first.object.userData);
+    // the mailbox by the path: a letter waiting opens straight from it; otherwise in to the morning paper
+    if (st === 'mailbox') { if (pulled) putBack(); if (letterWaiting() && HOST && HOST.openLetter) { closeCard(); HOST.openLetter(); return; } return go('paper'); }
     // the door to the family parlour: through it, or (no household yet) start or join one
     if (st === 'familydoor') { if (isOut) return; if (pulled) putBack(); return throughFamilyDoor(); }
     // a floor piece (the suit of armour): its brass plaque
@@ -4323,10 +4345,8 @@ function deskCard() {
       : `<div class="acts"><button type="button" data-act="timer-start" data-id="${esc(b.id)}">${t ? 'Switch timer here' : 'Start reading'}</button><button type="button" class="quiet" data-act="progress" data-id="${esc(b.id)}">Update progress</button><button type="button" class="quiet" data-act="open" data-id="${esc(b.id)}">Open</button></div>`;
     return `<li${on ? ' class="timing"' : ''}><b>${esc(b.title)}</b>${b.author ? ` · <i>${esc(b.author)}</i>` : ''}${pr ? `<div class="bar"><i style="width:${pr.pct}%"></i></div><span class="meta">${esc(pr.text)}</span>` : ''}${acts}</li>`;
   };
-  const letter = HOST && HOST.letter ? HOST.letter() : null;
-  const mail = letter ? `<div class="desk-letter"><span class="seal" aria-hidden="true"></span><div><b>A letter has come for you</b><span class="meta">${esc(letter.title)}</span></div><button type="button" data-act="letter">Open it</button></div>` : '';
   if (HOST) {
-    return openCard(`${mail}<div class="eyebrow">On the desk</div><h2>${reading.length ? 'Reading now' : 'Nothing open yet'}</h2>
+    return openCard(`<div class="eyebrow">On the desk</div><h2>${reading.length ? 'Reading now' : 'Nothing open yet'}</h2>
       ${reading.length ? `<ul>${reading.map(row).join('')}</ul><div class="meta desk-tip">${t ? 'When you stop, tap Stop and tell it where you got to.' : 'Start reading dims the room, starts a timer and lights the fire. Stop it to log your time and page.'}</div>` : deskPile()}`, 'desk');
   }
   openCard(`<div class="eyebrow">On the desk</div><h2>${reading.length ? 'Reading now' : 'Nothing open yet'}</h2>
@@ -4445,13 +4465,15 @@ function paperNow(instant = false) {
   if (moving) kick(1500); else kick(200);
   const b = document.querySelector('.stations [data-go="paper"]');
   if (b) b.classList.toggle('fresh', st.picked < 0);
-  if (world.yard && world.yard.setMail) world.yard.setMail(st.picked < 0);
+  syncMail();
 }
 function triviaCard() {
   if (!Trivia) return;
   const st = Trivia.state(), bk = st.item.book;
   const owned = !!(bk && lib.books.some((b) => normTitle(b.title) === normTitle(bk.title)));
-  openCard(Trivia.html(st, { canWant: !!(HOST && HOST.wantBook), owned }), 'trivia');
+  const letter = HOST && HOST.letter ? HOST.letter() : null;
+  const mail = letter ? `<div class="desk-letter"><span class="seal" aria-hidden="true"></span><div><b>A letter has come for you</b><span class="meta">${esc(letter.title)}</span></div><button type="button" data-act="letter">Open it</button></div>` : '';
+  openCard(mail + Trivia.html(st, { canWant: !!(HOST && HOST.wantBook), owned }), 'trivia');
 }
 // Favorites and Authors: buttons along the bottom once the display case or the portrait gallery is in the room
 let placeSig = '';
@@ -5166,32 +5188,18 @@ const cupSig = () => JSON.stringify(lib.trophies || {});
 const deskSig = () => JSON.stringify(lib.theme.tableItems || null);
 let lastSig = '', lastPaint = '', lastCups = '', lastDesk = '', lastWood = '', lastVine = '';
 // the app calls this after anything changes (a book added or edited, settings, a sync)
-// a letter waiting (letters.js): a cream envelope with a red wax seal on the desk
-let envelope = null;
-function syncLetter() {
-  const want = !!(HOST && HOST.letter && HOST.letter());
-  if (want && !envelope) {
-    envelope = new THREE.Group(); envelope.userData.dyn = true;
-    const paper = std({ color: 0xefe3c6, roughness: 0.85 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.004, 0.115), paper); body.castShadow = true; body.receiveShadow = true;
-    envelope.add(body);
-    const flap = new THREE.Mesh(new THREE.CylinderGeometry(0.0001, 0.085, 0.002, 3), std({ color: 0xe4d4b0, roughness: 0.85 }));
-    flap.rotation.y = Math.PI / 2; flap.scale.set(1, 1, 0.75); flap.position.set(0, 0.0031, -0.012); envelope.add(flap);
-    const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.004, 20), std({ color: 0x8e1820, roughness: 0.35, metalness: 0.05 }));
-    seal.position.set(0, 0.005, 0.012); envelope.add(seal);
-    envelope.position.set(-2.32, 0.761, -0.17); envelope.rotation.y = 0.35;
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.25), new THREE.MeshBasicMaterial({ visible: false }));
-    hit.userData.station = 'desk'; envelope.add(hit);
-    scene.add(envelope);
-    renderer.shadowMap.needsUpdate = true; kick();
-  } else if (!want && envelope) {
-    scene.remove(envelope); envelope.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-    envelope = null; renderer.shadowMap.needsUpdate = true; kick();
-  }
+// a letter waiting (letters.js) comes to the mailbox by the path: its flag goes up and an envelope with a
+// red wax seal pokes out of the door (the flag is also up while today's Paper is waiting)
+function letterWaiting() { return !!(HOST && HOST.letter && HOST.letter()); }
+function syncMail() {
+  if (!world || !world.yard || !world.yard.setMail) return;
+  const q = window.TomesteadTrivia ? window.TomesteadTrivia.state().picked < 0 : false, L = letterWaiting();
+  world.yard.setMail(q || L, L);
+  kick();
 }
 function refresh() {
   if (!HOST || !world) return;
-  syncLetter();
+  syncMail();
   lib = fromHost();
   const sig = libSig();
   if (sig !== lastSig) {

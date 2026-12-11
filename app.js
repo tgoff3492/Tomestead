@@ -2185,7 +2185,15 @@
       .sort((a, b) => (b.progressAt || b.updatedAt || 0) - (a.progressAt || a.updatedAt || 0));
     return reading[0] ? { b: reading[0], evening } : null;
   }
+  // the opening scene or the room's title card (the quote, "Tap to step inside") is still up
+  function loadingUp() {
+    if (document.documentElement.classList.contains('intro-on') || document.getElementById('intro')) return true;
+    const v = document.getElementById('rm-veil');
+    return !!(v && !v.classList.contains('gone') && v.getClientRects().length);
+  }
   function maybeEvening() {
+    // never over the loading screen: wait until you've stepped inside, then ask
+    if (loadingUp()) { clearTimeout(maybeEvening.t); maybeEvening.t = setTimeout(maybeEvening, 1500); return; }
     if (Sync.gated || document.visibilityState !== 'visible' || timerNow() || document.querySelector('dialog[open]') || (ritual && ritual.isOpen())) return;
     if (onCustomize() || onYear() || (eveEl && !eveEl.hidden)) return;
     const hit = eveningBook();
@@ -2225,11 +2233,12 @@
     eveEl.hidden = false;
     requestAnimationFrame(() => eveEl.classList.add('show'));
   }
-  // a letter waiting: a dot on the room's Desk button, and in the classic views a small envelope by the title
+  // a letter waiting: it comes to the mailbox, with a red dot on the room's Paper button, and in the
+  // classic views a small envelope by the title
   function renderLetterChip() {
     const L = letters && !Sync.gated ? letters.pending() : null;
-    const d = document.querySelector('.stations [data-go="desk"]');
-    if (d) d.classList.toggle('fresh', !!L);
+    const d = document.querySelector('.stations [data-go="paper"]');
+    if (d) d.classList.toggle('mail', !!L);
     let chip = $('#letterChip');
     if (!chip) {
       chip = document.createElement('button'); chip.type = 'button'; chip.id = 'letterChip'; chip.className = 'letter-chip'; chip.hidden = true;
@@ -3944,7 +3953,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261210145047';
+  const ROOM_SRC = './room/room.js?v=20261211143812';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {
@@ -4256,7 +4265,7 @@
     syncRoomSound();
   });
   window.TomesteadSound = { page: () => ritual && ritual.page(), sync: () => syncRoomSound() };
-  // letters for milestones (letters.js): they wait on the room's desk
+  // letters for milestones (letters.js): they come to the mailbox by the path
   letters = window.TomesteadLetters({
     esc, haptic: (k) => nativeHaptic(k), page: () => window.TomesteadSound.page(),
     finishedCount: () => readBooks().length,

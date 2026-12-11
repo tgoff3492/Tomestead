@@ -1,5 +1,5 @@
-/* Tomestead letters: when your reading reaches a milestone, a letter sealed with wax waits on the
-   desk. Tap it and the seal breaks and the letter unfolds. Milestones: books finished (1, 5, 10, 25,
+/* Tomestead letters: when your reading reaches a milestone, a letter sealed with wax comes to the
+   mailbox by the path (its flag goes up, an envelope pokes out of the door, a red dot on Paper). Tap it and the seal breaks and the letter unfolds. Milestones: books finished (1, 5, 10, 25,
    50, 100, 250, 500), a year's goal met, streaks (7, 30, 100, 365 days) and a year since your first
    book. The first time this runs, milestones already reached are noted quietly (no pile of old
    mail); only new ones arrive. Kept in settings (prefs.letters = { sent: {key: time}, read: {key: 1},

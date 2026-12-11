@@ -102,6 +102,29 @@ export function buildShell(K, tier) {
     const knob = mesh(new THREE.SphereGeometry(0.03, 20, 14), brass, true); knob.position.set(x - DW / 2 + 0.12, 1.02, fz - 0.1);
     const plate = mesh(new THREE.PlaneGeometry(0.34, 0.07), K.std({ map: K.canvasTex(K.plateTex('Family parlour', 640, 128), { repeat: false }), roughness: 0.32, metalness: 0.65 }), true, { cast: false });
     plate.position.set(x, 1.4, fz - 0.09); plate.rotation.y = Math.PI;
+    // a brass carriage lantern over the door, lit after dark: a warm pool washes down the wall and the
+    // door, so the way through to the parlour reads at night (its own group, so it lifts away with the
+    // front wall in the dollhouse; the glows are switched by setLight)
+    const lan = mark(new THREE.Group(), true); G.add(lan);
+    const lb = (w, h, d, mat, px, py, pz) => K.box(w, h, d, mat, px, py, pz, lan);
+    const ly = Math.min(DH + 0.42, H - 0.3), lz = fz - 0.2;
+    const dark = K.std({ color: '#3a2c1c', metalness: 0.7, roughness: 0.45 });
+    lb(0.08, 0.2, 0.02, brass, x, ly + 0.02, fz - 0.07);                      // backplate
+    lb(0.022, 0.022, 0.14, brass, x, ly + 0.12, fz - 0.14);                   // the arm out from the wall
+    const glassM = K.std({ color: '#ffe0a0', emissive: '#ffb04a', emissiveIntensity: 0.2, roughness: 0.15, transparent: true, opacity: 0.85 });
+    lb(0.1, 0.15, 0.1, glassM, x, ly, lz);                                    // the glass
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lb(0.012, 0.17, 0.012, dark, x + sx * 0.052, ly, lz + sz * 0.052);
+    lb(0.13, 0.02, 0.13, dark, x, ly - 0.085, lz);                            // the tray
+    const cap = K.mesh(new THREE.ConeGeometry(0.1, 0.08, 4).rotateY(Math.PI / 4), brass, lan); cap.position.set(x, ly + 0.125, lz);
+    const fin = K.mesh(new THREE.SphereGeometry(0.016, 10, 8), brass, lan); fin.position.set(x, ly + 0.175, lz);
+    const flameM = K.std({ color: '#ffcf80', emissive: '#ffb347', emissiveIntensity: 0.25, roughness: 1 });
+    const fl = K.mesh(new THREE.SphereGeometry(0.014, 12, 8).scale(0.8, 1.8, 0.8), flameM, lan, { cast: false }); fl.position.set(x, ly - 0.01, lz);
+    glows.push({ mat: flameM, k: 4 }, { mat: glassM, k: 1.6 });
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glowTex, color: '#ffb866', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85 }));
+    halo.scale.set(0.6, 0.6, 1); halo.position.set(x, ly, lz - 0.02); halo.userData.dyn = true; lan.add(halo); glows.push({ sprite: halo });
+    // the pool of light on the wall and the top of the door
+    const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.2), new THREE.MeshBasicMaterial({ map: K.glowTex, color: '#ff9e4a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.42, toneMapped: false }));
+    wash.rotation.y = Math.PI; wash.position.set(x, ly - 0.45, fz - 0.1); wash.renderOrder = 2; wash.userData.dyn = true; lan.add(wash); glows.push({ sprite: wash });
   }
   if (big) { box(6, 0.82, 0.03, mats.panel, 0, 0.41, zF - 0.015, true); box(6, 0.045, 0.06, M.trim, 0, 0.84, zF - 0.03, true); }
   // the cottage's front wall: wainscot and chair rail either side of the front door, a painting

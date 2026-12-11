@@ -4,7 +4,7 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// ../../bundler/node_modules/three/build/three.module.js
+// ../../../../tmp/rb/node_modules/three/build/three.module.js
 var three_module_exports = {};
 __export(three_module_exports, {
   ACESFilmicToneMapping: () => ACESFilmicToneMapping,
@@ -452,7 +452,7 @@ __export(three_module_exports, {
   warnOnce: () => warnOnce
 });
 
-// ../../bundler/node_modules/three/build/three.core.js
+// ../../../../tmp/rb/node_modules/three/build/three.core.js
 var REVISION = "187";
 var MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
 var TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
@@ -32735,7 +32735,7 @@ if (typeof window !== "undefined") {
   }
 }
 
-// ../../bundler/node_modules/three/build/three.module.js
+// ../../../../tmp/rb/node_modules/three/build/three.module.js
 function WebGLAnimation() {
   let context = null;
   let isAnimating = false;
@@ -44121,7 +44121,7 @@ var WebGLRenderer = class {
   }
 };
 
-// ../../bundler/node_modules/three/examples/jsm/environments/RoomEnvironment.js
+// ../../../../tmp/rb/node_modules/three/examples/jsm/environments/RoomEnvironment.js
 var RoomEnvironment = class extends Scene {
   constructor() {
     super();
@@ -44222,7 +44222,7 @@ function createAreaLightMaterial(intensity) {
   return material;
 }
 
-// ../../bundler/node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js
+// ../../../../tmp/rb/node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js
 var _tempNormal = new Vector3();
 function getUv(faceDirVector, normal, uvAxis, projectionAxis, radius, sideLength) {
   const totArcLength = 2 * Math.PI * radius / 4;
@@ -44343,7 +44343,7 @@ var RoundedBoxGeometry = class _RoundedBoxGeometry extends BoxGeometry {
   }
 };
 
-// ../../bundler/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+// ../../../../tmp/rb/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
 function mergeGeometries(geometries, useGroups = false) {
   const isIndexed = geometries[0].index !== null;
   const attributesUsed = new Set(Object.keys(geometries[0].attributes));
@@ -44557,7 +44557,7 @@ function toTrianglesDrawMode(geometry, drawMode) {
   }
 }
 
-// ../../bundler/node_modules/three/examples/jsm/utils/SkeletonUtils.js
+// ../../../../tmp/rb/node_modules/three/examples/jsm/utils/SkeletonUtils.js
 function clone(source) {
   const sourceLookup = /* @__PURE__ */ new Map();
   const cloneLookup = /* @__PURE__ */ new Map();
@@ -44587,7 +44587,7 @@ function parallelTraverse(a, b, callback) {
   }
 }
 
-// ../../bundler/node_modules/three/examples/jsm/loaders/GLTFLoader.js
+// ../../../../tmp/rb/node_modules/three/examples/jsm/loaders/GLTFLoader.js
 var GLTFLoader = class extends Loader {
   /**
    * Constructs a new glTF loader.
@@ -47203,7 +47203,7 @@ function addPrimitiveAttributes(geometry, primitiveDef, parser) {
   });
 }
 
-// ../../bundler/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js
+// ../../../../tmp/rb/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js
 var MeshoptDecoder = (function() {
   var wasm_base = "b9H79Tebbbe8Fv9Gbb9Gvuuuuueu9Giuuub9Geueu9Giuuueuixkbeeeddddillviebeoweuecj:Gdkr;Neqo9TW9T9VV95dbH9F9F939H79T9F9J9H229F9Jt9VV7bb8A9TW79O9V9Wt9F9KW9J9V9KW9wWVtW949c919M9MWVbeY9TW79O9V9Wt9F9KW9J9V9KW69U9KW949c919M9MWVbdE9TW79O9V9Wt9F9KW9J9V9KW69U9KW949tWG91W9U9JWbiL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9p9JtblK9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9r919HtbvL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVT949WboY9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVJ9V29VVbrl79IV9Rbwq:VZkdbk:XYi5ud9:du8Jjjjjbcj;kb9Rgv8Kjjjjbc9:hodnalTmbcuhoaiRbbgrc;WeGc:Ge9hmbarcsGgwce0mbc9:hoalcufadcd4cbawEgDadfgrcKcaawEgqaraq0Egk6mbaicefhxcj;abad9Uc;WFbGcjdadca0EhmaialfgPar9Rgoadfhsavaoadz:jjjjbgzceVhHcbhOdndninaeaO9nmeaPax9RaD6mdamaeaO9RaOamfgoae6EgAcsfglc9WGhCabaOad2fhXaAcethQaxaDfhiaOaeaoaeao6E9RhLalcl4cifcd4hKazcj;cbfaAfhYcbh8AazcjdfhEaHh3incbh5dnawTmbaxa8Acd4fRbbh5kcbh8Eazcj;cbfhqinaih8Fdndndndna5a8Ecet4ciGgoc9:fPdebdkaPa8F9RaA6mrazcj;cbfa8EaA2fa8FaAz:jjjjb8Aa8FaAfhixdkazcj;cbfa8EaA2fcbaAz:kjjjb8Aa8FhixekaPa8F9RaK6mva8FaKfhidnaCTmbaPai9RcK6mbaocdtc:q:G:cjbfcj:G:cjbawEhaczhrcbhlinargoc9Wfghaqfhrdndndndndndnaaa8Fahco4fRbbalcoG4ciGcdtfydbPDbedvivvvlvkar9cb83bwar9cb83bbxlkarcbaiRbdai8Xbb9c:c:qj:bw9:9c:q;c1:I1e:d9c:b:c:e1z9:gg9cjjjjjz:dg8J9qE86bbaqaofgrcGfcbaicdfa8J9c8N1:NfghRbbag9cjjjjjw:dg8J9qE86bbarcVfcbaha8J9c8M1:NfghRbbag9cjjjjjl:dg8J9qE86bbarc7fcbaha8J9c8L1:NfghRbbag9cjjjjjd:dg8J9qE86bbarctfcbaha8J9c8K1:NfghRbbag9cjjjjje:dg8J9qE86bbarc91fcbaha8J9c8J1:NfghRbbag9cjjjj;ab:dg8J9qE86bbarc4fcbaha8J9cg1:NfghRbbag9cjjjja:dg8J9qE86bbarc93fcbaha8J9ch1:NfghRbbag9cjjjjz:dgg9qE86bbarc94fcbahag9ca1:NfghRbbai8Xbe9c:c:qj:bw9:9c:q;c1:I1e:d9c:b:c:e1z9:gg9cjjjjjz:dg8J9qE86bbarc95fcbaha8J9c8N1:NfgiRbbag9cjjjjjw:dg8J9qE86bbarc96fcbaia8J9c8M1:NfgiRbbag9cjjjjjl:dg8J9qE86bbarc97fcbaia8J9c8L1:NfgiRbbag9cjjjjjd:dg8J9qE86bbarc98fcbaia8J9c8K1:NfgiRbbag9cjjjjje:dg8J9qE86bbarc99fcbaia8J9c8J1:NfgiRbbag9cjjjj;ab:dg8J9qE86bbarc9:fcbaia8J9cg1:NfgiRbbag9cjjjja:dg8J9qE86bbarcufcbaia8J9ch1:NfgiRbbag9cjjjjz:dgg9qE86bbaiag9ca1:NfhixikaraiRblaiRbbghco4g8Ka8KciSg8KE86bbaqaofgrcGfaiclfa8Kfg8KRbbahcl4ciGg8La8LciSg8LE86bbarcVfa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc7fa8Ka8Lfg8KRbbahciGghahciSghE86bbarctfa8Kahfg8KRbbaiRbeghco4g8La8LciSg8LE86bbarc91fa8Ka8Lfg8KRbbahcl4ciGg8La8LciSg8LE86bbarc4fa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc93fa8Ka8Lfg8KRbbahciGghahciSghE86bbarc94fa8Kahfg8KRbbaiRbdghco4g8La8LciSg8LE86bbarc95fa8Ka8Lfg8KRbbahcl4ciGg8La8LciSg8LE86bbarc96fa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc97fa8Ka8Lfg8KRbbahciGghahciSghE86bbarc98fa8KahfghRbbaiRbigico4g8Ka8KciSg8KE86bbarc99faha8KfghRbbaicl4ciGg8Ka8KciSg8KE86bbarc9:faha8KfghRbbaicd4ciGg8Ka8KciSg8KE86bbarcufaha8KfgrRbbaiciGgiaiciSgiE86bbaraifhixdkaraiRbwaiRbbghcl4g8Ka8KcsSg8KE86bbaqaofgrcGfaicwfa8Kfg8KRbbahcsGghahcsSghE86bbarcVfa8KahfghRbbaiRbeg8Kcl4g8La8LcsSg8LE86bbarc7faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarctfaha8KfghRbbaiRbdg8Kcl4g8La8LcsSg8LE86bbarc91faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc4faha8KfghRbbaiRbig8Kcl4g8La8LcsSg8LE86bbarc93faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc94faha8KfghRbbaiRblg8Kcl4g8La8LcsSg8LE86bbarc95faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc96faha8KfghRbbaiRbvg8Kcl4g8La8LcsSg8LE86bbarc97faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc98faha8KfghRbbaiRbog8Kcl4g8La8LcsSg8LE86bbarc99faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc9:faha8KfghRbbaiRbrgicl4g8Ka8KcsSg8KE86bbarcufaha8KfgrRbbaicsGgiaicsSgiE86bbaraifhixekarai8Pbw83bwarai8Pbb83bbaiczfhikdnaoaC9pmbalcdfhlaoczfhraPai9RcL0mekkaoaC6moaimexokaCmva8FTmvkaqaAfhqa8Ecefg8Ecl9hmbkdndndndnawTmbasa8Acd4fRbbgociGPlbedrbkaATmdaza8Afh8Fazcj;cbfhhcbh8EaEhaina8FRbbhraahocbhlinaoahalfRbbgqce4cbaqceG9R7arfgr86bbaoadfhoaAalcefgl9hmbkaacefhaa8Fcefh8FahaAfhha8Ecefg8Ecl9hmbxikkaATmeaza8Afhaazcj;cbfhhcbhoceh8EaYh8FinaEaofhlaa8Vbbhrcbhoinala8FaofRbbcwtahaofRbbgqVc;:FiGce4cbaqceG9R7arfgr87bbaladfhlaLaocefgofmbka8FaQfh8FcdhoaacdfhaahaQfhha8EceGhlcbh8EalmbxdkkaATmbaocl4h8Eaza8AfRbbhqcwhoa3hlinalRbbaotaqVhqalcefhlaocwfgoca9hmbkcbhhaEh8FaYhainazcj;cbfahfRbbhrcwhoaahlinalRbbaotarVhralaAfhlaocwfgoca9hmbkara8E94aq7hqcbhoa8Fhlinalaqao486bbalcefhlaocwfgoca9hmbka8Fadfh8FaacefhaahcefghaA9hmbkkaEclfhEa3clfh3a8Aclfg8Aad6mbkaXazcjdfaAad2z:jjjjb8AazazcjdfaAcufad2fadz:jjjjb8AaAaOfhOaihxaimbkc9:hoxdkcbc99aPax9RakSEhoxekc9:hokavcj;kbf8Kjjjjbaok:ysezu8Jjjjjbc;ae9Rgv8Kjjjjbc9:hodnalaeci9UgrcHf6mbcuhoaiRbbgwc;WeGc;Ge9hmbawcsGgDce0mbavc;abfcFecjez:kjjjb8Aav9cu83iUav9cu83i8Wav9cu83iyav9cu83iaav9cu83iKav9cu83izav9cu83iwav9cu83ibaialfc9WfhqaicefgwarfhldnaeTmbcmcsaDceSEhkcbhxcbhmcbhrcbhicbhoindnalaq9nmbc9:hoxikdndnawRbbgDc;Ve0mbavc;abfaoaDcu7gPcl4fcsGcitfgsydlhzasydbhHdndnaDcsGgsak9pmbavaiaPfcsGcdtfydbaxasEhDaxasTgOfhxxekdndnascsSmbcehOasc987asamffcefhDxekalcefhDal8SbbgscFeGhPdndnascu9mmbaDhlxekalcvfhlaPcFbGhPcrhsdninaD8SbbgOcFbGastaPVhPaOcu9kmeaDcefhDascrfgsc8J9hmbxdkkaDcefhlkcehOaPce4cbaPceG9R7amfhDkaDhmkavc;abfaocitfgsaDBdbasazBdlavaicdtfaDBdbavc;abfaocefcsGcitfgsaHBdbasaDBdlaocdfhoaOaifhidnadcd9hmbabarcetfgsaH87ebasclfaD87ebascdfaz87ebxdkabarcdtfgsaHBdbascwfaDBdbasclfazBdbxekdnaDcpe0mbavaiaqaDcsGfRbbgscl4gP9RcsGcdtfydbaxcefgOaPEhDavaias9RcsGcdtfydbaOaPTgzfgOascsGgPEhsaPThPdndnadcd9hmbabarcetfgHax87ebaHclfas87ebaHcdfaD87ebxekabarcdtfgHaxBdbaHcwfasBdbaHclfaDBdbkavaicdtfaxBdbavc;abfaocitfgHaDBdbaHaxBdlavaicefgicsGcdtfaDBdbavc;abfaocefcsGcitfgHasBdbaHaDBdlavaiazfgicsGcdtfasBdbavc;abfaocdfcsGcitfgDaxBdbaDasBdlaocifhoaiaPfhiaOaPfhxxekaxcbalRbbgsEgHaDc;:eSgDfhOascsGhAdndnascl4gCmbaOcefhzxekaOhzavaiaC9RcsGcdtfydbhOkdndnaAmbazcefhxxekazhxavaias9RcsGcdtfydbhzkdndnaDTmbalcefhDxekalcdfhDal8SbegPcFeGhsdnaPcu9kmbalcofhHascFbGhscrhldninaD8SbbgPcFbGaltasVhsaPcu9kmeaDcefhDalcrfglc8J9hmbkaHhDxekaDcefhDkasce4cbasceG9R7amfgmhHkdndnaCcsSmbaDhsxekaDcefhsaD8SbbglcFeGhPdnalcu9kmbaDcvfhOaPcFbGhPcrhldninas8SbbgDcFbGaltaPVhPaDcu9kmeascefhsalcrfglc8J9hmbkaOhsxekascefhskaPce4cbaPceG9R7amfgmhOkdndnaAcsSmbashlxekascefhlas8SbbgDcFeGhPdnaDcu9kmbascvfhzaPcFbGhPcrhDdninal8SbbgscFbGaDtaPVhPascu9kmealcefhlaDcrfgDc8J9hmbkazhlxekalcefhlkaPce4cbaPceG9R7amfgmhzkdndnadcd9hmbabarcetfgDaH87ebaDclfaz87ebaDcdfaO87ebxekabarcdtfgDaHBdbaDcwfazBdbaDclfaOBdbkavc;abfaocitfgDaOBdbaDaHBdlavaicdtfaHBdbavc;abfaocefcsGcitfgDazBdbaDaOBdlavaicefgicsGcdtfaOBdbavc;abfaocdfcsGcitfgDaHBdbaDazBdlavaiaCTaCcsSVfgicsGcdtfazBdbaiaATaAcsSVfhiaocifhokawcefhwaocsGhoaicsGhiarcifgrae6mbkkcbc99alaqSEhokavc;aef8Kjjjjbaok:clevu8Jjjjjbcz9Rhvdnalaecvf9pmbc9:skdnaiRbbc;:eGc;qeSmbcuskav9cb83iwaicefhoaialfc98fhrdnaeTmbdnadcdSmbcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcdtfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgiBdbalaiBdbawcefgwae9hmbxdkkcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcetfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgi87ebalaiBdbawcefgwae9hmbkkcbc99aoarSEk:Lvoeue99dud99eud99dndnadcl9hmbaeTmeindndnabcdfgd8Sbb:Yab8Sbbgi:Ygl:l:tabcefgv8Sbbgo:Ygr:l:tgwJbb;:9cawawNJbbbbawawJbbbb9GgDEgq:mgkaqaicb9iEalMgwawNakaqaocb9iEarMgqaqNMM:r:vglNJbbbZJbbb:;aDEMgr:lJbbb9p9DTmbar:Ohixekcjjjj94hikadai86bbdndnaqalNJbbbZJbbb:;aqJbbbb9GEMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkavad86bbdndnawalNJbbbZJbbb:;awJbbbb9GEMgw:lJbbb9p9DTmbaw:Ohdxekcjjjj94hdkabad86bbabclfhbaecufgembxdkkaeTmbindndnabclfgd8Ueb:Yab8Uebgi:Ygl:l:tabcdfgv8Uebgo:Ygr:l:tgwJb;:FSawawNJbbbbawawJbbbb9GgDEgq:mgkaqaicb9iEalMgwawNakaqaocb9iEarMgqaqNMM:r:vglNJbbbZJbbb:;aDEMgr:lJbbb9p9DTmbar:Ohixekcjjjj94hikadai87ebdndnaqalNJbbbZJbbb:;aqJbbbb9GEMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkavad87ebdndnawalNJbbbZJbbb:;awJbbbb9GEMgw:lJbbb9p9DTmbaw:Ohdxekcjjjj94hdkabad87ebabcwfhbaecufgembkkk:4ioiue99dud99dud99dnaeTmbcbhiabhlindndnal8Uebgv:YgoJ:ji:1Salcof8UebgrciVgw:Y:vgDNJbbbZJbbb:;avcu9kEMgq:lJbbb9p9DTmbaq:Ohkxekcjjjj94hkkalclf8Uebhvalcdf8UebhxalarcefciGcetfak87ebdndnax:YgqaDNJbbbZJbbb:;axcu9kEMgm:lJbbb9p9DTmbam:Ohxxekcjjjj94hxkabaiarciGgkfcd7cetfax87ebdndnav:YgmaDNJbbbZJbbb:;avcu9kEMgP:lJbbb9p9DTmbaP:Ohvxekcjjjj94hvkalarcufciGcetfav87ebdndnawaw2:ZgPaPMaoaoN:taqaqN:tamamN:tgoJbbbbaoJbbbb9GE:raDNJbbbZMgD:lJbbb9p9DTmbaD:Ohrxekcjjjj94hrkalakcetfar87ebalcwfhlaiclfhiaecufgembkkk9mbdnadcd4ae2gdTmbinababydbgecwtcw91:Yaece91cjjj98Gcjjj;8if::NUdbabclfhbadcufgdmbkkk:Tvirud99eudndnadcl9hmbaeTmeindndnabRbbgiabcefgl8Sbbgvabcdfgo8Sbbgrf9R:YJbbuJabcifgwRbbgdce4adVgDcd4aDVgDcl4aDVgD:Z:vgqNJbbbZMgk:lJbbb9p9DTmbak:Ohxxekcjjjj94hxkaoax86bbdndnaraif:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohoxekcjjjj94hokalao86bbdndnavaifar9R:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohixekcjjjj94hikabai86bbdndnaDadcetGadceGV:ZaqNJbbbZMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkawad86bbabclfhbaecufgembxdkkaeTmbindndnab8Vebgiabcdfgl8Uebgvabclfgo8Uebgrf9R:YJbFu9habcofgw8Vebgdce4adVgDcd4aDVgDcl4aDVgDcw4aDVgD:Z:vgqNJbbbZMgk:lJbbb9p9DTmbak:Ohxxekcjjjj94hxkaoax87ebdndnaraif:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohoxekcjjjj94hokalao87ebdndnavaifar9R:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohixekcjjjj94hikabai87ebdndnaDadcetGadceGV:ZaqNJbbbZMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkawad87ebabcwfhbaecufgembkkk9teiucbcbyd:K:G:cjbgeabcifc98GfgbBd:K:G:cjbdndnabZbcztgd9nmbcuhiabad9RcFFifcz4nbcuSmekaehikaik;LeeeudndnaeabVciGTmbabhixekdndnadcz9pmbabhixekabhiinaiaeydbBdbaiclfaeclfydbBdbaicwfaecwfydbBdbaicxfaecxfydbBdbaeczfheaiczfhiadc9Wfgdcs0mbkkadcl6mbinaiaeydbBdbaeclfheaiclfhiadc98fgdci0mbkkdnadTmbinaiaeRbb86bbaicefhiaecefheadcufgdmbkkabk;aeedudndnabciGTmbabhixekaecFeGc:b:c:ew2hldndnadcz9pmbabhixekabhiinaialBdbaicxfalBdbaicwfalBdbaiclfalBdbaiczfhiadc9Wfgdcs0mbkkadcl6mbinaialBdbaiclfhiadc98fgdci0mbkkdnadTmbinaiae86bbaicefhiadcufgdmbkkabkk83dbcj:Gdk8Kbbbbdbbblbbbwbbbbbbbebbbdbbblbbbwbbbbc:K:Gdkl8W:qbb";
   var wasm_simd = "b9H79TebbbeKl9Gbb9Gvuuuuueu9Giuuub9Geueuixkbbebeeddddilve9Weeeviebeoweuecj:Gdkr;Neqo9TW9T9VV95dbH9F9F939H79T9F9J9H229F9Jt9VV7bb8A9TW79O9V9Wt9F9KW9J9V9KW9wWVtW949c919M9MWVbdY9TW79O9V9Wt9F9KW9J9V9KW69U9KW949c919M9MWVblE9TW79O9V9Wt9F9KW9J9V9KW69U9KW949tWG91W9U9JWbvL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9p9JtboK9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9r919HtbrL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVT949WbwY9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVJ9V29VVbDl79IV9Rbqq:W9Dklbzik94evu8Jjjjjbcz9Rhbcbheincbhdcbhiinabcwfadfaicjuaead4ceGglE86bbaialfhiadcefgdcw9hmbkaeai86b:q:W:cjbaecitab8Piw83i:q:G:cjbaecefgecjd9hmbkk:JBl8Aud97dur978Jjjjjbcj;kb9Rgv8Kjjjjbc9:hodnalTmbcuhoaiRbbgrc;WeGc:Ge9hmbarcsGgwce0mbc9:hoalcufadcd4cbawEgDadfgrcKcaawEgqaraq0Egk6mbaialfgxar9RhodnadTgmmbavaoad;8qbbkaicefhPcj;abad9Uc;WFbGcjdadca0EhsdndndnadTmbaoadfhzcbhHinaeaH9nmdaxaP9RaD6miabaHad2fhOaPaDfhAasaeaH9RaHasfae6EgCcsfgocl4cifcd4hXavcj;cbfaoc9WGgQcetfhLavcj;cbfaQci2fhKavcj;cbfaQfhYcbh8Aaoc;ab6hEincbh3dnawTmbaPa8Acd4fRbbh3kcbh5avcj;cbfh8Eindndndndna3a5cet4ciGgoc9:fPdebdkaxaA9RaQ6mwdnaQTmbavcj;cbfa5aQ2faAaQ;8qbbkaAaCfhAxdkaQTmeavcj;cbfa5aQ2fcbaQ;8kbxekaxaA9RaX6moaoclVcbawEhraAaXfhocbhidnaEmbaxao9Rc;Gb6mbcbhlina8EalfhidndndndndndnaAalco4fRbbgqciGarfPDbedibledibkaipxbbbbbbbbbbbbbbbbpklbxlkaiaopbblaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLg8Fcdp:mea8FpmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9ogapxiiiiiiiiiiiiiiiip8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbahaoclffagRb:q:W:cjbfhoxikaiaopbbwaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLpxssssssssssssssssp9ogapxssssssssssssssssp8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbahaocwffagRb:q:W:cjbfhoxdkaiaopbbbpklbaoczfhoxekaiaopbbdaoRbbghcitpbi:q:G:cjbahRb:q:W:cjbghpsaoRbeggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbahaocdffagRb:q:W:cjbfhokdndndndndndnaqcd4ciGarfPDbedibledibkaiczfpxbbbbbbbbbbbbbbbbpklbxlkaiczfaopbblaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLg8Fcdp:mea8FpmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9ogapxiiiiiiiiiiiiiiiip8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbahaoclffagRb:q:W:cjbfhoxikaiczfaopbbwaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLpxssssssssssssssssp9ogapxssssssssssssssssp8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbahaocwffagRb:q:W:cjbfhoxdkaiczfaopbbbpklbaoczfhoxekaiczfaopbbdaoRbbghcitpbi:q:G:cjbahRb:q:W:cjbghpsaoRbeggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbahaocdffagRb:q:W:cjbfhokdndndndndndnaqcl4ciGarfPDbedibledibkaicafpxbbbbbbbbbbbbbbbbpklbxlkaicafaopbblaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLg8Fcdp:mea8FpmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9ogapxiiiiiiiiiiiiiiiip8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbahaoclffagRb:q:W:cjbfhoxikaicafaopbbwaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLpxssssssssssssssssp9ogapxssssssssssssssssp8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbahaocwffagRb:q:W:cjbfhoxdkaicafaopbbbpklbaoczfhoxekaicafaopbbdaoRbbghcitpbi:q:G:cjbahRb:q:W:cjbghpsaoRbeggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbahaocdffagRb:q:W:cjbfhokdndndndndndnaqco4arfPDbedibledibkaic8Wfpxbbbbbbbbbbbbbbbbpklbxlkaic8Wfaopbblaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLg8Fcdp:mea8FpmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9ogapxiiiiiiiiiiiiiiiip8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Ngicitpbi:q:G:cjbaiRb:q:W:cjbgipsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Ngqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbaiaoclffaqRb:q:W:cjbfhoxikaic8Wfaopbbwaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLpxssssssssssssssssp9ogapxssssssssssssssssp8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Ngicitpbi:q:G:cjbaiRb:q:W:cjbgipsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Ngqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spklbaiaocwffaqRb:q:W:cjbfhoxdkaic8Wfaopbbbpklbaoczfhoxekaic8WfaopbbdaoRbbgicitpbi:q:G:cjbaiRb:q:W:cjbgipsaoRbegqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbaiaocdffaqRb:q:W:cjbfhokalc;abfhialcjefaQ0meaihlaxao9Rc;Fb0mbkkdnaiaQ9pmbaici4hlinaxao9RcK6mwa8EaifhqdndndndndndnaAaico4fRbbalcoG4ciGarfPDbedibledibkaqpxbbbbbbbbbbbbbbbbpkbbxlkaqaopbblaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLg8Fcdp:mea8FpmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9ogapxiiiiiiiiiiiiiiiip8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spkbbahaoclffagRb:q:W:cjbfhoxikaqaopbbwaopbbbg8Fclp:mea8FpmbzeHdOiAlCvXoQrLpxssssssssssssssssp9ogapxssssssssssssssssp8Jg8Fp5b9cjF;8;4;W;G;ab9:9cU1:Nghcitpbi:q:G:cjbahRb:q:W:cjbghpsa8Fp5e9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPaaa8Fp9spkbbahaocwffagRb:q:W:cjbfhoxdkaqaopbbbpkbbaoczfhoxekaqaopbbdaoRbbghcitpbi:q:G:cjbahRb:q:W:cjbghpsaoRbeggcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpkbbahaocdffagRb:q:W:cjbfhokalcdfhlaiczfgiaQ6mbkkaohAaoTmoka8EaQfh8Ea5cefg5cl9hmbkdndndndnawTmbaza8Acd4fRbbglciGPlbedwbkaQTmdavcjdfa8Afhlava8Afpbdbh8Jcbhoinalavcj;cbfaofpblbg8KaYaofpblbg8LpmbzeHdOiAlCvXoQrLg8MaLaofpblbg8NaKaofpblbgypmbzeHdOiAlCvXoQrLg8PpmbezHdiOAlvCXorQLg8Fcep9Ta8Fpxeeeeeeeeeeeeeeeegap9op9Hp9rg8Fa8Jp9Ug8Jp9Abbbaladfgla8Ja8Fa8Fpmlvorlvorlvorlvorp9Ug8Jp9Abbbaladfgla8Ja8Fa8FpmwDqkwDqkwDqkwDqkp9Ug8Jp9Abbbaladfgla8Ja8Fa8FpmxmPsxmPsxmPsxmPsp9Ug8Jp9Abbbaladfgla8Ja8Ma8PpmwDKYqk8AExm35Ps8E8Fg8Fcep9Ta8Faap9op9Hp9rg8Fp9Ug8Jp9Abbbaladfgla8Ja8Fa8Fpmlvorlvorlvorlvorp9Ug8Jp9Abbbaladfgla8Ja8Fa8FpmwDqkwDqkwDqkwDqkp9Ug8Jp9Abbbaladfgla8Ja8Fa8FpmxmPsxmPsxmPsxmPsp9Ug8Jp9Abbbaladfgla8Ja8Ka8LpmwKDYq8AkEx3m5P8Es8Fg8Ka8NaypmwKDYq8AkEx3m5P8Es8Fg8LpmbezHdiOAlvCXorQLg8Fcep9Ta8Faap9op9Hp9rg8Fp9Ug8Jp9Abbbaladfgla8Ja8Fa8Fpmlvorlvorlvorlvorp9Ug8Jp9Abbbaladfgla8Ja8Fa8FpmwDqkwDqkwDqkwDqkp9Ug8Jp9Abbbaladfgla8Ja8Fa8FpmxmPsxmPsxmPsxmPsp9Ug8Jp9Abbbaladfgla8Ja8Ka8LpmwDKYqk8AExm35Ps8E8Fg8Fcep9Ta8Faap9op9Hp9rg8Fp9Ugap9Abbbaladfglaaa8Fa8Fpmlvorlvorlvorlvorp9Ugap9Abbbaladfglaaa8Fa8FpmwDqkwDqkwDqkwDqkp9Ugap9Abbbaladfglaaa8Fa8FpmxmPsxmPsxmPsxmPsp9Ug8Jp9AbbbaladfhlaoczfgoaQ6mbxikkaQTmeavcjdfa8Afhlava8Afpbdbh8Jcbhoinalavcj;cbfaofpblbg8KaYaofpblbg8LpmbzeHdOiAlCvXoQrLg8MaLaofpblbg8NaKaofpblbgypmbzeHdOiAlCvXoQrLg8PpmbezHdiOAlvCXorQLg8Fcep:nea8Fpxebebebebebebebebgap9op:bep9rg8Fa8Jp:oeg8Jp9Abbbaladfgla8Ja8Fa8Fpmlvorlvorlvorlvorp:oeg8Jp9Abbbaladfgla8Ja8Fa8FpmwDqkwDqkwDqkwDqkp:oeg8Jp9Abbbaladfgla8Ja8Fa8FpmxmPsxmPsxmPsxmPsp:oeg8Jp9Abbbaladfgla8Ja8Ma8PpmwDKYqk8AExm35Ps8E8Fg8Fcep:nea8Faap9op:bep9rg8Fp:oeg8Jp9Abbbaladfgla8Ja8Fa8Fpmlvorlvorlvorlvorp:oeg8Jp9Abbbaladfgla8Ja8Fa8FpmwDqkwDqkwDqkwDqkp:oeg8Jp9Abbbaladfgla8Ja8Fa8FpmxmPsxmPsxmPsxmPsp:oeg8Jp9Abbbaladfgla8Ja8Ka8LpmwKDYq8AkEx3m5P8Es8Fg8Ka8NaypmwKDYq8AkEx3m5P8Es8Fg8LpmbezHdiOAlvCXorQLg8Fcep:nea8Faap9op:bep9rg8Fp:oeg8Jp9Abbbaladfgla8Ja8Fa8Fpmlvorlvorlvorlvorp:oeg8Jp9Abbbaladfgla8Ja8Fa8FpmwDqkwDqkwDqkwDqkp:oeg8Jp9Abbbaladfgla8Ja8Fa8FpmxmPsxmPsxmPsxmPsp:oeg8Jp9Abbbaladfgla8Ja8Ka8LpmwDKYqk8AExm35Ps8E8Fg8Fcep:nea8Faap9op:bep9rg8Fp:oegap9Abbbaladfglaaa8Fa8Fpmlvorlvorlvorlvorp:oegap9Abbbaladfglaaa8Fa8FpmwDqkwDqkwDqkwDqkp:oegap9Abbbaladfglaaa8Fa8FpmxmPsxmPsxmPsxmPsp:oeg8Jp9AbbbaladfhlaoczfgoaQ6mbxdkkaQTmbcbhocbalcl4gl9Rc8FGhiavcjdfa8Afhrava8Afpbdbhainaravcj;cbfaofpblbg8JaYaofpblbg8KpmbzeHdOiAlCvXoQrLg8LaLaofpblbg8MaKaofpblbg8NpmbzeHdOiAlCvXoQrLgypmbezHdiOAlvCXorQLg8Faip:Rea8Falp:Tep9qg8Faap9rgap9Abbbaradfgraaa8Fa8Fpmlvorlvorlvorlvorp9rgap9Abbbaradfgraaa8Fa8FpmwDqkwDqkwDqkwDqkp9rgap9Abbbaradfgraaa8Fa8FpmxmPsxmPsxmPsxmPsp9rgap9Abbbaradfgraaa8LaypmwDKYqk8AExm35Ps8E8Fg8Faip:Rea8Falp:Tep9qg8Fp9rgap9Abbbaradfgraaa8Fa8Fpmlvorlvorlvorlvorp9rgap9Abbbaradfgraaa8Fa8FpmwDqkwDqkwDqkwDqkp9rgap9Abbbaradfgraaa8Fa8FpmxmPsxmPsxmPsxmPsp9rgap9Abbbaradfgraaa8Ja8KpmwKDYq8AkEx3m5P8Es8Fg8Ja8Ma8NpmwKDYq8AkEx3m5P8Es8Fg8KpmbezHdiOAlvCXorQLg8Faip:Rea8Falp:Tep9qg8Fp9rgap9Abbbaradfgraaa8Fa8Fpmlvorlvorlvorlvorp9rgap9Abbbaradfgraaa8Fa8FpmwDqkwDqkwDqkwDqkp9rgap9Abbbaradfgraaa8Fa8FpmxmPsxmPsxmPsxmPsp9rgap9Abbbaradfgraaa8Ja8KpmwDKYqk8AExm35Ps8E8Fg8Faip:Rea8Falp:Tep9qg8Fp9rgap9Abbbaradfgraaa8Fa8Fpmlvorlvorlvorlvorp9rgap9Abbbaradfgraaa8Fa8FpmwDqkwDqkwDqkwDqkp9rgap9Abbbaradfgraaa8Fa8FpmxmPsxmPsxmPsxmPsp9rgap9AbbbaradfhraoczfgoaQ6mbkka8Aclfg8Aad6mbkdnaCad2goTmbaOavcjdfao;8qbbkdnammbavavcjdfaCcufad2fad;8qbbkaCaHfhHc9:hoaAhPaAmbxlkkaeTmbaDalfhrcbhocuhlinaralaD9RglfaD6mdasaeao9Raoasfae6Eaofgoae6mbkaial9RhPkcbc99axaP9RakSEhoxekc9:hokavcj;kbf8Kjjjjbaokwbz:bjjjbkNsezu8Jjjjjbc;ae9Rgv8Kjjjjbc9:hodnalaeci9UgrcHf6mbcuhoaiRbbgwc;WeGc;Ge9hmbawcsGgDce0mbavc;abfcFecje;8kbav9cu83iUav9cu83i8Wav9cu83iyav9cu83iaav9cu83iKav9cu83izav9cu83iwav9cu83ibaialfc9WfhqaicefgwarfhldnaeTmbcmcsaDceSEhkcbhxcbhmcbhrcbhicbhoindnalaq9nmbc9:hoxikdndnawRbbgDc;Ve0mbavc;abfaoaDcu7gPcl4fcsGcitfgsydlhzasydbhHdndnaDcsGgsak9pmbavaiaPfcsGcdtfydbaxasEhDaxasTgOfhxxekdndnascsSmbcehOasc987asamffcefhDxekalcefhDal8SbbgscFeGhPdndnascu9mmbaDhlxekalcvfhlaPcFbGhPcrhsdninaD8SbbgOcFbGastaPVhPaOcu9kmeaDcefhDascrfgsc8J9hmbxdkkaDcefhlkcehOaPce4cbaPceG9R7amfhDkaDhmkavc;abfaocitfgsaDBdbasazBdlavaicdtfaDBdbavc;abfaocefcsGcitfgsaHBdbasaDBdlaocdfhoaOaifhidnadcd9hmbabarcetfgsaH87ebasclfaD87ebascdfaz87ebxdkabarcdtfgsaHBdbascwfaDBdbasclfazBdbxekdnaDcpe0mbavaiaqaDcsGfRbbgscl4gP9RcsGcdtfydbaxcefgOaPEhDavaias9RcsGcdtfydbaOaPTgzfgOascsGgPEhsaPThPdndnadcd9hmbabarcetfgHax87ebaHclfas87ebaHcdfaD87ebxekabarcdtfgHaxBdbaHcwfasBdbaHclfaDBdbkavaicdtfaxBdbavc;abfaocitfgHaDBdbaHaxBdlavaicefgicsGcdtfaDBdbavc;abfaocefcsGcitfgHasBdbaHaDBdlavaiazfgicsGcdtfasBdbavc;abfaocdfcsGcitfgDaxBdbaDasBdlaocifhoaiaPfhiaOaPfhxxekaxcbalRbbgsEgHaDc;:eSgDfhOascsGhAdndnascl4gCmbaOcefhzxekaOhzavaiaC9RcsGcdtfydbhOkdndnaAmbazcefhxxekazhxavaias9RcsGcdtfydbhzkdndnaDTmbalcefhDxekalcdfhDal8SbegPcFeGhsdnaPcu9kmbalcofhHascFbGhscrhldninaD8SbbgPcFbGaltasVhsaPcu9kmeaDcefhDalcrfglc8J9hmbkaHhDxekaDcefhDkasce4cbasceG9R7amfgmhHkdndnaCcsSmbaDhsxekaDcefhsaD8SbbglcFeGhPdnalcu9kmbaDcvfhOaPcFbGhPcrhldninas8SbbgDcFbGaltaPVhPaDcu9kmeascefhsalcrfglc8J9hmbkaOhsxekascefhskaPce4cbaPceG9R7amfgmhOkdndnaAcsSmbashlxekascefhlas8SbbgDcFeGhPdnaDcu9kmbascvfhzaPcFbGhPcrhDdninal8SbbgscFbGaDtaPVhPascu9kmealcefhlaDcrfgDc8J9hmbkazhlxekalcefhlkaPce4cbaPceG9R7amfgmhzkdndnadcd9hmbabarcetfgDaH87ebaDclfaz87ebaDcdfaO87ebxekabarcdtfgDaHBdbaDcwfazBdbaDclfaOBdbkavc;abfaocitfgDaOBdbaDaHBdlavaicdtfaHBdbavc;abfaocefcsGcitfgDazBdbaDaOBdlavaicefgicsGcdtfaOBdbavc;abfaocdfcsGcitfgDaHBdbaDazBdlavaiaCTaCcsSVfgicsGcdtfazBdbaiaATaAcsSVfhiaocifhokawcefhwaocsGhoaicsGhiarcifgrae6mbkkcbc99alaqSEhokavc;aef8Kjjjjbaok:clevu8Jjjjjbcz9Rhvdnalaecvf9pmbc9:skdnaiRbbc;:eGc;qeSmbcuskav9cb83iwaicefhoaialfc98fhrdnaeTmbdnadcdSmbcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcdtfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgiBdbalaiBdbawcefgwae9hmbxdkkcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcetfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgi87ebalaiBdbawcefgwae9hmbkkcbc99aoarSEk;Toio97eue97aec98Ghedndnadcl9hmbaeTmecbhdinababpbbbgicKp:RecKp:Sep;6eglaicwp:RecKp:Sep;6ealp;Geaiczp:RecKp:Sep;6egvp;Gep;Kep;Legopxbbbbbbbbbbbbbbbbp:2egralpxbbbjbbbjbbbjbbbjgwp9op9rp;Keglpxbb;:9cbb;:9cbb;:9cbb;:9calalp;Meaoaop;Meavaravawp9op9rp;Keglalp;Mep;Kep;Kep;Jep;Negvp;Mepxbbn0bbn0bbn0bbn0grp;KepxFbbbFbbbFbbbFbbbp9oaipxbbbFbbbFbbbFbbbFp9op9qalavp;Mearp;Kecwp:RepxbFbbbFbbbFbbbFbbp9op9qaoavp;Mearp;Keczp:RepxbbFbbbFbbbFbbbFbp9op9qpkbbabczfhbadclfgdae6mbxdkkaeTmbcbhdinabczfgDaDpbbbgipxbbbbbbFFbbbbbbFFgwp9oabpbbbgoaipmbediwDqkzHOAKY8AEgvczp:Reczp:Sep;6eglaoaipmlvorxmPsCXQL358E8FpxFubbFubbFubbFubbp9op;6eavczp:Sep;6egvp;Gealp;Gep;Kep;Legipxbbbbbbbbbbbbbbbbp:2egralpxbbbjbbbjbbbjbbbjgqp9op9rp;Keglpxb;:FSb;:FSb;:FSb;:FSalalp;Meaiaip;Meavaravaqp9op9rp;Keglalp;Mep;Kep;Kep;Jep;Negvp;Mepxbbn0bbn0bbn0bbn0grp;KepxFFbbFFbbFFbbFFbbp9oaiavp;Mearp;Keczp:Rep9qgialavp;Mearp;KepxFFbbFFbbFFbbFFbbp9oglpmwDKYqk8AExm35Ps8E8Fp9qpkbbabaoawp9oaialpmbezHdiOAlvCXorQLp9qpkbbabcafhbadclfgdae6mbkkk;2ileue97euo97dnaec98GgiTmbcbheinabcKfpx:ji:1S:ji:1S:ji:1S:ji:1SabpbbbglabczfgvpbbbgopmlvorxmPsCXQL358E8Fgrczp:Segwpxibbbibbbibbbibbbp9qp;6egDp;NegqaDaDp;MegDaDp;KealaopmbediwDqkzHOAKY8AEgDczp:Reczp:Sep;6eglalp;MeaDczp:Sep;6egoaop;Mearczp:Reczp:Sep;6egrarp;Mep;Kep;Kep;Lepxbbbbbbbbbbbbbbbbp:4ep;Jep;Mepxbbn0bbn0bbn0bbn0gDp;KepxFFbbFFbbFFbbFFbbgkp9oaqaop;MeaDp;Keczp:Rep9qgoaqalp;MeaDp;Keakp9oaqarp;MeaDp;Keczp:Rep9qgDpmwDKYqk8AExm35Ps8E8Fglp5eawclp:RegqpEi:T:j83ibavalp5baqpEd:T:j83ibabcwfaoaDpmbezHdiOAlvCXorQLgDp5eaqpEe:T:j83ibabaDp5baqpEb:T:j83ibabcafhbaeclfgeai6mbkkkuee97dnadcd4ae2c98GgeTmbcbhdinababpbbbgicwp:Recwp:Sep;6eaicep:SepxbbjFbbjFbbjFbbjFp9opxbbjZbbjZbbjZbbjZp:Uep;Mepkbbabczfhbadclfgdae6mbkkk:Sodw97euaec98Ghedndnadcl9hmbaeTmecbhdinabpxbbuJbbuJbbuJbbuJabpbbbgicKp:TeglaicYp:Tep9qgvcdp:Teavp9qgvclp:Teavp9qgop;6ep;Negvaicwp:RecKp:SegraipxFbbbFbbbFbbbFbbbgwp9ogDp:Uep;6ep;Mepxbbn0bbn0bbn0bbn0gqp;Kecwp:RepxbFbbbFbbbFbbbFbbp9oavaDarp:Xeaiczp:RecKp:Segip:Uep;6ep;Meaqp;Keawp9op9qavaDaraip:Uep:Xep;6ep;Meaqp;Keczp:RepxbbFbbbFbbbFbbbFbp9op9qavaoalcep:Rep9oalpxebbbebbbebbbebbbp9op9qp;6ep;Meaqp;KecKp:Rep9qpkbbabczfhbadclfgdae6mbxdkkaeTmbcbhdinabczfgkpxbFu9hbFu9hbFu9hbFu9habpbbbglakpbbbgrpmlvorxmPsCXQL358E8Fgvczp:TegqavcHp:Tep9qgicdp:Teaip9qgiclp:Teaip9qgicwp:Teaip9qgop;6ep;NegialarpmbediwDqkzHOAKY8AEgDpxFFbbFFbbFFbbFFbbglp9ograDczp:Segwp:Ueavczp:Reczp:SegDp:Xep;6ep;Mepxbbn0bbn0bbn0bbn0gvp;Kealp9oaiarawaDp:Uep:Xep;6ep;Meavp;Keczp:Rep9qgwaiaoaqcep:Rep9oaqpxebbbebbbebbbebbbp9op9qp;6ep;Meavp;Keczp:ReaiaDarp:Uep;6ep;Meavp;Kealp9op9qgipmwDKYqk8AExm35Ps8E8FpkbbabawaipmbezHdiOAlvCXorQLpkbbabcafhbadclfgdae6mbkkk9teiucbcbydj:G:cjbgeabcifc98GfgbBdj:G:cjbdndnabZbcztgd9nmbcuhiabad9RcFFifcz4nbcuSmekaehikaikkxebcj:Gdklz:zbb";
@@ -47572,6 +47572,38 @@ function buildShell(K, tier) {
     const plate = mesh2(new THREE.PlaneGeometry(0.34, 0.07), K.std({ map: K.canvasTex(K.plateTex("Family parlour", 640, 128), { repeat: false }), roughness: 0.32, metalness: 0.65 }), true, { cast: false });
     plate.position.set(x, 1.4, fz - 0.09);
     plate.rotation.y = Math.PI;
+    const lan = mark(new THREE.Group(), true);
+    G.add(lan);
+    const lb = (w, h, d, mat, px2, py2, pz2) => K.box(w, h, d, mat, px2, py2, pz2, lan);
+    const ly = Math.min(DH + 0.42, H - 0.3), lz = fz - 0.2;
+    const dark = K.std({ color: "#3a2c1c", metalness: 0.7, roughness: 0.45 });
+    lb(0.08, 0.2, 0.02, brass, x, ly + 0.02, fz - 0.07);
+    lb(0.022, 0.022, 0.14, brass, x, ly + 0.12, fz - 0.14);
+    const glassM = K.std({ color: "#ffe0a0", emissive: "#ffb04a", emissiveIntensity: 0.2, roughness: 0.15, transparent: true, opacity: 0.85 });
+    lb(0.1, 0.15, 0.1, glassM, x, ly, lz);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lb(0.012, 0.17, 0.012, dark, x + sx * 0.052, ly, lz + sz * 0.052);
+    lb(0.13, 0.02, 0.13, dark, x, ly - 0.085, lz);
+    const cap = K.mesh(new THREE.ConeGeometry(0.1, 0.08, 4).rotateY(Math.PI / 4), brass, lan);
+    cap.position.set(x, ly + 0.125, lz);
+    const fin = K.mesh(new THREE.SphereGeometry(0.016, 10, 8), brass, lan);
+    fin.position.set(x, ly + 0.175, lz);
+    const flameM = K.std({ color: "#ffcf80", emissive: "#ffb347", emissiveIntensity: 0.25, roughness: 1 });
+    const fl = K.mesh(new THREE.SphereGeometry(0.014, 12, 8).scale(0.8, 1.8, 0.8), flameM, lan, { cast: false });
+    fl.position.set(x, ly - 0.01, lz);
+    glows.push({ mat: flameM, k: 4 }, { mat: glassM, k: 1.6 });
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glowTex, color: "#ffb866", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85 }));
+    halo.scale.set(0.6, 0.6, 1);
+    halo.position.set(x, ly, lz - 0.02);
+    halo.userData.dyn = true;
+    lan.add(halo);
+    glows.push({ sprite: halo });
+    const wash = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.2), new THREE.MeshBasicMaterial({ map: K.glowTex, color: "#ff9e4a", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.42, toneMapped: false }));
+    wash.rotation.y = Math.PI;
+    wash.position.set(x, ly - 0.45, fz - 0.1);
+    wash.renderOrder = 2;
+    wash.userData.dyn = true;
+    lan.add(wash);
+    glows.push({ sprite: wash });
   }
   if (big) {
     box2(6, 0.82, 0.03, mats2.panel, 0, 0.41, zF - 0.015, true);
@@ -48745,6 +48777,16 @@ function buildPortraits(K, tier, authors) {
   const spots = [];
   const glowM = new THREE.MeshStandardMaterial({ color: "#3a2c1a", emissive: "#ffcf8a", emissiveIntensity: 0, roughness: 0.6 });
   const faceMats = [];
+  const fanM = (() => {
+    const [c, x] = K.mkCanvas(256, 256);
+    const g = x.createRadialGradient(128, 14, 4, 128, 40, 230);
+    g.addColorStop(0, "rgba(255,214,150,0.9)");
+    g.addColorStop(0.35, "rgba(255,190,120,0.4)");
+    g.addColorStop(1, "rgba(255,170,100,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 256, 256);
+    return new THREE.MeshBasicMaterial({ map: K.canvasTex(c, { repeat: false }), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  })();
   const ovalGeo = (w, h) => {
     const s = new THREE.Shape();
     s.absellipse(0, 0, w / 2, h / 2, 0, Math.PI * 2, false);
@@ -48778,6 +48820,7 @@ function buildPortraits(K, tier, authors) {
     const mat = K.std({ map: K.canvasTex(cameo(K, a.name), { repeat: false }), roughness: 0.62 });
     faceMats.push(mat);
     const face = K.mesh(ovalGeo(W, H), mat, P, { cast: false, recv: false });
+    face.position.z = 0.012;
     face.userData = { author: a, dyn: true };
     const years = a.born ? `${a.born}\u2013${a.died || ""}` : "";
     const plate = K.mesh(new THREE.PlaneGeometry(0.3, 0.05), K.std({ map: K.canvasTex(K.plateTex(years ? `${a.name} \xB7 ${years}` : a.name, 768, 128), { repeat: false }), roughness: 0.35, metalness: 0.6 }), P, { cast: false });
@@ -48804,15 +48847,16 @@ function buildPortraits(K, tier, authors) {
       cap.position.set(sx * 0.121, yL, 0.085);
       P.add(cap);
     }
-    const spot = new THREE.SpotLight("#ffcf8a", 0, 1.4, 0.62, 0.75, 2);
-    spot.position.set(0, yL - 0.01, 0.1);
-    spot.target.position.set(0, -0.1, 0);
-    P.add(spot, spot.target);
-    spots.push(spot);
+    const fan = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, H + 0.45), fanM);
+    fan.position.set(0, 0.02, 3e-3);
+    fan.renderOrder = 2;
+    P.add(fan);
+    spots.push(fan);
     if (a.photo) K.loadImg(a.photo, true).then((img) => {
       if (!img) return;
       const old = mat.map;
       mat.map = K.canvasTex(oilPortrait(K, img), { repeat: false });
+      if (mat.emissiveMap === old) mat.emissiveMap = mat.map;
       mat.needsUpdate = true;
       old.dispose();
       K.kick();
@@ -48837,7 +48881,18 @@ function buildPortraits(K, tier, authors) {
     pin: [2.9, Math.max(...rows) + 0.42, Z0],
     // picture lights: on after dark, off by day (the room is bright enough then)
     setLight(night) {
-      for (const sp of spots) sp.intensity = night ? 3 : 0;
+      for (const f of spots) f.visible = night;
+      for (const m of faceMats) {
+        if (night) {
+          m.emissive.set("#ffd9a8");
+          m.emissiveMap = m.map;
+          m.emissiveIntensity = 0.42;
+        } else {
+          m.emissive.set("#000000");
+          m.emissiveIntensity = 0;
+        }
+        m.needsUpdate = true;
+      }
       glowM.emissiveIntensity = night ? 2.2 : 0;
       glowM.color.set(night ? "#ffe2b0" : "#5a4428");
       K.kick && K.kick();
@@ -48845,6 +48900,8 @@ function buildPortraits(K, tier, authors) {
     dispose() {
       K.scene.remove(G);
       glowM.dispose();
+      fanM.map.dispose();
+      fanM.dispose();
       G.traverse((o) => {
         if (o.isMesh) {
           o.geometry.dispose();
@@ -49388,7 +49445,7 @@ function buildForestYard(K, dims2, tier, ground) {
   ironParts.forEach((x) => x.dispose());
   m(mergeGeometries2(glassParts), glassM, 0, 0, 0);
   glassParts.forEach((x) => x.dispose());
-  let flag = null;
+  let flag = null, mailEnv = null;
   {
     const t = tier === "study" ? 0.11 : 0.09, p = curve.getPointAt(t), tg = curve.getTangentAt(t), side = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
     const q = p.clone().addScaledVector(side, -1.2);
@@ -49400,7 +49457,7 @@ function buildForestYard(K, dims2, tier, ground) {
     const add2 = (geo, mat, x, y, z) => {
       const o = new THREE.Mesh(own(geo), mat);
       o.position.set(x, y, z);
-      o.userData.station = "paper";
+      o.userData.station = "mailbox";
       MB.add(o);
       return o;
     };
@@ -49415,13 +49472,25 @@ function buildForestYard(K, dims2, tier, ground) {
     const fm = lambert({ color: "#c0262d" });
     const arm = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.2, 0.025)), fm);
     arm.position.y = 0.1;
-    arm.userData.station = "paper";
+    arm.userData.station = "mailbox";
     flag.add(arm);
     const fl = new THREE.Mesh(own(new THREE.BoxGeometry(0.012, 0.07, 0.09)), fm);
     fl.position.set(0, 0.17, 0.05);
-    fl.userData.station = "paper";
+    fl.userData.station = "mailbox";
     flag.add(fl);
     flag.rotation.x = -Math.PI / 2;
+    mailEnv = new THREE.Group();
+    mailEnv.position.set(0, 1.1, 0.25);
+    mailEnv.rotation.set(-0.35, 0, 0.12);
+    mailEnv.visible = false;
+    MB.add(mailEnv);
+    const envB = new THREE.Mesh(own(new THREE.BoxGeometry(0.15, 4e-3, 0.11)), lambert({ color: "#efe3c6" }));
+    envB.position.z = 0.03;
+    envB.userData.station = "mailbox";
+    mailEnv.add(envB);
+    const envS = new THREE.Mesh(own(new THREE.CylinderGeometry(0.013, 0.014, 5e-3, 16)), own(std3({ color: "#8e1820", roughness: 0.35, metalness: 0.05 })));
+    envS.position.set(0, 4e-3, 0.05);
+    mailEnv.add(envS);
     caps.push([q.x, Y0 + 1.25, q.z, 0.16, MB.rotation.y]);
   }
   const patchT = tex2(512, 512, (x, w, h) => {
@@ -49820,12 +49889,17 @@ function buildForestYard(K, dims2, tier, ground) {
         g.visible = n;
       });
     },
-    // the mailbox flag: up while today's Paper is waiting
-    setMail(up) {
+    // the mailbox flag: up while today's Paper or a letter is waiting; the envelope shows for a letter
+    setMail(up, letter) {
       if (!flag) return;
       flag.rotation.x = up ? 0 : -Math.PI / 2;
       flag.updateMatrix();
       flag.updateMatrixWorld(true);
+      if (mailEnv && letter !== void 0) {
+        mailEnv.visible = !!letter;
+        mailEnv.updateMatrix();
+        mailEnv.updateMatrixWorld(true);
+      }
     },
     dispose() {
       K.scene.remove(G);
@@ -51552,7 +51626,7 @@ function trinketPicks() {
 var pieceCache = /* @__PURE__ */ new Map();
 function loadPiece(path, spec = {}) {
   const key = path + "|" + (spec.h || "") + "|" + (spec.ry || "") + "|" + (spec.lie ? 1 : "");
-  if (!pieceCache.has(key)) pieceCache.set(key, gltfLoader.loadAsync(asset(`models/${path}.glb`)).then((g) => {
+  if (!pieceCache.has(key)) pieceCache.set(key, gltfLoader.loadAsync(spec.url || asset(`models/${path}.glb`)).then((g) => {
     const m = g.scene;
     if (spec.parts) {
       m.updateMatrixWorld(true);
@@ -51598,12 +51672,20 @@ function loadPiece(path, spec = {}) {
 }
 var trinketModel = (k) => loadPiece(`trinkets/${k}`, TRINKET3D[k]);
 var KS = () => window.TomesteadKeepsakes || null;
+var specOf = (k) => {
+  const K = KS();
+  if (!K) return null;
+  const m = K.modelOf(k);
+  if (KEEP3D[m]) return KEEP3D[m];
+  const it = K.item(k);
+  return it && it.model ? { file: it.model, url: it.url || null, h: it.h || 0.16, turn: it.turn || 0.25, centre: !!it.centre } : null;
+};
 var keepsOff = () => new Set(Array.isArray(lib.theme.keepsOff) ? lib.theme.keepsOff : []);
 function keepPicks() {
   const K = KS();
   if (!K) return [];
   const off = keepsOff();
-  return Object.entries(lib.keeps || {}).filter(([k]) => K.kindOf(k) === "keep" && !off.has(k) && KEEP3D[K.modelOf(k)]).sort((a, b) => String(b[1] && b[1].at || "").localeCompare(String(a[1] && a[1].at || "")) || a[0].localeCompare(b[0])).map(([k]) => k);
+  return Object.entries(lib.keeps || {}).filter(([k]) => K.kindOf(k) === "keep" && !off.has(k) && specOf(k)).sort((a, b) => String(b[1] && b[1].at || "").localeCompare(String(a[1] && a[1].at || "")) || a[0].localeCompare(b[0])).map(([k]) => k);
 }
 function nookPicks() {
   const K = KS();
@@ -51611,9 +51693,9 @@ function nookPicks() {
   const off = keepsOff();
   return K.LIST.filter((x) => x.kind === "nook" && lib.keeps && lib.keeps[x.key] && !off.has(x.key)).map((x) => x.key);
 }
-var keepSpec = (k) => KEEP3D[KS().modelOf(k)];
+var keepSpec = (k) => specOf(k);
 async function keepModel(k) {
-  const m = KS().modelOf(k), spec = KEEP3D[m];
+  const m = KS().modelOf(k), spec = specOf(k);
   if (spec.made) return madePiece(m, m === "ornament" ? k.slice(9) : void 0);
   const p = await loadPiece(spec.file, spec);
   return spec.plinth ? p.plinthed || (p.plinthed = onPlinth(p)) : p;
@@ -55678,7 +55760,7 @@ function updateCamera(dt) {
     }
   }
   const orbit = station === "house" && !tween;
-  const yl = orbit ? 0.55 : station === "room" ? Math.PI : portrait() ? 0.7 : 0.5;
+  const yl = orbit ? 0.55 : station === "room" ? Math.PI : yawLimit();
   cam.yaw = station === "room" && !orbit ? Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)) : MathUtils.clamp(cam.yaw, -yl, yl);
   cam.pitch = MathUtils.clamp(cam.pitch, orbit ? -0.12 : -0.3, orbit ? 0.22 : 0.3);
   if (orbit) {
@@ -55694,6 +55776,24 @@ function updateCamera(dt) {
   outside();
 }
 var UP = new Vector3(0, 1, 0);
+function yawLimit() {
+  return portrait() ? 0.7 : 0.5;
+}
+var canStepOut = () => !isHome(station) && !settled && !outBook && !tween && !searching && !/^(read|family|fam\d)$/.test(station);
+var OUT_KEY = "tomestead.stepout";
+function stepOutHint() {
+  let n = 0;
+  try {
+    n = Number(localStorage.getItem(OUT_KEY)) || 0;
+  } catch {
+  }
+  if (n >= 3) return;
+  try {
+    localStorage.setItem(OUT_KEY, String(n + 1));
+  } catch {
+  }
+  showHint("Keep dragging to step back into the room \xB7 or tap Room", 3200);
+}
 function setFov(f) {
   if (Math.abs(camera.fov - f) > 1e-3) {
     camera.fov = f;
@@ -55753,7 +55853,7 @@ function buildYardNow() {
   world.yard.group.visible = true;
   world.yard.setLook(mode);
   world.yard.setSeason(seasonNow().season);
-  if (window.TomesteadTrivia && world.yard.setMail) world.yard.setMail(window.TomesteadTrivia.state().picked < 0);
+  syncMail();
 }
 var groundTex = {};
 var hazeC = new Vector3();
@@ -55813,6 +55913,24 @@ canvas.addEventListener("pointermove", (e) => {
     if (world && world.books.pages > 1) return;
   }
   const k = 2.2 / Math.max(innerWidth, innerHeight);
+  if (canStepOut()) {
+    const yl = yawLimit(), want = cam.yaw + dx * k;
+    if (Math.abs(want) > yl && Math.sign(want) === Math.sign(dx)) {
+      if (!drag.edge) {
+        drag.edge = true;
+        stepOutHint();
+      }
+      drag.out = (drag.out || 0) + Math.abs(dx * k) - Math.max(0, yl - Math.abs(cam.yaw));
+      if (drag.out > 0.4) {
+        drag.moved = 1e9;
+        drag.out = -1e9;
+        putBack();
+        go("room");
+        kick();
+        return;
+      }
+    }
+  }
   cam.yaw += dx * k;
   cam.pitch += dy * k * 0.8;
   cam.vyaw = dx * k * 0.6;
@@ -55905,6 +56023,15 @@ function tap(px2, py2) {
       shelfTools();
     }
     const st = kindOf(first.object.userData);
+    if (st === "mailbox") {
+      if (pulled) putBack();
+      if (letterWaiting() && HOST && HOST.openLetter) {
+        closeCard();
+        HOST.openLetter();
+        return;
+      }
+      return go("paper");
+    }
     if (st === "familydoor") {
       if (isOut) return;
       if (pulled) putBack();
@@ -56033,8 +56160,8 @@ function keepHit(px2, py2) {
 function keepCard(key) {
   const K = KS(), it = K && K.item(key), rec = (lib.keeps || {})[key] || {};
   if (!it) return;
-  openCard(`<div class="eyebrow">${it.kind === "nook" ? "Book nook" : "Keepsake"}</div><h2>${esc(it.name.replace(/^Book nook: /, ""))}</h2>
-    <div class="plaque"><span>Earned ${rec.at ? esc(fmtDate(rec.at)) : ""}</span><span>${esc(rec.line || it.plaque || "")}</span></div>
+  openCard(`<div class="eyebrow">${it.patron ? "Patron decor" : it.monthly ? "Patron\u2019s keepsake" : it.kind === "nook" ? "Book nook" : "Keepsake"}</div><h2>${esc(it.name.replace(/^Book nook: /, ""))}</h2>
+    <div class="plaque">${rec.at ? `<span>${it.monthly ? "Arrived" : "Earned"} ${esc(fmtDate(rec.at))}</span>` : ""}<span>${esc(rec.line || it.plaque || "")}</span></div>
     <div class="acts">${HOST ? '<button type="button" data-act="keeps">All keepsakes</button>' : ""}${HOST ? `<button type="button" class="quiet" data-act="keep-away" data-k="${esc(key)}">Put it away</button>` : ""}</div>`, "keep");
 }
 var browseIdx = 0;
@@ -57200,10 +57327,8 @@ function deskCard() {
     const acts = !HOST ? "" : on ? `<div class="acts"><button type="button" class="timer-on" data-act="timer-stop" data-id="${esc(b.id)}"><span class="rec"></span><span data-since="${t.start}">0:00</span> \xB7 Stop</button>${HOST.settle ? `<button type="button" class="quiet" data-act="settle" data-id="${esc(b.id)}">Settle in</button>` : ""}<button type="button" class="quiet" data-act="open" data-id="${esc(b.id)}">Open the book</button></div>` : `<div class="acts"><button type="button" data-act="timer-start" data-id="${esc(b.id)}">${t ? "Switch timer here" : "Start reading"}</button><button type="button" class="quiet" data-act="progress" data-id="${esc(b.id)}">Update progress</button><button type="button" class="quiet" data-act="open" data-id="${esc(b.id)}">Open</button></div>`;
     return `<li${on ? ' class="timing"' : ""}><b>${esc(b.title)}</b>${b.author ? ` \xB7 <i>${esc(b.author)}</i>` : ""}${pr ? `<div class="bar"><i style="width:${pr.pct}%"></i></div><span class="meta">${esc(pr.text)}</span>` : ""}${acts}</li>`;
   };
-  const letter = HOST && HOST.letter ? HOST.letter() : null;
-  const mail = letter ? `<div class="desk-letter"><span class="seal" aria-hidden="true"></span><div><b>A letter has come for you</b><span class="meta">${esc(letter.title)}</span></div><button type="button" data-act="letter">Open it</button></div>` : "";
   if (HOST) {
-    return openCard(`${mail}<div class="eyebrow">On the desk</div><h2>${reading.length ? "Reading now" : "Nothing open yet"}</h2>
+    return openCard(`<div class="eyebrow">On the desk</div><h2>${reading.length ? "Reading now" : "Nothing open yet"}</h2>
       ${reading.length ? `<ul>${reading.map(row).join("")}</ul><div class="meta desk-tip">${t ? "When you stop, tap Stop and tell it where you got to." : "Start reading dims the room, starts a timer and lights the fire. Stop it to log your time and page."}</div>` : deskPile()}`, "desk");
   }
   openCard(`<div class="eyebrow">On the desk</div><h2>${reading.length ? "Reading now" : "Nothing open yet"}</h2>
@@ -57357,13 +57482,15 @@ function paperNow(instant = false) {
   else kick(200);
   const b = document.querySelector('.stations [data-go="paper"]');
   if (b) b.classList.toggle("fresh", st.picked < 0);
-  if (world.yard && world.yard.setMail) world.yard.setMail(st.picked < 0);
+  syncMail();
 }
 function triviaCard() {
   if (!Trivia) return;
   const st = Trivia.state(), bk = st.item.book;
   const owned = !!(bk && lib.books.some((b) => normTitle(b.title) === normTitle(bk.title)));
-  openCard(Trivia.html(st, { canWant: !!(HOST && HOST.wantBook), owned }), "trivia");
+  const letter = HOST && HOST.letter ? HOST.letter() : null;
+  const mail = letter ? `<div class="desk-letter"><span class="seal" aria-hidden="true"></span><div><b>A letter has come for you</b><span class="meta">${esc(letter.title)}</span></div><button type="button" data-act="letter">Open it</button></div>` : "";
+  openCard(mail + Trivia.html(st, { canWant: !!(HOST && HOST.wantBook), owned }), "trivia");
 }
 var placeSig = "";
 function placeButtons() {
@@ -57494,6 +57621,7 @@ function applyEarned() {
   renderer.shadowMap.needsUpdate = true;
   kick();
 }
+var patronNow = () => !!(window.TomesteadPatron && window.TomesteadPatron.is());
 var floorG = null;
 var floorTok = 0;
 var floorModels = {};
@@ -57506,8 +57634,9 @@ function buildFloorNow() {
   }
   if (world.shell.tier === "study") return;
   const off = keepsOff();
-  if (!(lib.keeps && lib.keeps.armour) || off.has("armour")) return;
-  Promise.all([loadFloor("armour"), loadFloor("banner")]).then(([arm, ban]) => {
+  const black = patronNow() && lib.theme.patronArmour === "black";
+  if (!black && (!(lib.keeps && lib.keeps.armour) || off.has("armour"))) return;
+  Promise.all([loadFloor(black ? "later/breastplate-legendary" : "armour"), loadFloor("banner")]).then(([arm, ban]) => {
     if (tok !== floorTok || !world || !arm) return;
     const zF = world.shell.dims.zF, x = -1.7, z = zF - 0.55;
     floorG = new Group();
@@ -57543,7 +57672,7 @@ function buildFloorNow() {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
-        o.userData.floorKeep = "armour";
+        o.userData.floorKeep = black ? "armour-black" : "armour";
         if (o.material) o.material.envMapIntensity = 1.8;
       }
     });
@@ -57681,7 +57810,7 @@ function queueArrivals() {
 }
 function syncShown() {
   if (!world) return;
-  const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive, !!(lib.keeps && lib.keeps.armour), keepsOff().has("armour")]);
+  const sig = JSON.stringify([Object.keys(earnedNow()).sort(), pendingArrive, !!(lib.keeps && lib.keeps.armour), keepsOff().has("armour"), patronNow(), lib.theme.patronArmour || ""]);
   if (sig !== lastEarned) {
     lastEarned = sig;
     applyEarned();
@@ -58355,46 +58484,18 @@ var lastCups = "";
 var lastDesk = "";
 var lastWood = "";
 var lastVine = "";
-var envelope = null;
-function syncLetter() {
-  const want = !!(HOST && HOST.letter && HOST.letter());
-  if (want && !envelope) {
-    envelope = new Group();
-    envelope.userData.dyn = true;
-    const paper = std2({ color: 15721414, roughness: 0.85 });
-    const body = new Mesh(new BoxGeometry(0.17, 4e-3, 0.115), paper);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    envelope.add(body);
-    const flap = new Mesh(new CylinderGeometry(1e-4, 0.085, 2e-3, 3), std2({ color: 14996656, roughness: 0.85 }));
-    flap.rotation.y = Math.PI / 2;
-    flap.scale.set(1, 1, 0.75);
-    flap.position.set(0, 31e-4, -0.012);
-    envelope.add(flap);
-    const seal = new Mesh(new CylinderGeometry(0.014, 0.015, 4e-3, 20), std2({ color: 9312288, roughness: 0.35, metalness: 0.05 }));
-    seal.position.set(0, 5e-3, 0.012);
-    envelope.add(seal);
-    envelope.position.set(-2.32, 0.761, -0.17);
-    envelope.rotation.y = 0.35;
-    const hit = new Mesh(new BoxGeometry(0.3, 0.12, 0.25), new MeshBasicMaterial({ visible: false }));
-    hit.userData.station = "desk";
-    envelope.add(hit);
-    scene.add(envelope);
-    renderer.shadowMap.needsUpdate = true;
-    kick();
-  } else if (!want && envelope) {
-    scene.remove(envelope);
-    envelope.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-    });
-    envelope = null;
-    renderer.shadowMap.needsUpdate = true;
-    kick();
-  }
+function letterWaiting() {
+  return !!(HOST && HOST.letter && HOST.letter());
+}
+function syncMail() {
+  if (!world || !world.yard || !world.yard.setMail) return;
+  const q = window.TomesteadTrivia ? window.TomesteadTrivia.state().picked < 0 : false, L = letterWaiting();
+  world.yard.setMail(q || L, L);
+  kick();
 }
 function refresh() {
   if (!HOST || !world) return;
-  syncLetter();
+  syncMail();
   lib = fromHost();
   const sig = libSig();
   if (sig !== lastSig) {
