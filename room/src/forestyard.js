@@ -128,22 +128,21 @@ export function buildForestYard(K, dims, tier, ground) {
     const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(own(geo), mat); o.position.set(x, y, z); o.userData.station = 'mailbox'; MB.add(o); return o; };
     add(new THREE.BoxGeometry(0.08, 1.0, 0.08), post, 0, 0.5, 0);
     add(new THREE.BoxGeometry(0.12, 0.04, 0.4), post, 0, 1.0, 0);
-    // the body: a square bottom under a round top, closed at both ends (the old half-round left a hole
-    // in its side), and a slightly lighter door on the front
-    add(new THREE.BoxGeometry(0.2, 0.1, 0.46), box, 0, 1.07, 0);
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 24).rotateX(Math.PI / 2), box, 0, 1.12, 0);
+    // the body: a hollow shell, square at the bottom and round on top, open at the front behind its door,
+    // with a dark lining and a back wall, so with the door down you look into the box
+    const arch = (r, out) => { const sh = out || new THREE.Shape(); sh.moveTo(-r, -r); sh.lineTo(r, -r); sh.lineTo(r, 0); sh.absarc(0, 0, r, 0, Math.PI, false); sh.lineTo(-r, -r); return sh; };
+    const R = 0.1, T = 0.007, L = 0.45;
+    const outer = arch(R); const hole = new THREE.Path(); hole.moveTo(-(R - T), -(R - T)); hole.lineTo(-(R - T), 0); hole.absarc(0, 0, R - T, Math.PI, 0, true); hole.lineTo(R - T, -(R - T)); hole.lineTo(-(R - T), -(R - T)); outer.holes = [hole];
+    add(new THREE.ExtrudeGeometry(outer, { depth: L, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -L / 2), box, 0, 1.12, 0);
+    add(new THREE.ExtrudeGeometry(arch(R), { depth: 0.01, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -L / 2 - 0.01), box, 0, 1.12, 0);
+    const lining = own(new THREE.MeshLambertMaterial({ color: '#2e261e', side: THREE.BackSide }));
+    add(new THREE.ExtrudeGeometry(arch(R - T - 0.001), { depth: L - 0.012, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -L / 2 + 0.002), lining, 0, 1.12, 0);
     // the front door, hinged along its bottom edge: tap the mailbox and it swings down open (setDoor)
     const doorM = own(std({ color: '#365443', roughness: 0.5, metalness: 0.3 }));
-    mailDoor = new THREE.Group(); mailDoor.position.set(0, 1.02, 0.236); MB.add(mailDoor);
+    mailDoor = new THREE.Group(); mailDoor.position.set(0, 1.12 - R, L / 2 + 0.005); MB.add(mailDoor);
     const dpart = (geo, mat, x, y, z) => { const o = new THREE.Mesh(own(geo), mat); o.position.set(x, y, z); o.userData.station = 'mailbox'; mailDoor.add(o); return o; };
-    dpart(new THREE.CylinderGeometry(0.101, 0.101, 0.008, 24).rotateX(Math.PI / 2), doorM, 0, 0.1, 0);
-    dpart(new THREE.BoxGeometry(0.202, 0.1, 0.008), doorM, 0, 0.05, 0);
-    dpart(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 0.1, 0.008);
-    // inside, a dark interior so the open box reads as hollow
-    {
-      const sh = new THREE.Shape(); sh.moveTo(-0.09, -0.045); sh.lineTo(0.09, -0.045); sh.lineTo(0.09, 0.05); sh.absarc(0, 0.05, 0.09, 0, Math.PI, false); sh.lineTo(-0.09, -0.045);
-      add(new THREE.ShapeGeometry(sh, 16), own(new THREE.MeshBasicMaterial({ color: '#0d0a08' })), 0, 1.07, 0.2313);
-    }
+    dpart(new THREE.ExtrudeGeometry(arch(R + 0.003), { depth: 0.008, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -0.004), doorM, 0, R, 0);
+    dpart(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, R + 0.01, 0.01);
     // the flag on its pivot: upright when there's a question waiting, down when it's been answered
     flag = new THREE.Group(); flag.position.set(0.11, 1.08, -0.1); MB.add(flag);
     const fm = lambert({ color: '#c0262d' });

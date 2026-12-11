@@ -49476,11 +49476,31 @@ function buildForestYard(K, dims2, tier, ground) {
     };
     add2(new THREE.BoxGeometry(0.08, 1, 0.08), post, 0, 0.5, 0);
     add2(new THREE.BoxGeometry(0.12, 0.04, 0.4), post, 0, 1, 0);
-    add2(new THREE.BoxGeometry(0.2, 0.1, 0.46), box2, 0, 1.07, 0);
-    add2(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 24).rotateX(Math.PI / 2), box2, 0, 1.12, 0);
+    const arch = (r2, out) => {
+      const sh = out || new THREE.Shape();
+      sh.moveTo(-r2, -r2);
+      sh.lineTo(r2, -r2);
+      sh.lineTo(r2, 0);
+      sh.absarc(0, 0, r2, 0, Math.PI, false);
+      sh.lineTo(-r2, -r2);
+      return sh;
+    };
+    const R = 0.1, T = 7e-3, L2 = 0.45;
+    const outer = arch(R);
+    const hole = new THREE.Path();
+    hole.moveTo(-(R - T), -(R - T));
+    hole.lineTo(-(R - T), 0);
+    hole.absarc(0, 0, R - T, Math.PI, 0, true);
+    hole.lineTo(R - T, -(R - T));
+    hole.lineTo(-(R - T), -(R - T));
+    outer.holes = [hole];
+    add2(new THREE.ExtrudeGeometry(outer, { depth: L2, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -L2 / 2), box2, 0, 1.12, 0);
+    add2(new THREE.ExtrudeGeometry(arch(R), { depth: 0.01, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -L2 / 2 - 0.01), box2, 0, 1.12, 0);
+    const lining = own(new THREE.MeshLambertMaterial({ color: "#2e261e", side: THREE.BackSide }));
+    add2(new THREE.ExtrudeGeometry(arch(R - T - 1e-3), { depth: L2 - 0.012, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -L2 / 2 + 2e-3), lining, 0, 1.12, 0);
     const doorM = own(std3({ color: "#365443", roughness: 0.5, metalness: 0.3 }));
     mailDoor = new THREE.Group();
-    mailDoor.position.set(0, 1.02, 0.236);
+    mailDoor.position.set(0, 1.12 - R, L2 / 2 + 5e-3);
     MB.add(mailDoor);
     const dpart = (geo, mat, x, y, z) => {
       const o = new THREE.Mesh(own(geo), mat);
@@ -49489,18 +49509,8 @@ function buildForestYard(K, dims2, tier, ground) {
       mailDoor.add(o);
       return o;
     };
-    dpart(new THREE.CylinderGeometry(0.101, 0.101, 8e-3, 24).rotateX(Math.PI / 2), doorM, 0, 0.1, 0);
-    dpart(new THREE.BoxGeometry(0.202, 0.1, 8e-3), doorM, 0, 0.05, 0);
-    dpart(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, 0.1, 8e-3);
-    {
-      const sh = new THREE.Shape();
-      sh.moveTo(-0.09, -0.045);
-      sh.lineTo(0.09, -0.045);
-      sh.lineTo(0.09, 0.05);
-      sh.absarc(0, 0.05, 0.09, 0, Math.PI, false);
-      sh.lineTo(-0.09, -0.045);
-      add2(new THREE.ShapeGeometry(sh, 16), own(new THREE.MeshBasicMaterial({ color: "#0d0a08" })), 0, 1.07, 0.2313);
-    }
+    dpart(new THREE.ExtrudeGeometry(arch(R + 3e-3), { depth: 8e-3, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -4e-3), doorM, 0, R, 0);
+    dpart(new THREE.SphereGeometry(0.015, 8, 6), iron, 0, R + 0.01, 0.01);
     flag = new THREE.Group();
     flag.position.set(0.11, 1.08, -0.1);
     MB.add(flag);
