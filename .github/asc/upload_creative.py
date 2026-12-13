@@ -25,7 +25,7 @@ def call(method, path, body=None, fatal=True):
     except urllib.error.HTTPError as e:
         msg = f"{method} {path} -> {e.code}: {e.read().decode()[:2000]}"
         if fatal: print("::error::" + msg); sys.exit(1)
-        print("note: " + msg); return None
+        print("::warning::" + msg); return None
 
 app = call("GET", f"/apps?filter[bundleId]={BUNDLE}&fields[apps]=name,bundleId")["data"]
 if not app: sys.exit(f"::error::No app with bundle id {BUNDLE}")
@@ -41,7 +41,7 @@ print("Localizations:", [l["attributes"]["locale"] for l in locs])
 lib = call("GET", f"/apps/{app['id']}/assetLibrary", fatal=False)
 lib_id = (lib or {}).get("data", {}).get("id") if lib else None
 if not lib_id: lib_id = app["id"]; print("Asset library: falling back to the app id")
-print("Asset library:", lib_id)
+print("::notice::Asset library:", lib_id, "version", ver["attributes"]["versionString"], [l["attributes"]["locale"] for l in locs])
 
 def upload(path):
     data = open(path, "rb").read(); name = os.path.basename(path)
@@ -58,7 +58,7 @@ def upload(path):
         state = st.get("state") or (st.get("assetDeliveryState") or {}).get("state")
         if state not in ("AWAITING_UPLOAD", "UPLOAD_COMPLETE", None): break
         time.sleep(10)
-    print(f"Uploaded {name}: {state} {json.dumps({k: v for k, v in st.items() if k in ('errors', 'assetDeliveryState')})}")
+    print(f"::notice::Uploaded {name}: {state} {json.dumps({k: v for k, v in st.items() if k in ('errors', 'assetDeliveryState')})}")
     return img["id"], state
 
 ok = True
@@ -69,10 +69,10 @@ for path, kind in ASSETS:
         have = call("GET", f"/appStoreVersionLocalizations/{loc['id']}/placements", fatal=False) or {"data": []}
         for p in have.get("data", []):
             if p["attributes"].get("placementType") == kind:
-                call("DELETE", f"/appAssetLibraryPlacements/{p['id']}"); print("Removed old", kind, "on", loc["attributes"]["locale"])
+                call("DELETE", f"/appAssetLibraryPlacements/{p['id']}"); print("::notice::Removed old", kind, "on", loc["attributes"]["locale"])
         r = call("POST", "/appAssetLibraryPlacements", {"data": {"type": "appAssetLibraryPlacements", "attributes": {"placementType": kind},
                  "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"]}},
                                    "image": {"data": {"type": "appAssetLibraryImages", "id": img_id}}}}}, fatal=False)
-        print(("Placed " if r else "FAILED to place ") + kind + " on " + loc["attributes"]["locale"]); ok = ok and bool(r)
-print("RESULT:", "header and search results placed" if ok else "something failed (see above)")
+        print(("::notice::Placed " if r else "::warning::FAILED to place ") + kind + " on " + loc["attributes"]["locale"]); ok = ok and bool(r)
+print("::notice::RESULT:", "header and search results placed" if ok else "something failed (see above)")
 sys.exit(0 if ok else 1)
