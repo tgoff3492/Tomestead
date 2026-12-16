@@ -320,7 +320,7 @@ function pbrMat(set, w, h, { color = '#ffffff', rot = false, normalScale = 1, ro
   const arm = t(set.arm);
   return std({ map: t(set.map), normalMap: t(set.normal), normalScale: new THREE.Vector2(normalScale, normalScale), roughnessMap: arm, aoMap: arm, aoMapIntensity: 0.7, roughness, color });
 }
-const MODELS = ['deskchair', 'armchair', 'ottoman', 'sidetable', 'oillamp', 'chandelier', 'plant', 'teacup', 'painting', 'grandfather', 'clock', 'candlestick', 'vase', 'elephant'];
+const MODELS = ['deskchair', 'armchair', 'ottoman', 'sidetable', 'oillamp', 'chandelier', 'plant', 'teacup', 'painting', 'grandfather', 'clock', 'candlestick', 'vase', 'elephant', 'lectern'];
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 function loadModel(n) {
   return gltfLoader.loadAsync(asset('models/' + n + '.glb')).then((g) => g.scene).catch((e) => { console.warn('model failed', n, e && e.message); return null; });
@@ -632,7 +632,7 @@ async function build() {
   buildFireplace.M = M;
   const furniture = placeFurniture(MOD, M);
   // ----- the magic tome
-  const tome = buildTome(M);
+  const tome = buildTome(M, MOD);
   // ----- a rug, a plant, a star map
   // a claret damask rug (Poly Haven's Floral Jacquard, recolored, with a woven border and fringe);
   // the plain painted one if it can't load
@@ -643,6 +643,7 @@ async function build() {
   const rugMaps = { damask: rug.material.map, wool: canvasTex(rugTex(), { repeat: false }) };
   const map = mesh(new THREE.PlaneGeometry(1.0, 1.25).rotateY(-Math.PI / 2), std({ map: canvasTex(starChart(true), { repeat: false }), roughness: 0.8 }), scene, { cast: false });
   map.position.set(2.985, 1.75, 0.1); cut(map);
+  map.userData.station = 'tome';        // (the tome's star chart: tap it and the tome wakes)
   cut(box(0.04, 0.05, 1.12, M.gold, 2.98, 2.4, 0.1)); cut(box(0.04, 0.05, 1.12, M.gold, 2.98, 1.1, 0.1));
   cut(box(0.04, 1.35, 0.05, M.gold, 2.98, 1.75, -0.45)); cut(box(0.04, 1.35, 0.05, M.gold, 2.98, 1.75, 0.65));
 
@@ -972,7 +973,7 @@ function applySeason() {
     // a wreath on the inside of the cottage's front door (it lifts away with the front wall in the dollhouse)
     if (world.shell.tier === 'study') {
       const wr = doorWreath(); wr.position.set(0.4, 1.42, world.shell.dims.zF - 0.075); wr.rotation.y = Math.PI;
-      wr.userData.cut = true; wr.visible = !isOut; CUT.push(wr); G.add(wr); world.seasonCut = wr;
+      wr.userData.cut = true; showCut(wr, !isOut); CUT.push(wr); G.add(wr); world.seasonCut = wr;
     }
   }
   if (world.MOD.plant) world.MOD.plant.visible = !xmas;
@@ -2632,21 +2633,25 @@ function taperTube(curve, segs, radial, r) {
   g.setIndex(idx);
   return g.toNonIndexed();
 }
-function buildTome(M) {
+// The tome stands on a carved walnut lectern (models/lectern.glb, modelled in Blender: room/tools/lectern.py,
+// Poly Haven's American Walnut Veneer): cross feet on bun feet, a turned column with a brass collar and a
+// sloping desk with a ledge. A short stack of old books and an unlit brass lantern wait at its foot
+// (Poly Haven's Encyclopedia Set and Lantern 01, the shelf trinkets' files). TJ, Dec 16: the twisted-root
+// stand is kept for the wizard's observatory (rootStand(), not used in this room).
+function buildTome(M, MOD = {}) {
   const g = new THREE.Group(); scene.add(g);
   g.position.set(2.25, 0, 0.1); g.rotation.y = -1.1;
-  // branches that root into the floor, twist together and open out to cradle the book
-  const r0 = rng(31);
-  const branches = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + r0() * 0.4, tw = 1.5 + r0() * 0.5, out = 0.3 + r0() * 0.18;
-    const P = (rad, y, da) => new THREE.Vector3(Math.cos(a + da) * rad, y, Math.sin(a + da) * rad);
-    const curve = new THREE.CatmullRomCurve3([P(out + 0.12, 0.0, -0.25), P(out, 0.025, 0), P(0.2, 0.09, 0.35), P(0.075, 0.32, tw * 0.45), P(0.055, 0.55, tw * 0.75),
-      P(0.07, 0.7, tw), P(0.11 + r0() * 0.03, 0.79, tw + 0.3), P(0.14 + r0() * 0.03, 0.815, tw + 0.5)]);
-    branches.push(taperTube(curve, 90, 10, (t) => 1.35 * (t < 0.14 ? 0.01 + 0.042 * (t / 0.14) : t < 0.55 ? 0.052 - 0.016 * ((t - 0.14) / 0.41) : 0.036 - 0.026 * ((t - 0.55) / 0.45))));
+  if (MOD.lectern) {
+    const L = MOD.lectern; g.add(L);
+    L.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.model = true; o.userData.station = 'tome'; } });
+  } else {
+    // (if the model can't load: a plain turned walnut post and desk)
+    mesh(lathe([[0, 0], [0.2, 0], [0.2, 0.05], [0.08, 0.09], [0.05, 0.2], [0.035, 0.75], [0.07, 0.84], [0, 0.86]]), M.trim, g);
+    const stand = box(0.5, 0.03, 0.38, M.trim, 0, 0, 0, g); stand.position.set(0, 0.905, 0); stand.rotation.x = 0.32;
   }
-  mesh(mergeGeometries(branches, false), M.bark, g);
-  const stand = box(0.44, 0.03, 0.32, M.trim, 0, 0, 0, g); stand.position.set(0, 0.905, 0); stand.rotation.x = 0.32;
+  for (const [path, spec, x, z, ry] of [['trinkets/bookstack', {}, 0.36, -0.12, 0.5], ['trinkets/oillantern', { h: 0.3 }, -0.3, 0.2, -0.4]]) {
+    loadPiece(path, spec).then((p) => { if (!p) return; const o = p.obj.clone(true); o.position.set(x, 0, z); o.rotation.y = ry; o.traverse((m) => { if (m.isMesh) m.userData.station = 'tome'; }); g.add(o); renderer.shadowMap.needsUpdate = true; kick(); }).catch(() => {});
+  }
   // the tome: two halves hinged on the spine
   const tome = new THREE.Group(); g.add(tome); tome.position.set(0, 0.93, 0.0); tome.rotation.x = 0.32; tome.userData.dyn = true;
   const glyphs = canvasTex(glyphTex(), { repeat: false });
@@ -2716,6 +2721,21 @@ function buildTome(M) {
     },
     setDpr(d) { sparkMat.uniforms.uSize.value = 30 * d; },
   };
+}
+// branches that root into the floor, twist together and open out to cradle a book: the old tome stand,
+// kept for the wizard's observatory (a Patron room style)
+export function rootStand(M, g) {
+  const r0 = rng(31);
+  const branches = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + r0() * 0.4, tw = 1.5 + r0() * 0.5, out = 0.3 + r0() * 0.18;
+    const P = (rad, y, da) => new THREE.Vector3(Math.cos(a + da) * rad, y, Math.sin(a + da) * rad);
+    const curve = new THREE.CatmullRomCurve3([P(out + 0.12, 0.0, -0.25), P(out, 0.025, 0), P(0.2, 0.09, 0.35), P(0.075, 0.32, tw * 0.45), P(0.055, 0.55, tw * 0.75),
+      P(0.07, 0.7, tw), P(0.11 + r0() * 0.03, 0.79, tw + 0.3), P(0.14 + r0() * 0.03, 0.815, tw + 0.5)]);
+    branches.push(taperTube(curve, 90, 10, (t) => 1.35 * (t < 0.14 ? 0.01 + 0.042 * (t / 0.14) : t < 0.55 ? 0.052 - 0.016 * ((t - 0.14) / 0.41) : 0.036 - 0.026 * ((t - 0.55) / 0.45))));
+  }
+  mesh(mergeGeometries(branches, false), M.bark, g);
+  const stand = box(0.44, 0.03, 0.32, M.trim, 0, 0, 0, g); stand.position.set(0, 0.905, 0); stand.rotation.x = 0.32;
 }
 function glyphTex() {
   const [c, x] = mkCanvas(512, 256);
@@ -3017,6 +3037,7 @@ function shelfFraming(dir) {
   // aim a little below the books so they sit in the middle of the clear band
   const t = new THREE.Vector3(tx, (y0 + y1) / 2 - (0.5 - mid) * vh, STATIONS.shelf.t[2]);
   const pos = t.clone().addScaledVector(dir, -d);
+  shelfBaseY = pos.y;
   return { pos, dir: dir.clone(), dist: d };
 }
 // One of the room's other bays, square on: every shelf of it between the controls at the top and the
@@ -3037,14 +3058,37 @@ function bayFraming(s) {
   const pos = t.clone().addScaledVector(out, d);
   return { pos, dir: out.clone().negate(), dist: d };
 }
-// how far the view can slide along the shelf (null when every book already fits on the screen)
+// how far the view can slide along the shelf, and up and down it (null when everything already fits on
+// the screen). The view frames the shelves that hold books; the trinkets, keepsakes and the arch above
+// and below them are a drag away (TJ, Dec 16: "I can't scroll on the shelf to see my trinkets").
+let shelfBaseY = null, decoBox = null, decoSig = '';
+function decoBounds() {
+  const dg = world && world.books.decoGroup;
+  if (!dg || !dg.children.length) return null;
+  const sig = dg.children.length + ':' + dg.children[0].uuid;
+  if (sig !== decoSig) { decoSig = sig; dg.updateMatrixWorld(true); decoBox = new THREE.Box3().setFromObject(dg); }
+  return decoBox.isEmpty() ? null : decoBox;
+}
 function shelfPan() {
   if (!shelfSpan || (world && world.books.page > 0)) return null;
-  const ht = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect;
-  const wv = 2 * Math.max(0.3, cam.pos.z - STATIONS.shelf.t[2]) * ht;
-  const [x0, x1] = shelfSpan;
-  if (x1 - x0 <= wv - 0.1) return null;
-  return { lo: x0 + wv / 2 - 0.05, hi: x1 - wv / 2 + 0.05, perPx: wv / viewW() };
+  const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), ht = vt * camera.aspect;
+  const dist = Math.max(0.3, cam.pos.z - STATIONS.shelf.t[2]);
+  const wv = 2 * dist * ht, vh = 2 * dist * vt;
+  let [x0, x1] = shelfSpan;
+  const db = decoBounds();
+  if (db) { x0 = Math.min(x0, db.min.x - 0.04); x1 = Math.max(x1, db.max.x + 0.04); }
+  const x = x1 - x0 > wv - 0.1;
+  // up and down: from where the books were framed, far enough to bring the highest and lowest pieces in
+  let ylo = null, yhi = null;
+  if (db && shelfY && shelfBaseY !== null) {
+    const H = viewH(), top = Math.min(0.3, topInset() / H), bot = Math.max(top + 0.4, (H - 132) / H);
+    const room = (bot - top) * vh;                                 // the clear band's height at the shelf
+    const up = Math.max(0, db.max.y + 0.04 - shelfY[1]), down = Math.max(0, shelfY[0] - (db.min.y - 0.04));
+    const span = Math.max(db.max.y + 0.04, shelfY[1]) - Math.min(db.min.y - 0.04, shelfY[0]);
+    if (span > room - 0.02 && (up > 0.02 || down > 0.02)) { ylo = shelfBaseY - down; yhi = shelfBaseY + up; }
+  }
+  if (!x && ylo === null) return null;
+  return { x, lo: x ? x0 + wv / 2 - 0.05 : cam.pos.x, hi: x ? x1 - wv / 2 + 0.05 : cam.pos.x, ylo, yhi, perPx: wv / viewW() };
 }
 // people who ask their phone for less motion get short, flat moves and no flicks
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -3246,11 +3290,18 @@ function bakeOrbit() {
 // From outside, the ceiling and the near walls lift away and the room stands on its plinth; step
 // back in and they return. Near and far planes follow how far out the camera is.
 const CUT = [], PLINTH = [];
+// A piece that "lifts away" isn't hidden: it moves to layer 2, which the camera doesn't draw but the
+// lights' shadow cameras still do, so the missing front wall, right wall and ceiling still keep the
+// sun and the lamps out of the room the way the real walls would (TJ, Dec 16: "the light is shining
+// into the room as if the wall isn't there").
+const CUT_LAYER = 2;
+function showCut(m, on) { m.visible = true; m.traverse((o) => o.layers.set(on ? 0 : CUT_LAYER)); }
+function shadowsSeeCut() { scene.traverse((o) => { if (o.isLight && o.shadow) { o.shadow.camera.layers.enable(0); o.shadow.camera.layers.enable(CUT_LAYER); } }); }
 let BAYS = [];                      // the room's bookcases beyond the first, bay by bay (shell.js)
 let isOut = false;
 function outside() {
   const p = camera.position;
-  if (where === 'family') { if (isOut) { isOut = false; for (const m of CUT) m.visible = true; for (const m of PLINTH) m.visible = false; } return; }
+  if (where === 'family') { if (isOut) { isOut = false; for (const m of CUT) showCut(m, true); for (const m of PLINTH) m.visible = false; } return; }
   const dx = Math.max(0, Math.abs(p.x) - 3.1), dy = Math.max(0, p.y - dims.top - 0.1, -p.y), dz = Math.max(0, p.z - dims.zF - 0.1, dims.zB - 0.1 - p.z);
   const away = Math.hypot(dx, dy, dz);
   const out = away > 0.02;
@@ -3259,9 +3310,10 @@ function outside() {
   if (Math.abs(camera.near - near) > 0.01 || Math.abs(camera.far - far) > 0.5) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
   if (out === isOut) return;
   isOut = out;
-  for (const m of CUT) m.visible = !out;
+  for (const m of CUT) showCut(m, !out);
   for (const m of PLINTH) m.visible = out;
   setSkies(!out);
+  shadowsSeeCut();
   renderer.shadowMap.needsUpdate = true;
 }
 // the dollhouse's yard (stone foundation, porch and steps, the gravel path) for this size of room;
@@ -3320,6 +3372,8 @@ canvas.addEventListener('pointermove', (e) => {
       if (want > lim.hi) drag.over = (drag.over || 0) + (want - Math.max(lim.hi, cam.pos.x)) / lim.perPx;
       if (want < lim.lo) drag.over = (drag.over || 0) - (Math.min(lim.lo, cam.pos.x) - want) / lim.perPx;
       cam.pos.x = THREE.MathUtils.clamp(want, lim.lo, lim.hi);
+      // up and down the bookcase, to the trinkets above and below the books
+      if (lim.ylo !== null) cam.pos.y = THREE.MathUtils.clamp(cam.pos.y + dy * lim.perPx, lim.ylo, lim.yhi);
       kick(); return;
     }
     // a bay that fits the screen: a sideways swipe glides to the next bookcase (see endDrag)
@@ -3355,7 +3409,7 @@ function endDrag(e) {
   // a quick flick along the shelf keeps the view sliding for a moment
   if (station === 'shelf' && !outBook && !searching && !calm.matches && d.trail.length > 1) {
     const lim = shelfPan(), now = e.timeStamp, recent = d.trail.filter(([t]) => now - t < 110);
-    if (lim && recent.length > 1) {
+    if (lim && lim.x && recent.length > 1) {
       const [t0, x0] = recent[0], [t1, x1] = recent[recent.length - 1];
       const v = (x1 - x0) / Math.max(16, t1 - t0);
       if (Math.abs(v) > 0.3) { cam.vx = -v * lim.perPx; kick(600); }
@@ -3618,7 +3672,7 @@ function focusOn(m) {
   const delta = right.multiplyScalar(Math.abs(p.x) >= 0.7 ? p.x * wv * d * 0.8 : 0).add(new THREE.Vector3(0, (p.y <= -0.75 || p.y >= 0.8) ? (p.y - 0.25) * hf * d : 0, 0));
   const to = cam.pos.clone().add(delta);
   const lim = station === 'shelf' ? shelfPan() : null;
-  if (lim) to.x = THREE.MathUtils.clamp(to.x, lim.lo, lim.hi);
+  if (lim && lim.x) to.x = THREE.MathUtils.clamp(to.x, lim.lo, lim.hi);
   cam.dir.copy(dir); cam.yaw = 0; cam.pitch = 0;
   tween = { t: 0, dur: 0.45, flat: true, pan: true, from: { pos: cam.pos.clone(), dir: dir.clone(), dist: cam.dist }, to: { pos: to, dir: dir.clone(), dist: cam.dist } };
 }
@@ -4638,7 +4692,7 @@ function buildPortraitsNow() {
   const tok = ++portraitTok;
   lastAuthors = authorsSig();
   if (!shown('authors')) { if (world.portraits) { world.portraits.dispose(); world.portraits = null; } delete STATIONS.authors; return (world.portraitsReady = Promise.resolve()); }
-  return (world.portraitsReady = authorsSource(world.shell.tier === 'study' ? 3 : 6).then((list) => {
+  return (world.portraitsReady = authorsSource(world.shell.tier === 'study' ? 4 : 6).then((list) => {
     if (tok !== portraitTok || !world) return;
     if (world.portraits) { world.portraits.dispose(); world.portraits = null; }
     delete STATIONS.authors;
@@ -4673,7 +4727,8 @@ function rebuildShell(tier) {
   old.dispose();
   const sh = buildShell(world.K, tier);
   BAYS = sh.slots || [];
-  sh.cut.forEach((m) => { CUT.push(m); m.visible = !isOut; }); sh.plinth.forEach((m) => { PLINTH.push(m); m.visible = isOut; }); setSkies(!isOut);
+  sh.cut.forEach((m) => { CUT.push(m); showCut(m, !isOut); }); sh.plinth.forEach((m) => { PLINTH.push(m); m.visible = isOut; }); setSkies(!isOut);
+  shadowsSeeCut();
   world.shell = sh;
   placeFamilyDoor();
   applyTierStations(sh);
@@ -5067,7 +5122,7 @@ function snapshot({ kind = 'shelf', look = mode, w = 1080, h = 1920 } = {}) {
   const pose = POSTCARD[kind] || POSTCARD.shelf;
   const keepMode = mode, keepDpr = renderer.getPixelRatio();
   try {
-    for (const m of CUT) m.visible = true;
+    for (const m of CUT) showCut(m, true);
     for (const m of PLINTH) m.visible = false;
     setSkies(true);
     if (look !== mode) { mode = look; world.applyLook(); }
@@ -5082,7 +5137,7 @@ function snapshot({ kind = 'shelf', look = mode, w = 1080, h = 1920 } = {}) {
     return c;
   } finally {
     if (mode !== keepMode) { mode = keepMode; world.applyLook(); }
-    for (const m of CUT) m.visible = !isOut;
+    for (const m of CUT) showCut(m, !isOut);
     for (const m of PLINTH) m.visible = isOut;
     setSkies(!isOut);
     renderer.shadowMap.needsUpdate = true;

@@ -2,15 +2,19 @@
    display case: gilt oval frames, each portrait painted in oils (the same treatment as the room's
    landscapes, which also keeps low-resolution photos looking right), a brass plate with the name and
    dates beneath. Tap a portrait for "About the author". No photo: a cameo silhouette.
-   Study: three in a row. Library and hall: two rows of three. */
+   Cottage: four, two stacked over two (TJ, Dec 16). Study and up: two rows of three. The name plates
+   are big enough to read from the room: the name on one line, the dates under it. */
 export function buildPortraits(K, tier, authors) {
   const { THREE, M } = K;
   const G = new THREE.Group(); G.userData.dyn = true; K.scene.add(G);
-  const X = 2.985, Z0 = 1.85, gapZ = 0.6;
-  const rows = tier === 'study' ? [1.86] : [2.3, 1.48];
+  const X = 2.985, Z0 = 1.85;
+  const four = tier === 'study';
+  const gapZ = four ? 0.62 : 0.6, cols = four ? [-0.5, 0.5] : [-1, 0, 1];
+  const rows = four ? [2.36, 1.5] : [2.34, 1.48];
   const W = 0.34, H = 0.44;
+  const PW = 0.4, PH = 0.1;                  // the name plate (was 0.3 × 0.05 with name and dates on one line)
   const slots = [];
-  rows.forEach((y) => [-1, 0, 1].forEach((k) => slots.push({ y, z: Z0 + k * gapZ })));
+  rows.forEach((y) => cols.forEach((k) => slots.push({ y, z: Z0 + k * gapZ })));
   const list = authors.slice(0, slots.length);
   const items = [];
   const spots = [];
@@ -66,8 +70,8 @@ export function buildPortraits(K, tier, authors) {
     face.userData = { author: a, dyn: true };
     // a brass plate with the name and dates
     const years = a.born ? `${a.born}–${a.died || ''}` : '';
-    const plate = K.mesh(new THREE.PlaneGeometry(0.3, 0.05), K.std({ map: K.canvasTex(K.plateTex(years ? `${a.name} · ${years}` : a.name, 768, 128), { repeat: false }), roughness: 0.35, metalness: 0.6 }), P, { cast: false, recv: false });
-    plate.position.set(0, -H / 2 - 0.085, 0.005);
+    const plate = K.mesh(new THREE.PlaneGeometry(PW, PH), K.std({ map: K.canvasTex(namePlate(K, a.name, years), { repeat: false }), roughness: 0.4, metalness: 0.55 }), P, { cast: false, recv: false });
+    plate.position.set(0, -H / 2 - 0.05 - PH / 2, 0.005);
     plate.userData = { author: a, dyn: true };
     items.push(face);
     // a brass picture light above the frame: a wall plate, a swan-neck arm and a hood with a warm strip
@@ -90,14 +94,14 @@ export function buildPortraits(K, tier, authors) {
   // one generous tap target over the whole gallery
   if (list.length) {
     const ys = list.map((_, i) => slots[i].y);
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.1, Math.max(...ys) - Math.min(...ys) + H + 0.3, gapZ * 3), new THREE.MeshBasicMaterial({ visible: false }));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.1, Math.max(...ys) - Math.min(...ys) + H + 0.35, gapZ * cols.length), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(X - 0.05, (Math.max(...ys) + Math.min(...ys)) / 2, Z0); hit.userData.station = 'authors'; G.add(hit);
   }
   G.traverse((o) => { o.userData.dyn = true; });
   const yMid = rows.reduce((a, b) => a + b, 0) / rows.length;
   return {
     group: G, items, count: list.length,
-    station: { p: [1.05, 1.7, Z0], t: [2.95, yMid, Z0], w: gapZ * 3 + 0.1, h: rows.length > 1 ? 1.55 : 0.75, max: 2.6 },
+    station: { p: [1.05, 1.7, Z0], t: [2.95, yMid - 0.03, Z0], w: gapZ * cols.length + 0.1, h: rows[0] - rows[1] + H + 0.5, max: 2.6 },
     pin: [2.9, Math.max(...rows) + 0.42, Z0],
     // picture lights: on after dark, off by day (the room is bright enough then)
     setLight(night) {
@@ -113,6 +117,26 @@ export function buildPortraits(K, tier, authors) {
     },
     dispose() { K.scene.remove(G); glowM.dispose(); fanM.map.dispose(); fanM.dispose(); frameGold.dispose(); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material && o.material.map && o.material !== M.gold && o.material !== M.brass && o.material !== frameGold && o.material !== fanM) { o.material.map.dispose(); o.material.dispose(); } } }); },
   };
+}
+
+// the brass plate under a portrait: the name large on the first line (shrunk only if it won't fit), the
+// dates smaller under it; engraved dark on polished brass with a fine border, so it reads on a phone
+function namePlate(K, name, years) {
+  const w = 1024, h = 256, [c, x] = K.mkCanvas(w, h);
+  const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ecd294'); gr.addColorStop(0.55, '#caa15a'); gr.addColorStop(1, '#94702f');
+  x.fillStyle = gr; x.beginPath(); x.roundRect(3, 3, w - 6, h - 6, 22); x.fill();
+  x.strokeStyle = 'rgba(70,45,15,.55)'; x.lineWidth = 4; x.beginPath(); x.roundRect(18, 18, w - 36, h - 36, 14); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3; x.beginPath(); x.moveTo(30, 9); x.lineTo(w - 30, 9); x.stroke();
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#2e1d0a';
+  let fs = years ? 112 : 128;
+  const font = (n) => `${n}px "IM Fell English", Georgia, serif`;
+  x.font = font(fs);
+  while (fs > 56 && x.measureText(name).width > w - 90) { fs -= 4; x.font = font(fs); }
+  x.shadowColor = 'rgba(255,240,200,.45)'; x.shadowOffsetY = 2;
+  x.fillText(name, w / 2, years ? h * 0.42 : h / 2 + 4);
+  if (years) { x.font = `italic ${64}px "IM Fell English", Georgia, serif`; x.fillText(years, w / 2, h * 0.76); }
+  x.shadowColor = 'transparent';
+  return c;
 }
 
 // a photo turned into a small oil painting: soft underpainting, a few thousand brushstrokes in the

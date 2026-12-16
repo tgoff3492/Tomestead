@@ -42,7 +42,7 @@ body {
   transition: background-color .3s ease;
 }
 /* no rubber-band past the floor (it showed the wallpaper again below it) */
-html { overscroll-behavior-y: none; }
+html { overscroll-behavior-y: none; touch-action: manipulation; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--brass-lt); outline-offset: 2px; }
@@ -2364,3 +2364,16 @@ dialog.asktome { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh 
 .asktome .ak-dots i.on { background: #c99a45; border-color: #c99a45; }
 .asktome .ak-dots i.half { background: linear-gradient(90deg, #c99a45 50%, transparent 50%); }
 .asktome .ak-close { display: block; margin: 16px auto 0; }
+
+/* No sideways scrolling anywhere: it makes the app feel like a web page (TJ, Dec 16). Dialogs scroll
+   up and down only, and nothing in a form can push wider than its column — iPhone's date fields have a
+   wide built-in minimum that used to push "Started" under "Finished on" and the whole form sideways. */
+html, body { overflow-x: clip; max-width: 100%; }
+dialog { overflow-x: hidden; overscroll-behavior-x: none; }
+dialog form, dialog article { max-width: 100%; box-sizing: border-box; }
+.row2.keep { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.row2 > *, .field { min-width: 0; }
+.field input, .field select, .field textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+input[type="date"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; min-height: 2.9em; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+@media (max-width: 380px) { .row2.keep { grid-template-columns: minmax(0, 1fr); gap: 0; } }
