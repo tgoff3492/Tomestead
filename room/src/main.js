@@ -3220,7 +3220,7 @@ function skyCard() {
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const body = !S.count
     ? 'Every book you finish adds a star to this sky. Your first one is waiting.'
-    : `A star for every book you’ve finished: ${S.count} so far. Your five-star reads burn gold, and books by the same author join into a constellation${S.consts ? ` (${S.consts} of them)` : ''}.`;
+    : `A star for every book you’ve finished: ${S.count} so far. Each takes the colour of its genre, your five-star reads wear a gold halo, and books by the same author join into a constellation${S.consts ? ` (${S.consts} of them)` : ''}.`;
   const more = [S.newest ? `Newest star: <i>${esc(S.newest.title)}</i>` : '', S.biggest ? `Biggest constellation: ${esc(S.biggest.name)}, ${S.biggest.n} stars` : ''].filter(Boolean).join('<br>');
   openCard(`<div class="eyebrow">The star chart</div><h2>The Reader’s Sky</h2>
     <div class="meta">${body}</div>${more ? `<div class="meta">${more}</div>` : ''}`, 'sky');

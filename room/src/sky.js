@@ -7,6 +7,13 @@
      band on it, the stars twinkle, the constellation lines shimmer, the newest star breathes, and a
      shooting star crosses the chart every 12–28 s (TJ: "a bit more movement").
      Less motion (the phone's setting): no turning and no shooting stars, only a gentle twinkle.
+   Then (TJ: "a bit more animation and some more color, as it makes sense"):
+   - Stars take the colour of their genre (fantasy lilac, science fiction ice blue, mystery mint,
+     romance rose, horror ember, history amber, science teal, classics and the rest cream); five-star
+     reads keep a gold halo and burn bigger.
+   - Coloured nebulae drift on the disk, turning a little slower than the stars, and breathe.
+   - Every few seconds one star glints, a brief flare with long spikes.
+   - This month's stretch of the month ring glows softly.
    It costs nothing extra to draw: the room's frame loop already runs (slowly, at rest); this only sets
    a time uniform and turns a group.
    buildSky(K, { w, h }) → { group, hits, setBooks(books), tick(t, camera, renderer, calm), info() } */
@@ -21,6 +28,12 @@ function hash01(s, salt = 0) {
   h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
   return (h >>> 0) / 4294967296;
 }
+const GENRE_HUES = [
+  [/fantas|myth|fairy|dragon/, '#c7a8ff'], [/sci|space|dystop|cyber/, '#9fd2ff'], [/myster|thrill|crime|detect|suspense/, '#a4f0cc'],
+  [/roman|love/, '#ffb3cb'], [/horror|gothic|ghost|dark/, '#ff9a80'], [/histor|biog|memoir|war/, '#ffcf8f'],
+  [/science|nature|math|tech|nonfic|business|self|philos|relig|psych/, '#8eeee4'], [/poet|drama|play/, '#f6b0ff'],
+];
+function genreHue(g) { const k = String(g || '').toLowerCase(); for (const [re, c] of GENRE_HUES) if (re.test(k)) return c; return '#f1e6cc'; }
 const finished = (b) => b.status === 'read' || (!b.status && b.finished);
 
 export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
@@ -54,9 +67,12 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
       x.lineTo(cx + Math.cos(a) * (rd + (long ? 9 : 5)), cy + Math.sin(a) * (rd + (long ? 9 : 5))); x.stroke();
     }
     x.fillStyle = 'rgba(226,192,124,.85)'; x.font = '600 11px "IM Fell English", Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const now = new Date().getMonth();
     MONTHS.forEach((m, i) => {
       const a = ((i + 0.5) / 12) * Math.PI * 2 - Math.PI / 2, rm = (rr + rd) / 2 + 3;
-      x.save(); x.translate(cx + Math.cos(a) * rm, cy + Math.sin(a) * rm); x.rotate(a + Math.PI / 2); x.fillText(m, 0, 0); x.restore();
+      x.save(); x.translate(cx + Math.cos(a) * rm, cy + Math.sin(a) * rm); x.rotate(a + Math.PI / 2);
+      if (i === now) { x.fillStyle = '#ffe2a0'; x.shadowColor = 'rgba(255,210,120,.9)'; x.shadowBlur = 8; }
+      x.fillText(m, 0, 0); x.restore();
     });
     // title and count in the margins above and below the ring
     x.fillStyle = 'rgba(230,200,134,.92)';
@@ -73,6 +89,33 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
   const base = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: baseTex, roughness: 0.85, metalness: 0 }));
   base.receiveShadow = true;
   group.add(base);
+
+  // ---- coloured nebulae, drifting a little slower than the stars (so the two layers slide past each other)
+  const [nc, nx] = K.mkCanvas(512, 512);
+  {
+    const rn = K.rng(33);
+    nx.globalCompositeOperation = 'lighter';
+    for (const [col, n] of [['rgba(124,84,190,', 3], ['rgba(52,140,160,', 3], ['rgba(186,84,128,', 2], ['rgba(70,96,190,', 2]]) {
+      for (let i = 0; i < n; i++) {
+        const a = rn() * Math.PI * 2, rr = 40 + rn() * 150, cx = 256 + Math.cos(a) * rr, cy = 256 + Math.sin(a) * rr, rad = 50 + rn() * 70;
+        const g = nx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.addColorStop(0, col + '.30)'); g.addColorStop(0.5, col + '.12)'); g.addColorStop(1, col + '0)');
+        nx.fillStyle = g; nx.beginPath(); nx.ellipse(cx, cy, rad * (1.2 + rn() * 0.6), rad, rn() * Math.PI, 0, Math.PI * 2); nx.fill();
+      }
+    }
+    // (kept inside the disk)
+    nx.globalCompositeOperation = 'destination-in';
+    const m = nx.createRadialGradient(256, 256, 180, 256, 256, 256); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
+    nx.fillStyle = m; nx.fillRect(0, 0, 512, 512);
+  }
+  const nebTex = new THREE.CanvasTexture(nc); nebTex.colorSpace = THREE.SRGBColorSpace;
+  const nebMat = new THREE.MeshBasicMaterial({ map: nebTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.9 });
+  const neb = new THREE.Mesh(new THREE.CircleGeometry(R_DISK, 64), nebMat); neb.position.z = 0.0012; group.add(neb);
+  // ---- this month's stretch of the month ring, glowing softly
+  const monthMat = new THREE.MeshBasicMaterial({ color: '#f0c46e', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.16 });
+  const span = Math.PI * 2 / 12, mi = new Date().getMonth();
+  const monthGlow = new THREE.Mesh(new THREE.RingGeometry(R_DISK + 0.002, R_RING - 0.002, 24, 1, Math.PI / 2 - (mi + 1) * span, span), monthMat);
+  monthGlow.position.z = 0.001; group.add(monthGlow);
 
   // ---- the turning disk: faint rings, spokes and the ecliptic, then the stars and their lines
   const disk = new THREE.Group(); disk.position.z = 0.002; group.add(disk);
@@ -100,43 +143,46 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
 
   const starMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uScale: { value: 600 } },
+    uniforms: { uTime: { value: 0 }, uScale: { value: 600 }, uGlint: { value: -1 }, uGlintK: { value: 0 } },
     vertexShader: `
-      attribute float aSize; attribute float aPhase; attribute float aNew; attribute vec3 aColor;
-      uniform float uTime, uScale; varying vec3 vC; varying float vA;
+      attribute float aSize; attribute float aPhase; attribute float aNew; attribute float aGold; attribute float aIdx; attribute vec3 aColor;
+      uniform float uTime, uScale, uGlint, uGlintK; varying vec3 vC; varying float vA; varying float vG; varying float vF;
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         float tw = 0.62 + 0.25 * sin(uTime * (1.4 + aPhase * 1.8) + aPhase * 6.2831) + 0.13 * sin(uTime * (3.1 + aPhase * 2.3) + aPhase * 17.0);
         float breathe = aNew * (0.5 + 0.5 * sin(uTime * 1.6));
-        gl_PointSize = aSize * (1.0 + 0.8 * breathe) * uScale / -mv.z;
-        vC = aColor; vA = tw * (1.0 + 0.4 * breathe);
+        float flare = abs(aIdx - uGlint) < 0.5 ? sin(3.14159 * uGlintK) : 0.0;
+        gl_PointSize = aSize * (1.0 + 0.8 * breathe + 1.6 * flare) * uScale / -mv.z;
+        vC = aColor; vA = tw * (1.0 + 0.4 * breathe) + flare * 0.8; vG = aGold; vF = flare;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      varying vec3 vC; varying float vA;
+      varying vec3 vC; varying float vA; varying float vG; varying float vF;
       void main() {
         vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0;
-        float core = smoothstep(0.32, 0.0, r);
-        float halo = smoothstep(1.0, 0.0, r) * 0.3;
-        float spikes = (max(0.0, 1.0 - abs(d.x) * 16.0) * smoothstep(0.5, 0.0, abs(d.y)) + max(0.0, 1.0 - abs(d.y) * 16.0) * smoothstep(0.5, 0.0, abs(d.x))) * 0.32;
+        float core = smoothstep(0.3 - 0.12 * vF, 0.0, r);
+        float halo = smoothstep(1.0, 0.0, r) * (0.3 + 0.25 * vG);
+        float sw = 16.0 - 8.0 * vF;
+        float spikes = (max(0.0, 1.0 - abs(d.x) * sw) * smoothstep(0.5, 0.0, abs(d.y)) + max(0.0, 1.0 - abs(d.y) * sw) * smoothstep(0.5, 0.0, abs(d.x))) * (0.32 + 0.5 * vF);
         float a = (core + halo + spikes) * vA;
         if (a < 0.01) discard;
-        gl_FragColor = vec4(vC * (core * 1.25 + halo + spikes) * vA, 1.0);
+        vec3 gold = vec3(1.0, 0.8, 0.42);
+        vec3 haloC = mix(vC, gold, vG * 0.85);
+        gl_FragColor = vec4((vC * core * 1.25 + haloC * (halo + spikes)) * vA, 1.0);
       }`,
   });
   let stars = null, lines = null;
   const lineMat = new THREE.LineBasicMaterial({ color: '#d9b46c', transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false });
-  let summary = { count: 0, consts: 0, newest: null, biggest: null };
+  let summary = { count: 0, consts: 0, newest: null, biggest: null }, nStars = 0;
 
   function setBooks(books) {
     const done = books.filter(finished);
     const byAuthor = new Map();
     for (const b of done) { const a = String(b.author || '').trim().toLowerCase() || '—'; if (!byAuthor.has(a)) byAuthor.set(a, []); byAuthor.get(a).push(b); }
-    const pos = [], size = [], phase = [], col = [], fresh = [], seg = [];
+    const pos = [], size = [], phase = [], col = [], fresh = [], seg = [], goldA = [], idx = [];
     const when = (b) => String(b.finished || b.added || '');
     const newest = done.slice().sort((p, q) => when(q).localeCompare(when(p)))[0] || null;
     let consts = 0, biggest = null;
-    const gold = new THREE.Color('#f4cf78'), cream = new THREE.Color('#f1e6cc'), pale = new THREE.Color('#cfd8ee');
     for (const [a, list] of byAuthor) {
       list.sort((p, q) => when(p).localeCompare(when(q)));
       // the author's patch of sky, and each of their books a short hop from the last
@@ -153,8 +199,9 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
         pos.push(px, py, 0.003);
         size.push(rating >= 5 ? 0.032 : rating >= 4 ? 0.026 : 0.021);
         phase.push(hash01(id, 5));
-        const c = rating >= 5 ? gold : hash01(id, 6) < 0.25 ? pale : cream;
+        const c = new THREE.Color(genreHue(b.genre));
         col.push(c.r, c.g, c.b);
+        goldA.push(rating >= 5 ? 1 : 0); idx.push(idx.length);
         fresh.push(b === newest ? 1 : 0);
         if (i > 0) seg.push(first + i - 1, first + i);
       });
@@ -169,6 +216,8 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
       g.setAttribute('aPhase', new THREE.Float32BufferAttribute(phase, 1));
       g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
       g.setAttribute('aNew', new THREE.Float32BufferAttribute(fresh, 1));
+      g.setAttribute('aGold', new THREE.Float32BufferAttribute(goldA, 1));
+      g.setAttribute('aIdx', new THREE.Float32BufferAttribute(idx, 1));
       stars = new THREE.Points(g, starMat); stars.frustumCulled = false; disk.add(stars);
       if (seg.length) {
         const lg = new THREE.BufferGeometry();
@@ -177,7 +226,7 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
         lines = new THREE.LineSegments(lg, lineMat); disk.add(lines);
       }
     }
-    summary = { count: done.length, consts, newest, biggest };
+    summary = { count: done.length, consts, newest, biggest }; nStars = done.length;
     drawBase(done.length, consts);
   }
 
@@ -188,7 +237,7 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
   shoot.position.z = 0.005; shoot.visible = false; group.add(shoot);
   let nextShoot = 6 + Math.random() * 8, shooting = null;
 
-  let lastT = 0;
+  let lastT = 0, nextGlint = 2, glint = null;
   function tick(t, camera, renderer, calm) {
     const dt = Math.min(0.5, Math.max(0, t - lastT)); lastT = t;
     starMat.uniforms.uTime.value = t;
@@ -196,7 +245,16 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
       const hgt = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
       starMat.uniforms.uScale.value = hgt / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     }
-    if (!calm) { disk.rotation.z = (t / 300) * Math.PI * 2; lineMat.opacity = 0.32 + 0.14 * Math.sin(t * 0.9); }   // once round every five minutes
+    if (!calm) {
+      disk.rotation.z = (t / 300) * Math.PI * 2;                     // once round every five minutes
+      neb.rotation.z = (t / 520) * Math.PI * 2;                      // the nebulae a little slower
+      nebMat.opacity = 0.75 + 0.25 * Math.sin(t * 0.35);
+      lineMat.opacity = 0.32 + 0.14 * Math.sin(t * 0.9);
+      monthMat.opacity = 0.13 + 0.09 * Math.sin(t * 1.1);
+      // a glint: one star at a time flares for 0.9 s, every 3–6 s
+      if (nStars && t > nextGlint) { glint = { i: Math.floor(Math.random() * nStars), t0: t }; nextGlint = t + 3 + Math.random() * 3; }
+      if (glint) { const k = (t - glint.t0) / 0.9; starMat.uniforms.uGlint.value = k < 1 ? glint.i : -1; starMat.uniforms.uGlintK.value = Math.min(1, k); if (k >= 1) glint = null; }
+    } else starMat.uniforms.uGlint.value = -1;
     if (calm) { shoot.visible = false; shooting = null; return; }
     if (!shooting && t > nextShoot) {
       // (it starts and ends well inside the chart: up and left, falling down and to the right)
