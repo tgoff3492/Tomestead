@@ -5201,6 +5201,7 @@ let lastTouch = performance.now();
 for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, () => { lastTouch = performance.now(); }, { passive: true, capture: true });
 function restInterval(now) {
   if (document.querySelector('dialog[open]') || document.documentElement.classList.contains('reading')) return 500;
+  if (station === 'sky' && !calm.matches) return 50;      // (close up on the reader's sky: keep its turning smooth)
   const still = now - Math.max(lastTouch, activeUntil);
   if (still > (calm.matches ? 8000 : 45000)) return 1000;
   if (still > (calm.matches ? 3000 : 12000)) return 125;

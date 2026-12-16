@@ -3,10 +3,10 @@
    - Every finished book is a star. Five-star reads burn gold and a little bigger; four-star ones are a
      touch bigger than the rest. Books by the same author sit together and are joined into a
      constellation, in the order you finished them.
-   - The disk of stars turns very slowly inside a fixed ring of months (once every half hour), the stars
-     twinkle, the newest one breathes, and now and then a shooting star crosses the chart.
+   - The disk of stars turns inside a fixed ring of months (once every five minutes) with a faint milky
+     band on it, the stars twinkle, the constellation lines shimmer, the newest star breathes, and a
+     shooting star crosses the chart every 12–28 s (TJ: "a bit more movement").
      Less motion (the phone's setting): no turning and no shooting stars, only a gentle twinkle.
-   - The chart's foot is lettered with the count ("12 stars · 2 constellations").
    It costs nothing extra to draw: the room's frame loop already runs (slowly, at rest); this only sets
    a time uniform and turns a group.
    buildSky(K, { w, h }) → { group, hits, setBooks(books), tick(t, camera, renderer, calm), info() } */
@@ -61,9 +61,6 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
     // title and count in the margins above and below the ring
     x.fillStyle = 'rgba(230,200,134,.92)';
     x.font = 'italic 30px "IM Fell English", Georgia, serif'; x.fillText('The Reader’s Sky', cx, (cy - rr) / 2 + 12);
-    x.font = '17px "IM Fell English", Georgia, serif';
-    const foot = count ? `${count} star${count === 1 ? '' : 's'}${consts ? ` · ${consts} constellation${consts === 1 ? '' : 's'}` : ''}` : 'Your first star is waiting';
-    x.fillText(foot, cx, ch - (cy - rr) / 2 - 12);
     // a small compass rose of four points at each corner of the ring
     for (const [px, py] of [[44, 44], [cw - 44, 44], [44, ch - 44], [cw - 44, ch - 44]]) {
       x.save(); x.translate(px, py); x.fillStyle = 'rgba(214,176,104,.5)';
@@ -88,6 +85,15 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
     dx.setLineDash([5, 6]); dx.strokeStyle = 'rgba(214,176,104,.32)';
     dx.beginPath(); dx.ellipse(c + 22, c - 10, R_DISK * s * 0.78, R_DISK * s * 0.52, 0.35, 0, Math.PI * 2); dx.stroke();
     dx.setLineDash([]);
+    // a faint milky band across the disk, so its turning reads
+    dx.save(); dx.translate(c, c); dx.rotate(-0.6); dx.filter = 'blur(14px)';
+    const mb = dx.createLinearGradient(0, -60, 0, 60);
+    mb.addColorStop(0, 'rgba(150,170,220,0)'); mb.addColorStop(0.5, 'rgba(170,185,230,.16)'); mb.addColorStop(1, 'rgba(150,170,220,0)');
+    dx.fillStyle = mb; dx.beginPath(); dx.ellipse(0, 0, R_DISK * s * 0.95, 46, 0, 0, Math.PI * 2); dx.fill();
+    dx.filter = 'none';
+    const rb = K.rng(21);
+    for (let i = 0; i < 160; i++) { const u = (rb() - 0.5) * 2 * R_DISK * s * 0.9, v = (rb() + rb() + rb() - 1.5) * 26; dx.fillStyle = `rgba(225,230,250,${0.12 + rb() * 0.3})`; dx.fillRect(u, v, 1.4, 1.4); }
+    dx.restore();
   }
   const diskTex = new THREE.CanvasTexture(dc); diskTex.colorSpace = THREE.SRGBColorSpace;
   disk.add(new THREE.Mesh(new THREE.CircleGeometry(R_DISK, 64), new THREE.MeshBasicMaterial({ map: diskTex, transparent: true, depthWrite: false, toneMapped: false })));
@@ -100,7 +106,7 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
       uniform float uTime, uScale; varying vec3 vC; varying float vA;
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        float tw = 0.72 + 0.28 * sin(uTime * (0.9 + aPhase * 1.1) + aPhase * 6.2831);
+        float tw = 0.62 + 0.25 * sin(uTime * (1.4 + aPhase * 1.8) + aPhase * 6.2831) + 0.13 * sin(uTime * (3.1 + aPhase * 2.3) + aPhase * 17.0);
         float breathe = aNew * (0.5 + 0.5 * sin(uTime * 1.6));
         gl_PointSize = aSize * (1.0 + 0.8 * breathe) * uScale / -mv.z;
         vC = aColor; vA = tw * (1.0 + 0.4 * breathe);
@@ -178,9 +184,9 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
   // ---- a shooting star now and then: a short gold streak that fades as it crosses
   const [sc, sx] = K.mkCanvas(256, 8);
   { const g = sx.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, 'rgba(255,240,200,0)'); g.addColorStop(0.85, 'rgba(255,236,190,.85)'); g.addColorStop(1, 'rgba(255,255,240,1)'); sx.fillStyle = g; sx.fillRect(0, 2, 256, 4); }
-  const shoot = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.006), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 }));
+  const shoot = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.008), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 }));
   shoot.position.z = 0.005; shoot.visible = false; group.add(shoot);
-  let nextShoot = 25 + Math.random() * 30, shooting = null;
+  let nextShoot = 6 + Math.random() * 8, shooting = null;
 
   let lastT = 0;
   function tick(t, camera, renderer, calm) {
@@ -190,20 +196,21 @@ export function buildSky(K, { w = 1.0, h = 1.25 } = {}) {
       const hgt = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
       starMat.uniforms.uScale.value = hgt / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     }
-    if (!calm) disk.rotation.z = (t / 1800) * Math.PI * 2;      // once round every half hour
+    if (!calm) { disk.rotation.z = (t / 300) * Math.PI * 2; lineMat.opacity = 0.32 + 0.14 * Math.sin(t * 0.9); }   // once round every five minutes
     if (calm) { shoot.visible = false; shooting = null; return; }
     if (!shooting && t > nextShoot) {
-      const a = -0.35 - Math.random() * 0.5, r = 0.3;
-      const sx0 = (Math.random() - 0.3) * 0.5, sy0 = 0.15 + Math.random() * 0.3;
+      // (it starts and ends well inside the chart: up and left, falling down and to the right)
+      const a = -0.35 - Math.random() * 0.45, r = 0.26;
+      const sx0 = -0.36 + Math.random() * 0.3, sy0 = 0.08 + Math.random() * 0.3;
       shooting = { t: 0, from: new THREE.Vector2(sx0, sy0), dir: new THREE.Vector2(Math.cos(a), Math.sin(a)), len: r };
       shoot.rotation.z = a; shoot.visible = true;
     }
     if (shooting) {
-      shooting.t += dt / 0.9;
+      shooting.t += dt / 1.1;
       const k = shooting.t, p = shooting.from.clone().addScaledVector(shooting.dir, shooting.len * k);
       shoot.position.set(p.x, p.y, 0.005);
       shoot.material.opacity = Math.sin(Math.PI * Math.min(1, k)) * 0.9;
-      if (k >= 1) { shooting = null; shoot.visible = false; nextShoot = t + 40 + Math.random() * 50; }
+      if (k >= 1) { shooting = null; shoot.visible = false; nextShoot = t + 12 + Math.random() * 16; }
     }
   }
   return { group, hits: [base], setBooks, tick, info: () => summary, shooting: () => !!shooting };
