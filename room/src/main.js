@@ -680,6 +680,25 @@ async function build() {
   Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 2, far: 16 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
+  // The sun's shadow box is fitted to the whole room, walls and ceiling included. It used to be a fixed
+  // 8 m square around the window, so once the cottage grew (zF 2.7 → 3.6) its front part, and more of the
+  // bigger rooms, fell outside it — and anything outside the box counts as sunlit. That's the hard
+  // straight edge TJ saw splitting the author wall and the floor in half (Dec 16).
+  sunFit = (d) => {
+    const c = new THREE.Vector3(0, (d.top || d.H) / 2, (d.zB + d.zF) / 2);
+    sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, -14);
+    sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
+    const view = new THREE.Matrix4().lookAt(sun.position, c, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert();
+    const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate(), p = new THREE.Vector3();
+    const m = 0.35;                                          // a little past the outer faces of the walls
+    for (const x of [-d.x - m, d.x + m]) for (const y of [-0.1, (d.top || d.H) + m]) for (const z of [d.zB - m, d.zF + m]) {
+      p.set(x, y, z).applyMatrix4(view); lo.min(p); hi.max(p);
+    }
+    Object.assign(sun.shadow.camera, { left: lo.x, right: hi.x, bottom: lo.y, top: hi.y, near: Math.max(0.5, -hi.z), far: -lo.z + 1 });
+    sun.shadow.camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+  };
+  sunFit(shell.dims);
   const bounce = new THREE.PointLight('#ffb87a', 1, 5, 2);   // sunlight bouncing off the floor
   bounce.position.set(-0.9, 0.35, -1.0);
   scene.add(bounce);
@@ -3290,6 +3309,7 @@ function bakeOrbit() {
 // From outside, the ceiling and the near walls lift away and the room stands on its plinth; step
 // back in and they return. Near and far planes follow how far out the camera is.
 const CUT = [], PLINTH = [];
+let sunFit = null;   // fits the sun's shadow box to the room (set when the room is built)
 // A piece that "lifts away" isn't hidden: it moves to layer 2, which the camera doesn't draw but the
 // lights' shadow cameras still do, so the missing front wall, right wall and ceiling still keep the
 // sun and the lamps out of the room the way the real walls would (TJ, Dec 16: "the light is shining
@@ -4730,6 +4750,7 @@ function rebuildShell(tier) {
   sh.cut.forEach((m) => { CUT.push(m); showCut(m, !isOut); }); sh.plinth.forEach((m) => { PLINTH.push(m); m.visible = isOut; }); setSkies(!isOut);
   shadowsSeeCut();
   world.shell = sh;
+  if (sunFit) sunFit(sh.dims);
   placeFamilyDoor();
   applyTierStations(sh);
   world.books.refill(); frameShelf(); world.cart.place();
