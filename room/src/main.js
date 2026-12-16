@@ -14,6 +14,7 @@ import { buildFamilyRoom } from './family.js';
 import { buildPortraits } from './portraits.js';
 import { buildPaper } from './paper.js';
 import { buildForestYard } from './forestyard.js';
+import { buildSky } from './sky.js';
 import { KEEP3D, madePiece, onPlinth, nookPiece, NOOK_SIZE, setNookLight, garland, pumpkin, sillPiece, frostTex, drift, windowWinter, christmasTree, doorWreath, stocking, yearMedallions, champagne, confetti, fireworks } from './keeps.js';
 
 // When the room runs inside the Tomestead app, the app hands over its books and its screens
@@ -641,9 +642,11 @@ async function build() {
   rug.position.set(0, 0.004, -0.35);
   rug.userData.dyn = true;              // it changes with what your reading has earned (bare boards, wool, damask)
   const rugMaps = { damask: rug.material.map, wool: canvasTex(rugTex(), { repeat: false }) };
-  const map = mesh(new THREE.PlaneGeometry(1.0, 1.25).rotateY(-Math.PI / 2), std({ map: canvasTex(starChart(true), { repeat: false }), roughness: 0.8 }), scene, { cast: false });
-  map.position.set(2.985, 1.75, 0.1); cut(map);
-  map.userData.station = 'tome';        // (the tome's star chart: tap it and the tome wakes)
+  // the star chart over the tome: the reader's sky (sky.js), a star for every finished book
+  const sky = buildSky({ mkCanvas, rng }, { w: 1.0, h: 1.25 });
+  sky.group.position.set(2.984, 1.75, 0.1); sky.group.rotation.y = -Math.PI / 2;
+  sky.group.traverse((o) => { o.userData.station = 'sky'; });
+  scene.add(sky.group); cut(sky.group);
   cut(box(0.04, 0.05, 1.12, M.gold, 2.98, 2.4, 0.1)); cut(box(0.04, 0.05, 1.12, M.gold, 2.98, 1.1, 0.1));
   cut(box(0.04, 1.35, 0.05, M.gold, 2.98, 1.75, -0.45)); cut(box(0.04, 1.35, 0.05, M.gold, 2.98, 1.75, 0.65));
 
@@ -792,7 +795,7 @@ async function build() {
   mergeStatics();
   scene.traverse((o) => { if (o.isMesh && !o.userData.dyn) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   renderer.shadowMap.needsUpdate = true;
-  return { books, desk, cart, tome, beam, motes, applyLook, furniture, setWood, shell, K, rug, rugMaps, display: null, fam: null, portraits: null, MOD, WIN, M };
+  return { books, desk, cart, tome, sky, beam, motes, applyLook, furniture, setWood, shell, K, rug, rugMaps, display: null, fam: null, portraits: null, MOD, WIN, M };
 }
 
 // ---------------------------------------------------------------- the room's big surfaces (Customize → Room)
@@ -2899,6 +2902,8 @@ const STATIONS = {
   frontdoor: { p: [0.3, 1.55, 0.4], t: [-0.6, 1.45, 3.6], w: 3.6, h: 2.4, max: 4.5 },
   hearth: { p: [-0.5, 1.45, 2.3], t: [-2.7, 0.95, 1.6], w: 2.1, h: 2.0, max: 2.9 },
   tome: { p: [0.6, 1.6, 0.95], t: [2.25, 1.08, 0.1], w: 1.3, h: 1.4, max: 2.4 },
+  // the reader's sky over the tome, face on
+  sky: { p: [1.2, 1.72, 0.1], t: [2.98, 1.75, 0.1], w: 1.1, h: 1.36, max: 2.4 },
   nook: { p: [2.8, 1.34, -1.25], t: [2.5, 0.95, -2.35], w: 0.8, h: 0.8, max: 1.6 },
   // the morning paper on the armchair (the daily question), seen from in front of the chair
   paper: { p: [1.3, 1.22, -1.18], t: [1.72, 0.34, -1.98], w: 0.52, h: 0.48, max: 1.5 },
@@ -3159,6 +3164,7 @@ function arrived(name) {
   if (name === 'desk') deskCard();
   else if (name === 'hearth') hearthCard();
   else if (name === 'tome') tomeCard();
+  else if (name === 'sky') skyCard();
   else if (name === 'display') displayCard();
   else if (name === 'authors') authorsCard();
   else if (name === 'family') familyCard();
@@ -3208,6 +3214,16 @@ function tourCard(i) {
   const [h, t] = TOUR[i], last = i === TOUR.length - 1;
   openCard(`<div class="eyebrow">A quick tour · ${i + 1} of ${TOUR.length}</div><h2>${h}</h2><div class="meta">${t}</div>
     <div class="acts">${last ? '<button type="button" data-act="tour-done">Got it</button>' : `<button type="button" data-act="tour-next" data-i="${i + 1}">Next</button><button type="button" class="quiet" data-act="tour-done">Skip</button>`}</div>`, 'tour');
+}
+function skyCard() {
+  const S = world.sky.info();
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const body = !S.count
+    ? 'Every book you finish adds a star to this sky. Your first one is waiting.'
+    : `A star for every book you’ve finished: ${S.count} so far. Your five-star reads burn gold, and books by the same author join into a constellation${S.consts ? ` (${S.consts} of them)` : ''}.`;
+  const more = [S.newest ? `Newest star: <i>${esc(S.newest.title)}</i>` : '', S.biggest ? `Biggest constellation: ${esc(S.biggest.name)}, ${S.biggest.n} stars` : ''].filter(Boolean).join('<br>');
+  openCard(`<div class="eyebrow">The star chart</div><h2>The Reader’s Sky</h2>
+    <div class="meta">${body}</div>${more ? `<div class="meta">${more}</div>` : ''}`, 'sky');
 }
 function tomeCard() {
   openCard(`<div class="eyebrow">The magic tome</div><h2>What should I read next?</h2>
@@ -5234,6 +5250,8 @@ function frame(now) {
   const booksMoving = animateBooks(dt);
   if (booksMoving) kick(300);
   world.desk.tick(t); world.tome.tick(t, dt); world.furniture.tick(t);
+  world.sky.tick(t, camera, renderer, calm.matches);
+  if (world.sky.shooting() && where !== 'family') kick(200);   // (a shooting star gets smooth frames while it crosses)
   if (where === 'family' && world.fam && world.fam.tick) { world.fam.tick(t); kick(60); }
   if (world.paper && world.paper.tick(dt)) { kick(300); renderer.shadowMap.needsUpdate = true; }
   world.beam.material.uniforms.uTime.value = t;
@@ -5358,6 +5376,7 @@ function refresh() {
     pulled = null;
     world.books.refill();
     world.cart.refill();
+    world.sky.setBooks(lib.books);
     frameShelf();
     reacquireOutBook();
     browseIdx = Math.min(browseIdx, Math.max(0, allBooks().length - 1));
@@ -5430,7 +5449,7 @@ function setActive(on) {
 (async () => {
   resize();
   world = await build();
-  lastSig = libSig();
+  lastSig = libSig(); world.sky.setBooks(lib.books);
   lastPaint = paintSig(); hangPaintings();
   lastCups = cupSig(); world.furniture.hearth.setTrophies(lib.trophies);
   lastDesk = deskSig();
