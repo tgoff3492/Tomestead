@@ -1275,9 +1275,10 @@
   let czTab = 'room';
   // Customize's swatches for the room's big surfaces and the rest (the room draws them: room/src/main.js)
   const LOOKS = {
-    walls: { green: { name: 'Library green', sw: '#5b7560' }, sage: { name: 'Sage', sw: '#a9b596' }, ivory: { name: 'Ivory', sw: '#efe6d3' }, dove: { name: 'Dove grey', sw: '#b9b6ae' }, blue: { name: 'Dusk blue', sw: '#7f95a6' }, navy: { name: 'Ink blue', sw: '#3f5070' }, teal: { name: 'Peacock', sw: '#3c6a6c' }, plum: { name: 'Plum', sw: '#6b4a5e' }, rose: { name: 'Old rose', sw: '#c09a90' }, oxblood: { name: 'Oxblood', sw: '#7c3a34' }, charcoal: { name: 'Charcoal', sw: '#55524e' }, plaster: { name: 'Warm plaster', sw: 'linear-gradient(135deg,#ecc995,#d9b07a)' }, damask: { name: 'Damask paper', sw: 'radial-gradient(circle at 50% 40%,#c9a77a 18%,transparent 19%),#eed9b6' } },
+    walls: { green: { name: 'Library green', sw: '#5b7560' }, sage: { name: 'Sage', sw: '#a9b596' }, ivory: { name: 'Ivory', sw: '#efe6d3' }, dove: { name: 'Dove gray', sw: '#b9b6ae' }, blue: { name: 'Dusk blue', sw: '#7f95a6' }, navy: { name: 'Ink blue', sw: '#3f5070' }, teal: { name: 'Peacock', sw: '#3c6a6c' }, plum: { name: 'Plum', sw: '#6b4a5e' }, rose: { name: 'Old rose', sw: '#c09a90' }, oxblood: { name: 'Oxblood', sw: '#7c3a34' }, charcoal: { name: 'Charcoal', sw: '#55524e' }, plaster: { name: 'Warm plaster', sw: 'linear-gradient(135deg,#ecc995,#d9b07a)' }, damask: { name: 'Damask paper', sw: 'radial-gradient(circle at 50% 40%,#c9a77a 18%,transparent 19%),#eed9b6' } },
+    panels: { mahogany: { name: 'Mahogany', sw: 'repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 2px,transparent 2px 9px),#4a1f16' }, walnut: { name: 'Walnut', sw: 'repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 2px,transparent 2px 9px),#6b4a33' }, oak: { name: 'Honey oak', sw: 'repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 2px,transparent 2px 9px),#b07a45' }, ebony: { name: 'Ebony', sw: 'repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 2px,transparent 2px 9px),#2e2825' }, match: { name: 'Match the walls', sw: 'linear-gradient(#8aa08c 50%,#7d937f 50%)' }, ivory: { name: 'Ivory paint', sw: '#efe6d3' }, dove: { name: 'Dove gray paint', sw: '#b9b6ae' }, sage: { name: 'Sage paint', sw: '#a9b596' }, green: { name: 'Deep green paint', sw: '#3f5847' }, navy: { name: 'Ink blue paint', sw: '#34435f' }, charcoal: { name: 'Charcoal paint', sw: '#4a4744' } },
     floor: Object.fromEntries([['herringbone', 'Oak herringbone'], ['walnut', 'Walnut herringbone'], ['honey', 'Honey oak strip'], ['brown', 'Brown oak boards'], ['chestnut', 'Old chestnut boards'], ['dark', 'Dark planks'], ['chequer', 'Chequered marble'], ['terracotta', 'Terracotta tile'], ['slate', 'Slate']].map(([k, name]) => [k, { name, sw: `url(room/tex/floors/${k}.webp) center/cover` }])),
-    rug: { claret: { name: 'Claret damask', sw: 'radial-gradient(circle,#2a3a6a 22%,#7b1e2b 23%)' }, navy: { name: 'Midnight', sw: 'radial-gradient(circle,#8a1f2b 22%,#1f2f5a 23%)' }, forest: { name: 'Forest', sw: 'radial-gradient(circle,#c9a04a 22%,#2f5a3a 23%)' }, gold: { name: 'Saffron', sw: 'radial-gradient(circle,#1f2f5a 22%,#c9963a 23%)' }, dove: { name: 'Dove grey', sw: 'radial-gradient(circle,#8a1f2b 22%,#b7aea2 23%)' } },
+    rug: { claret: { name: 'Claret damask', sw: 'radial-gradient(circle,#2a3a6a 22%,#7b1e2b 23%)' }, navy: { name: 'Midnight', sw: 'radial-gradient(circle,#8a1f2b 22%,#1f2f5a 23%)' }, forest: { name: 'Forest', sw: 'radial-gradient(circle,#c9a04a 22%,#2f5a3a 23%)' }, gold: { name: 'Saffron', sw: 'radial-gradient(circle,#1f2f5a 22%,#c9963a 23%)' }, dove: { name: 'Dove gray', sw: 'radial-gradient(circle,#8a1f2b 22%,#b7aea2 23%)' } },
     chair: { claret: { name: 'Claret velvet', sw: '#7b1e2b' }, forest: { name: 'Forest velvet', sw: '#2f5a3a' }, navy: { name: 'Ink velvet', sw: '#26365e' }, mustard: { name: 'Mustard', sw: '#c9962e' }, blush: { name: 'Blush', sw: '#d9a2a6' }, charcoal: { name: 'Charcoal wool', sw: '#4a4644' } },
     curtains: { green: { name: 'Green velvet', sw: '#2f4a33' }, claret: { name: 'Claret velvet', sw: '#5a1622' }, navy: { name: 'Ink velvet', sw: '#1f2a4a' }, mustard: { name: 'Mustard', sw: '#8a6a22' }, linen: { name: 'Linen', sw: '#cfc2a8' } },
     throw: { auto: { name: 'With the seasons', short: '❄' }, none: { name: 'None', short: 'None' }, plaid: { name: 'Wool plaid', sw: 'repeating-linear-gradient(90deg,transparent 0 10px,rgba(150,30,40,.6) 10px 18px),repeating-linear-gradient(0deg,#2f4a3a 0 10px,rgba(150,30,40,.6) 10px 18px)' }, claret: { name: 'Claret plaid', sw: 'repeating-linear-gradient(90deg,transparent 0 10px,rgba(20,30,50,.5) 10px 18px),repeating-linear-gradient(0deg,#6e1f28 0 10px,rgba(20,30,50,.5) 10px 18px)' }, cream: { name: 'Cream knit', sw: '#ece2cf' }, sage: { name: 'Sage knit', sw: '#a7b796' } },
@@ -1288,7 +1289,7 @@
     'er-charm': { none: { name: 'None', short: 'None' }, moon: { name: 'Crescent moon', short: '☾' }, star: { name: 'Star', short: '★' }, book: { name: 'Tiny book', short: '📖' }, heart: { name: 'Heart', short: '♥' }, bow: { name: 'Bow', short: '🎀' } },
     seasons: { auto: { name: 'Follow the seasons', short: '❄ 🎄 ✨' }, off: { name: 'The same all year', short: 'Off' } },
   };
-  const LOOK_DEFAULT = { walls: 'green', floor: 'herringbone', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', 'er-show': 'auto', 'er-case': 'clear', 'er-stickers': 'stars', 'er-charm': 'moon', seasons: 'auto' };
+  const LOOK_DEFAULT = { walls: 'green', panels: 'mahogany', floor: 'herringbone', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', 'er-show': 'auto', 'er-case': 'clear', 'er-stickers': 'stars', 'er-charm': 'moon', seasons: 'auto' };
   function lookNow(key) {
     const t = prefs.theme;
     if (key.startsWith('er-')) { const e = t.ereader || {}; return e[key.slice(3)] || LOOK_DEFAULT[key]; }
@@ -1300,10 +1301,10 @@
   }
   const LOOK_DEFAULT_ER = () => ({ show: 'auto', case: 'clear', stickers: 'stars', charm: 'moon' });
   // the Room tab shows one thing at a time (walls, floor, rug…), and the camera turns to it
-  let roomFor = 'walls';
+  let roomFor = 'walls', wallPart = 'paint';        // (Walls has two parts: the wall itself and the paneling under it)
   const ROOM_VIEW = { walls: 'czwalls', floor: 'czfloor', rug: 'czrug', chair: 'czchair', curtains: 'czcurtains', throw: 'czchair' };
   const PAINT_VIEW = { mantel: 'czmantel', nook: 'cznook', door: 'czdoor', parlour: 'family', authors: 'authors' };
-  const CZ_VIEW = { room: () => ROOM_VIEW[roomFor] || (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room'), paint: () => PAINT_VIEW[paintFor] || 'czmantel', case: () => 'case', trinkets: () => 'case', desk: () => 'desk', light: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room') };
+  const CZ_VIEW = { room: () => (roomFor === 'walls' && wallPart === 'panels' ? 'czpanels' : ROOM_VIEW[roomFor]) || (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room'), paint: () => PAINT_VIEW[paintFor] || 'czmantel', case: () => 'case', trinkets: () => 'case', desk: () => 'desk', light: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room') };
   function czShow() { if (window.TomesteadRoom && document.documentElement.classList.contains('cz-on')) window.TomesteadRoom.show(CZ_VIEW[czTab]()); }
   function czLayout() {
     // the panel covers the right side (wide screens) or the bottom (phones); the room frames itself in the rest
@@ -1390,6 +1391,11 @@
     // the Room tab: one thing at a time
     document.querySelectorAll('#czRoomFor [data-roomfor]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.roomfor === roomFor)));
     document.querySelectorAll('#customizePage [data-rf]').forEach(s => { s.hidden = s.dataset.rf !== roomFor; });
+    document.querySelectorAll('#czWallPart [data-wallpart]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.wallpart === wallPart)));
+    document.querySelectorAll('#customizePage [data-wp]').forEach(s => { s.hidden = s.dataset.wp !== wallPart; });
+    const ownP = t.panels === 'custom' && /^#[0-9a-f]{6}$/i.test(t.panelColor || '');
+    $('#czPanelMix').classList.toggle('on', ownP);
+    if (document.activeElement !== $('#czPanelColor')) $('#czPanelColor').value = ownP ? t.panelColor : '#a9b596';
     const own = t.walls === 'custom' && /^#[0-9a-f]{6}$/i.test(t.wallColor || '');
     $('#czWallMix').classList.toggle('on', own);
     if (document.activeElement !== $('#czWallColor')) $('#czWallColor').value = own ? t.wallColor : '#5b7560';
@@ -3513,6 +3519,9 @@
     $('#czBookendFor').addEventListener('click', e => { const b = e.target.closest('[data-befor]'); if (b) { bookendFor = b.dataset.befor; renderCustomize(); } });
     $('#czRoomFor').addEventListener('click', e => { const b = e.target.closest('[data-roomfor]'); if (b) { roomFor = b.dataset.roomfor; renderCustomize(); czShow(); } });
     // mixing a wall colour: the wall follows the picker as it moves, and keeps it when you let go
+    $('#czWallPart').addEventListener('click', e => { const b = e.target.closest('[data-wallpart]'); if (b) { wallPart = b.dataset.wallpart; renderCustomize(); czShow(); } });
+    $('#czPanelColor').addEventListener('input', e => { Object.assign(prefs.theme, { panels: 'custom', panelColor: e.target.value }); roomRefresh(); });
+    $('#czPanelColor').addEventListener('change', e => { const v = e.target.value; e.target.blur(); setTheme({ panels: 'custom', panelColor: v }); });
     $('#czWallColor').addEventListener('input', e => { Object.assign(prefs.theme, { walls: 'custom', wallColor: e.target.value }); roomRefresh(); });
     $('#czWallColor').addEventListener('change', e => { const v = e.target.value; e.target.blur(); setTheme({ walls: 'custom', wallColor: v }); });
     $('#czFrameFor').addEventListener('click', e => { const b = e.target.closest('[data-framefor]'); if (b) { frameFor = Number(b.dataset.framefor); renderCustomize(); } });
@@ -3666,7 +3675,7 @@
       setTimeout(() => { if (window.TomesteadRoom && window.TomesteadRoom.arrange) window.TomesteadRoom.arrange(true); }, 450);
     });
     $('#czReset').addEventListener('click', () => {
-      setTheme({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems], bookends: {}, paintings: {}, walls: LOOK_DEFAULT.walls, wallColor: '', floor: LOOK_DEFAULT.floor, authorWall: [], authorPhoto: {}, rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', ereader: LOOK_DEFAULT_ER(), keepsOff: [], arrange: {} });
+      setTheme({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems], bookends: {}, paintings: {}, walls: LOOK_DEFAULT.walls, wallColor: '', panels: LOOK_DEFAULT.panels, panelColor: '', floor: LOOK_DEFAULT.floor, authorWall: [], authorPhoto: {}, rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', ereader: LOOK_DEFAULT_ER(), keepsOff: [], arrange: {} });
       toast('Back to the original look.');
     });
 
@@ -4037,7 +4046,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261219101249';
+  const ROOM_SRC = './room/room.js?v=20261219113716';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {

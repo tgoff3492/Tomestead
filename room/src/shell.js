@@ -79,9 +79,10 @@ export function buildShell(K, tier) {
   box(6, 0.9, 0.03, mats.panel, 0, 0.45, ZB + 0.015);
   box(0.03, 0.82, len, mats.panel, -X + 0.015, 0.41, midZ);
   box(0.03, 0.9, len, mats.panel, X - 0.015, 0.45, midZ, true);
-  box(6, 0.045, 0.06, M.trim, 0, 0.92, ZB + 0.03);
-  box(0.06, 0.045, len, M.trim, -X + 0.03, 0.84, midZ);
-  box(0.06, 0.045, len, M.trim, X - 0.03, 0.92, midZ, true);
+  // (the back rail stops at either side of the bookcase: it used to come through the case's back)
+  for (const c of [-1, 1]) box(X - 0.8, 0.045, 0.06, mats.rail, c * (X + 0.8) / 2, 0.92, ZB + 0.03);
+  box(0.06, 0.045, len, mats.rail, -X + 0.03, 0.84, midZ);
+  box(0.06, 0.045, len, mats.rail, X - 0.03, 0.92, midZ, true);
   // ---- the door to the family parlour, on the front wall to the right (every room size): a six-panel
   // walnut door in a trim frame, a brass knob and a brass plate. Tapping it (main.js) walks you through.
   const famDoor = { x: 2.05, z: zF, w: 0.92, h: 2.08 };
@@ -126,7 +127,7 @@ export function buildShell(K, tier) {
     const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.2), new THREE.MeshBasicMaterial({ map: K.glowTex, color: '#ff9e4a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.42, toneMapped: false }));
     wash.rotation.y = Math.PI; wash.position.set(x, ly - 0.45, fz - 0.1); wash.renderOrder = 2; wash.userData.dyn = true; lan.add(wash); glows.push({ sprite: wash });
   }
-  if (big) { box(6, 0.82, 0.03, mats.panel, 0, 0.41, zF - 0.015, true); box(6, 0.045, 0.06, M.trim, 0, 0.84, zF - 0.03, true); }
+  if (big) { box(6, 0.82, 0.03, mats.panel, 0, 0.41, zF - 0.015, true); box(6, 0.045, 0.06, mats.rail, 0, 0.84, zF - 0.03, true); }
   // the cottage's front wall: wainscot and chair rail either side of the front door, a painting
   let doorArt = null;
   if (!big) {
@@ -134,7 +135,7 @@ export function buildShell(K, tier) {
     const L0 = -X, L1 = DX - DW / 2 - 0.09, R0 = DX + DW / 2 + 0.09, R1 = X;
     for (const [a, b] of [[L0, L1], [R0, R1]]) {
       box(b - a, 0.9, 0.03, mats.panel, (a + b) / 2, 0.45, zF - 0.015, true);
-      box(b - a, 0.045, 0.06, M.trim, (a + b) / 2, 0.92, zF - 0.03, true);
+      box(b - a, 0.045, 0.06, mats.rail, (a + b) / 2, 0.92, zF - 0.03, true);
     }
     // the door: a frame of trim, a leaf of vertical planks on two battens, iron strap hinges, a ring latch
     box(0.09, DH + 0.05, 0.07, M.trim, DX - DW / 2 - 0.04, (DH + 0.05) / 2, zF - 0.035, true);

@@ -124,7 +124,7 @@ if (!HOST) {
   if (params.get('keeps') === 'all' && KS) lib.keeps = Object.fromEntries([...KS.LIST.filter((k) => !k.december).map((k) => k.key), 'ornament-2026'].map((k) => [k, { at: '2026-11-28', line: 'for the test page' }]));
   else if (KS) lib.keeps = Object.fromEntries(Object.entries(KS.earnedBy(lib.books, {})).map(([k, line]) => [k, { at: '2026-11-28', line }]));
   else lib.keeps = {};
-  for (const k of ['walls', 'wallColor', 'floor', 'rug', 'chair', 'throw', 'curtains', 'seasons', 'bookmark']) if (params.get(k)) lib.theme[k] = params.get(k);
+  for (const k of ['walls', 'wallColor', 'panels', 'panelColor', 'floor', 'rug', 'chair', 'throw', 'curtains', 'seasons', 'bookmark']) if (params.get(k)) lib.theme[k] = params.get(k);
   if (params.get('ereader')) lib.theme.ereader = { show: 'always', case: params.get('ereader'), stickers: params.get('stickers') || 'stars', charm: params.get('charm') || 'moon' };
 }
 const wood = WOODS[lib.theme.wood] || WOODS.oak;
@@ -616,6 +616,22 @@ async function build() {
   const wallDay = wallMat.map, wallNight = tile(starT, 1.8, 1.8);
   const panelMat = sets.wooden_panels ? pbrMat(sets.wooden_panels, 1.2, 1.2, { color: '#d9b48f' }) : std({ map: canvasTex(panelTex(woodH)), roughness: 0.6 });
   if (!sets.wooden_panels) panelMat.map.repeat.set(1 / 1.2, 1 / 0.9);
+  // the paneling and its chair rail (Customize → Room → Walls → Wood paneling): stained or painted in place
+  const railMat = M.trim.clone(), panel0 = { map: panelMat.map, color: panelMat.color.clone(), rough: panelMat.roughness };
+  function applyPanels(night) {
+    const P = panelLook(), was = panelMat.map;
+    railMat.copy(M.trim);
+    if (!P) { panelMat.map = panel0.map; panelMat.color.copy(panel0.color); panelMat.roughness = panel0.rough; }
+    else {
+      const c = new THREE.Color(P.c);
+      if (P.paint) { const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; c.lerp(new THREE.Color(l, l, l), 0.1).multiplyScalar(night ? 0.6 : 1.3 - 0.35 * l); }
+      panelMat.map = plainPanel(panel0.map, !!P.paint); panelMat.color.copy(c); panelMat.roughness = P.paint ? 0.8 : panel0.rough;
+      railMat.map = P.paint ? null : railMat.map; railMat.color.copy(c).multiplyScalar(P.paint ? 1 : 1.5); if (P.paint) railMat.roughness = 0.6;
+      if (P.paint) railMat.normalMap = railMat.roughnessMap = railMat.aoMap = null;
+    }
+    if (was !== panelMat.map) panelMat.needsUpdate = true;
+    railMat.needsUpdate = true;
+  }
 
   // ----- the room's shell: floor, walls, ceiling. It grows as you read (shell.js): a study, then a
   // two-storey library, then a great hall. Built further down, once the materials are ready.
@@ -672,7 +688,7 @@ async function build() {
   const K = {
     THREE, scene, M, MOD, WIN, rng, hash, mergeGeometries, worldUV, canvasTex, mkCanvas, std, lathe, plateTex, colorOf, roundRugTex,
     box, mesh, mergeGroup, kick, coverMaterial, envMap: scene.environment, glowTex: canvasTex(glowTex(), { repeat: false }),
-    mats: { floor: floorMat, wall: wallMat, panel: panelMat, sky: skyMat },
+    mats: { floor: floorMat, wall: wallMat, panel: panelMat, rail: railMat, sky: skyMat },
     paintingImage: familyPaintingImage,
     rugMap: rugMaps.damask,
     smallFire: (parent, pos, rotY) => smallFire(parent, pos, rotY),
@@ -783,6 +799,7 @@ async function build() {
     if (world && world.shell) world.shell.setLight(L, mode === 'night'); else shell.setLight(L, mode === 'night');
     if (world && world.display) world.display.setLight(mode === 'night');
     if (world && world.fam) world.fam.setLight(mode === 'night');
+    applyPanels(mode === 'night');
     if (world && world.portraits) world.portraits.setLight(mode === 'night');
     const big = (world && world.shell ? world.shell : shell).tier !== 'study';
     hemi.intensity = (starry ? 0.34 : L.hemi[2]) * (big ? (mode === 'night' ? 1.4 : 1.35) : 1);
@@ -813,7 +830,7 @@ async function build() {
   mergeStatics();
   scene.traverse((o) => { if (o.isMesh && !o.userData.dyn) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   renderer.shadowMap.needsUpdate = true;
-  return { books, desk, cart, tome, sky, beam, motes, applyLook, furniture, setWood, setFloor, shell, K, rug, rugMaps, display: null, fam: null, portraits: null, MOD, WIN, M };
+  return { books, desk, cart, tome, sky, beam, motes, applyLook, furniture, setWood, setFloor, applyPanels, shell, K, rug, rugMaps, display: null, fam: null, portraits: null, MOD, WIN, M };
 }
 
 // ---------------------------------------------------------------- the room's big surfaces (Customize → Room)
@@ -837,6 +854,37 @@ const WALLS = {
   damask: { name: 'Damask paper', day: '#eed9b6', night: '#6d5e4b', paper: true },
 };
 const WALL_DEFAULT = 'green';
+// the wood paneling below the chair rail: the mahogany it came in, other woods, or painted
+const PANELS = {
+  mahogany: null,
+  walnut: { c: '#6b4a33' }, oak: { c: '#b07a45' }, ebony: { c: '#2e2825' },
+  ivory: { c: '#efe6d3', paint: true }, dove: { c: '#b9b6ae', paint: true }, sage: { c: '#a9b596', paint: true }, green: { c: '#3f5847', paint: true },
+  navy: { c: '#34435f', paint: true }, charcoal: { c: '#4a4744', paint: true },
+};
+function panelLook() {
+  const k = lib.theme.panels, hex = (v) => /^#[0-9a-f]{6}$/i.test(v || '');
+  if (k === 'custom' && hex(lib.theme.panelColor)) return { c: lib.theme.panelColor, paint: true };
+  if (k === 'match') {                                       // (the same colour as the wall above it)
+    const w = lib.theme.walls === 'custom' && hex(lib.theme.wallColor) ? lib.theme.wallColor : (WALLS[lib.theme.walls] || WALLS[WALL_DEFAULT]).c || '#d9b98c';
+    return { c: w, paint: true };
+  }
+  return PANELS[k] || null;
+}
+// the panels' light and shade without their own red: the full grain for a stain, softened under paint
+const plainPanels = {};
+function plainPanel(base, paint) {
+  const key = paint ? 'paint' : 'wood';
+  if (plainPanels[key] || !base || !base.image) return plainPanels[key] || base;
+  const img = base.image, S = img.width || 512, [c, x] = mkCanvas(S, S);
+  x.drawImage(img, 0, 0, S, S);
+  const d = x.getImageData(0, 0, S, S), p = d.data; let sum = 0;
+  for (let i = 0; i < p.length; i += 4) { p[i] = 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]; sum += p[i]; }
+  const mean = sum / (S * S), top = paint ? 222 : 190, keep = paint ? 0.4 : 0.85;
+  for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(0, Math.min(255, top * (1 + (p[i] / mean - 1) * keep)));
+  x.putImageData(d, 0, 0);
+  const t = canvasTex(c); t.repeat.copy(base.repeat); t.offset.copy(base.offset); t.rotation = base.rotation; t.flipY = base.flipY;
+  return (plainPanels[key] = t);
+}
 // the floors: each a Poly Haven texture, size = metres across one repeat of it
 const FLOORS = {
   herringbone: { name: 'Oak herringbone', set: 'herringbone_parquet', size: 1.5, color: '#f2dcc2' },
@@ -956,13 +1004,14 @@ function throwTex(kind) {
   }
   const t = canvasTex(c); t.repeat.set(2, 2); return t;
 }
-const looksSig = () => JSON.stringify([lib.theme.walls, lib.theme.wallColor, lib.theme.floor, lib.theme.rug, lib.theme.chair, lib.theme.curtains, lib.theme.throw, seasonNow().season]);
+const looksSig = () => JSON.stringify([lib.theme.walls, lib.theme.wallColor, lib.theme.panels, lib.theme.panelColor, lib.theme.floor, lib.theme.rug, lib.theme.chair, lib.theme.curtains, lib.theme.throw, seasonNow().season]);
 let lastLooks = '', lastSeason = '';
 let chairMap0 = null, rugMap0 = null;
 function applySurfaces() {
   if (!world) return;
   const th = lib.theme, F = world.furniture;
   world.applyLook();
+  world.applyPanels(mode === 'night');
   world.setFloor(th.floor);
   // the rug
   const rugDef = RUGS[th.rug] || RUGS.claret;
@@ -2976,6 +3025,7 @@ const STATIONS = {
   nook: { p: [0.55, 1.45, -0.1], t: [2.05, 0.72, -1.8], w: 1.5, h: 1.2, max: 2.7 },
   // Customize (app.js CZ_VIEW): each thing being changed, framed so you can see it change
   czwalls: { p: [-0.6, 1.6, 2.6], t: [1.2, 1.45, -1.6], w: 3.6, h: 2.4, max: 5.2 },
+  czpanels: { p: [-0.5, 1.35, 1.5], t: [1.75, 0.72, -2.3], w: 2.9, h: 1.7, max: 4.4 },
   czfloor: { p: [0.2, 2.1, 2.5], t: [0.1, 0, 0.0], w: 3.4, h: 2.0, max: 4.0 },
   czrug: { p: [0, 2.3, 2.2], t: [0, 0, -0.3], w: 3.0, h: 1.9, max: 4.0 },
   czchair: { p: [0.35, 1.45, 0.15], t: [1.85, 0.6, -1.9], w: 1.5, h: 1.25, max: 2.8 },
@@ -5479,7 +5529,7 @@ function refresh() {
   if (looksSig() !== lastLooks) { lastLooks = looksSig(); applySurfaces(); }
   if (seasonSig() !== lastSeason) { lastSeason = seasonSig(); applySeason(); }
   if (paintSig() !== lastPaint) { lastPaint = paintSig(); hangPaintings(); }
-  if ((lib.theme.wood || 'oak') !== lastWood) { lastWood = lib.theme.wood || 'oak'; world.setWood(lastWood); }
+  if ((lib.theme.wood || 'oak') !== lastWood) { lastWood = lib.theme.wood || 'oak'; world.setWood(lastWood).then(() => { world.applyPanels(mode === 'night'); kick(); }); }
   if ((lib.theme.vine || 'roses') !== lastVine) { lastVine = lib.theme.vine || 'roses'; world.books.setVine(shown('vine') ? lastVine : 'none'); kick(); }
   // what your reading has earned, the size of the room, the favourites in the case, the family's shelves
   queueArrivals();

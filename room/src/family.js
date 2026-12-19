@@ -26,7 +26,7 @@ export function buildFamilyRoom(K, shelves, page = 0, mine = new Set()) {
   box(0.02, H, ZD * 2, paper, XW + 0.01, H / 2, 0, G, { cast: false });
   for (const [w, x, z, ry] of [[XW * 2, 0, -ZD + 0.015, 0], [XW * 2, 0, ZD - 0.015, Math.PI], [ZD * 2, -XW + 0.015, 0, Math.PI / 2], [ZD * 2, XW - 0.015, 0, -Math.PI / 2]]) {
     const g = new THREE.BoxGeometry(w, 0.9, 0.03).rotateY(ry).translate(x, 0.45, z); K.worldUV(g); mesh(g, mats.panel);
-    const r = new THREE.BoxGeometry(w, 0.045, 0.06).rotateY(ry).translate(x, 0.92, z); mesh(r, M.trim);
+    const r = new THREE.BoxGeometry(w, 0.045, 0.06).rotateY(ry).translate(x, 0.92, z); mesh(r, mats.rail);
     const c = new THREE.BoxGeometry(w, 0.12, 0.1).rotateY(ry).translate(x, H - 0.06, z); mesh(c, M.trim);
   }
   box(XW * 2, 0.08, ZD * 2, M.beam, 0, H + 0.04, 0, G, { cast: false });
