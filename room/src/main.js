@@ -124,7 +124,7 @@ if (!HOST) {
   if (params.get('keeps') === 'all' && KS) lib.keeps = Object.fromEntries([...KS.LIST.filter((k) => !k.december).map((k) => k.key), 'ornament-2026'].map((k) => [k, { at: '2026-11-28', line: 'for the test page' }]));
   else if (KS) lib.keeps = Object.fromEntries(Object.entries(KS.earnedBy(lib.books, {})).map(([k, line]) => [k, { at: '2026-11-28', line }]));
   else lib.keeps = {};
-  for (const k of ['walls', 'rug', 'chair', 'throw', 'curtains', 'seasons', 'bookmark']) if (params.get(k)) lib.theme[k] = params.get(k);
+  for (const k of ['walls', 'wallColor', 'floor', 'rug', 'chair', 'throw', 'curtains', 'seasons', 'bookmark']) if (params.get(k)) lib.theme[k] = params.get(k);
   if (params.get('ereader')) lib.theme.ereader = { show: 'always', case: params.get('ereader'), stickers: params.get('stickers') || 'stars', charm: params.get('charm') || 'moon' };
 }
 const wood = WOODS[lib.theme.wood] || WOODS.oak;
@@ -270,7 +270,7 @@ const texLoader = new THREE.TextureLoader();
 // Each can hold any of these (room/tex/paintings/), a picture of your own (kept on that device), or a
 // family painting ('fam:<id>': shared only between family accounts, from HOST.familyPainting).
 const PAINTINGS = ['golden_hills', 'mountain_path', 'misty_pines', 'winter_wood', 'lake_dawn', 'evening_water', 'forest_cliffs', 'pastoral'];
-const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines' };
+const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines', parlour: 'pastoral' };
 const canvasMats = {};
 const paintChoice = (slot) => {
   const q = params.get(slot === 'mantel' ? 'paint' : slot === 'door' ? 'doorpaint' : 'nookpaint');   // test page: ?paint=winter_wood&nookpaint=lake_dawn
@@ -289,7 +289,9 @@ async function hangPainting(slot) {
   let url = null;
   if (id === 'mine') url = HOST && HOST.paintingPhoto ? await HOST.paintingPhoto(slot).catch(() => null) : null;
   else if (id.startsWith('fam:')) url = famUrl;
-  if (!url) { id = PAINT_DEFAULT[slot]; url = asset(`tex/paintings/${id}.webp`); }
+  // (only a picture of your own or the family's that isn't there falls back to the usual one. This used to
+  // run for every built-in painting too, so whatever you picked, the frame kept its default: TJ, Dec 19)
+  if (!url) { if (!PAINTINGS.includes(id)) id = PAINT_DEFAULT[slot]; url = asset(`tex/paintings/${id}.webp`); }
   try {
     // a family painting that can't be fetched (offline, no longer shared) leaves the usual one up
     const tex = await texLoader.loadAsync(url).catch((e) => (/^(https?:)?\/\//.test(url) && !url.startsWith(location.origin) ? texLoader.loadAsync(asset(`tex/paintings/${PAINT_DEFAULT[slot]}.webp`)) : Promise.reject(e)));
@@ -321,7 +323,7 @@ function pbrMat(set, w, h, { color = '#ffffff', rot = false, normalScale = 1, ro
   const arm = t(set.arm);
   return std({ map: t(set.map), normalMap: t(set.normal), normalScale: new THREE.Vector2(normalScale, normalScale), roughnessMap: arm, aoMap: arm, aoMapIntensity: 0.7, roughness, color });
 }
-const MODELS = ['deskchair', 'armchair', 'ottoman', 'sidetable', 'oillamp', 'chandelier', 'plant', 'teacup', 'painting', 'grandfather', 'clock', 'candlestick', 'vase', 'elephant', 'lectern'];
+const MODELS = ['deskchair', 'armchair', 'ottoman', 'sidetable', 'oillamp', 'chandelier', 'plant', 'teacup', 'painting', 'grandfather', 'clock', 'candlestick', 'vase', 'elephant', 'lectern', 'cart'];
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 function loadModel(n) {
   return gltfLoader.loadAsync(asset('models/' + n + '.glb')).then((g) => g.scene).catch((e) => { console.warn('model failed', n, e && e.message); return null; });
@@ -441,29 +443,33 @@ function placeFurniture(MOD, M) {
   // the reading corner: armchair, ottoman with a tea tray, a tall side table with an oil lamp, a painting above
   placeModel(MOD.armchair, 1.75, 0, -2.0, -0.5, 1);
   placeModel(MOD.ottoman, 1.2, 0, -1.2, -0.4, 0.8);
+  // the side table stands right beside the chair's arm, level with whoever is sitting there. (It used to be
+  // in the corner behind the chair's shoulder, out of reach: TJ, Dec 19)
+  const TB = { x: 2.36, z: -1.6, h: 0.655 };
   let steam = null;
   if (MOD.teacup) {
     // the cup and its saucer sit apart in the source file: stack them
     MOD.teacup.updateMatrixWorld(true);
     for (const o of [...MOD.teacup.children]) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); o.position.x -= c.x; o.position.z -= c.z; }
-    placeModel(MOD.teacup, 2.49, 0.762, -2.29, 2.2, 1);   // (front left of the lamp, well on the table)
-    steam = buildSteam(); steam.position.set(2.49, 0.83, -2.29); scene.add(steam);
+    placeModel(MOD.teacup, TB.x - 0.115, TB.h + 0.001, TB.z + 0.05, 2.2, 1);   // (on the chair's side of the lamp, where a hand falls)
+    steam = buildSteam(); steam.position.set(TB.x - 0.115, TB.h + 0.069, TB.z + 0.05); scene.add(steam);
   }
-  // (widened a little, so the lamp and a cup and saucer both sit well on its top)
-  if (placeModel(MOD.sidetable, 2.55, 0, -2.38, 0, 1)) MOD.sidetable.scale.set(1.45, 1, 1.45);
+  // (widened a little, so the lamp and a cup and saucer both sit well on its top, and cut down to just
+  // above the height of the chair's arm)
+  if (placeModel(MOD.sidetable, TB.x, 0, TB.z, 0, 1)) MOD.sidetable.scale.set(1.45, TB.h / 0.761, 1.45);
   if (placeModel(MOD.painting, 1.85, 1.78, -2.69, 0, 1.6, { cast: false })) {
     // its canvas gets its own material, so a different painting can hang here
     MOD.painting.traverse((o) => { if (o.isMesh && /canvas/.test(o.material.name)) { o.material = o.material.clone(); canvasMats.nook = o.material; o.material.userData.key = 'pastoral'; } });
   }
   let oilGlow = null, flameMats = [], shadeMat = null;
   if (MOD.oillamp) {
-    placeModel(MOD.oillamp, 2.6, 0.761, -2.46, 0.4, 0.9);
+    placeModel(MOD.oillamp, TB.x + 0.1, TB.h, TB.z - 0.05, 0.4, 0.9);
     MOD.oillamp.traverse((o) => { if (!o.isMesh) return; if (/flame/.test(o.material.name)) flameMats.push(o.material); if (/glass/.test(o.material.name)) o.visible = false; });
-    oilGlow = new THREE.PointLight('#ffae55', 0, 3.4, 2); oilGlow.position.set(2.58, 1.2, -2.38); scene.add(oilGlow);
+    oilGlow = new THREE.PointLight('#ffae55', 0, 3.4, 2); oilGlow.position.set(TB.x + 0.08, TB.h + 0.44, TB.z - 0.02); scene.add(oilGlow);
     // a pleated linen shade over the chimney
     shadeMat = std({ map: canvasTex(shadeTex(), { repeat: false }), roughness: 0.9, side: THREE.DoubleSide, emissive: '#ffb86b', emissiveIntensity: 0 });
     const shade = mesh(new THREE.CylinderGeometry(0.075, 0.165, 0.17, 40, 1, true), shadeMat, scene, { cast: true, recv: false });
-    shade.position.set(2.6, 0.761 + 0.72 * 0.62, -2.46);
+    shade.position.set(TB.x + 0.1, TB.h + 0.72 * 0.62, TB.z - 0.05);
     for (const [y, r] of [[0.085, 0.075], [-0.085, 0.165]]) { const rim = mesh(new THREE.TorusGeometry(r, 0.004, 6, 40).rotateX(Math.PI / 2), M.brass, scene, { cast: false }); rim.position.copy(shade.position).add(new THREE.Vector3(0, y, 0)); }
   }
   // the grandfather clock and the big plant in the back-left corner
@@ -595,6 +601,18 @@ async function build() {
   const starT = canvasTex(starChart());
   const PW = sets.plastered_wall;
   const wallMat = PW ? pbrMat(PW, 2.2, 2.2, { color: '#ecc995', normalScale: 0.6 }) : std({ map: tile(plasterT, 1.6, 1.6), roughness: 0.92 });
+  // the floor (Customize → Room → Floor): any of FLOORS, changed in place
+  let floorKey = 'herringbone';
+  async function setFloor(key) {
+    const F = FLOORS[key] ? key : 'herringbone', f = FLOORS[F];
+    if (F === floorKey) return;
+    floorKey = F;
+    const set = sets[f.set] || (sets[f.set] = await track(loadSet(f.set)));
+    if (floorKey !== F || !set) return;                       // (changed again while it loaded, or offline)
+    const next = pbrMat(set, f.size, f.size, { color: f.color, rot: !!f.rot, roughness: f.rough || 1 });
+    for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap']) if (floorMat[k]) floorMat[k].dispose();
+    floorMat.copy(next); floorMat.needsUpdate = true; next.dispose(); kick();
+  }
   const wallDay = wallMat.map, wallNight = tile(starT, 1.8, 1.8);
   const panelMat = sets.wooden_panels ? pbrMat(sets.wooden_panels, 1.2, 1.2, { color: '#d9b48f' }) : std({ map: canvasTex(panelTex(woodH)), roughness: 0.6 });
   if (!sets.wooden_panels) panelMat.map.repeat.set(1 / 1.2, 1 / 0.9);
@@ -629,7 +647,7 @@ async function build() {
   const books = buildBookcase(M, { cloth, leather });
   // ----- the desk under the window
   const desk = buildDesk(M, woodH, MOD);
-  const cart = buildCart(M);
+  const cart = buildCart(M, MOD, books);
   buildFireplace.M = M;
   const furniture = placeFurniture(MOD, M);
   // ----- the magic tome
@@ -667,7 +685,7 @@ async function build() {
   if (!HOST) window.__bays = () => BAYS.map((b) => [+(b.a1 - b.a0).toFixed(4), b.ys.length]);  // (the test page checks these against shelving.js)
   shell.cut.forEach((m) => CUT.push(m)); shell.plinth.forEach((m) => PLINTH.push(m));
   applyTierStations(shell);
-  cart.place();
+  cart.place(); cart.refill();
 
   // ----- light
   const hemi = new THREE.HemisphereLight('#ffe6c4', '#4a3020', 1);
@@ -787,7 +805,7 @@ async function build() {
   }
 
   await fontReady;
-  if (!books.painted) { books.paint(); books.showPage(books.page); }     // spine lettering needs the font (once it's in, if it wasn't at first)
+  if (!books.painted) { books.paint(); books.showPage(books.page); cart.refill(); }     // spine lettering needs the font (once it's in, if it wasn't at first)
   applyLook();
 
   // nothing in the room moves on its own except a few small things: freeze the rest,
@@ -795,23 +813,66 @@ async function build() {
   mergeStatics();
   scene.traverse((o) => { if (o.isMesh && !o.userData.dyn) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   renderer.shadowMap.needsUpdate = true;
-  return { books, desk, cart, tome, sky, beam, motes, applyLook, furniture, setWood, shell, K, rug, rugMaps, display: null, fam: null, portraits: null, MOD, WIN, M };
+  return { books, desk, cart, tome, sky, beam, motes, applyLook, furniture, setWood, setFloor, shell, K, rug, rugMaps, display: null, fam: null, portraits: null, MOD, WIN, M };
 }
 
 // ---------------------------------------------------------------- the room's big surfaces (Customize → Room)
 // walls, the rug, the armchair's velvet, the curtains, a throw on the ottoman. The defaults are the room
 // as it was: warm plaster, the claret damask rug and chair, green velvet curtains, no throw.
 const WALLS = {
+  // (c: the paint's true colour, laid over a plaster with no colour of its own, so the wall matches the
+  // swatch; after dark it deepens by itself)
+  green: { name: 'Library green', c: '#5b7560' },
+  sage: { name: 'Sage', c: '#a9b596' },
+  ivory: { name: 'Ivory', c: '#efe6d3' },
+  dove: { name: 'Dove grey', c: '#b9b6ae' },
+  blue: { name: 'Dusk blue', c: '#7f95a6' },
+  navy: { name: 'Ink blue', c: '#3f5070' },
+  teal: { name: 'Peacock', c: '#3c6a6c' },
+  plum: { name: 'Plum', c: '#6b4a5e' },
+  rose: { name: 'Old rose', c: '#c09a90' },
+  oxblood: { name: 'Oxblood', c: '#7c3a34' },
+  charcoal: { name: 'Charcoal', c: '#55524e' },
   plaster: { name: 'Warm plaster', day: '#ecc995', night: '#6e5944' },   // (after dark: lamplit umber, not green)
-  sage: { name: 'Sage', day: '#b9c7a3', night: '#55654d' },
-  green: { name: 'Library green', day: '#86a07e', night: '#40553d' },
-  oxblood: { name: 'Oxblood', day: '#bd7466', night: '#5a2a28' },
-  navy: { name: 'Ink blue', day: '#8c9ab8', night: '#2f3a56' },
   damask: { name: 'Damask paper', day: '#eed9b6', night: '#6d5e4b', paper: true },
 };
+const WALL_DEFAULT = 'green';
+// the floors: each a Poly Haven texture, size = metres across one repeat of it
+const FLOORS = {
+  herringbone: { name: 'Oak herringbone', set: 'herringbone_parquet', size: 1.5, color: '#f2dcc2' },
+  walnut: { name: 'Walnut herringbone', set: 'herringbone_parquet', size: 1.5, color: '#9c7a62' },
+  honey: { name: 'Honey oak strip', set: 'wooden_floor_01', size: 2.0, color: '#f4e4d0' },
+  brown: { name: 'Brown oak boards', set: 'wood_floor', size: 2.0, color: '#ffffff' },
+  chestnut: { name: 'Old chestnut boards', set: 'old_wooden_floor_03', size: 2.2, color: '#e8d4c4' },
+  dark: { name: 'Dark planks', set: 'dark_wooden_planks', size: 2.2, color: '#cbb8a4' },
+  chequer: { name: 'Chequered marble', set: 'floor_tiles_06', size: 2.0, color: '#ffffff' },
+  terracotta: { name: 'Terracotta tile', set: 'patterned_terracotta_tiling', size: 1.6, color: '#ffffff' },
+  slate: { name: 'Slate', set: 'slate_floor_03', size: 1.8, color: '#d8d2ca' },
+};
+// the plaster with its own tan taken out: its light and shade only, so a paint colour lands true
+let plainMap = null;
+function plainPlaster(base) {
+  if (plainMap || !base || !base.image) return plainMap;
+  const img = base.image, S = Math.min(1024, img.width || 1024), [c, x] = mkCanvas(S, S);
+  x.drawImage(img, 0, 0, S, S);
+  const d = x.getImageData(0, 0, S, S), p = d.data; let sum = 0;
+  for (let i = 0; i < p.length; i += 4) { p[i] = p[i + 1] = p[i + 2] = 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]; sum += p[i]; }
+  const k = 232 / (sum / (S * S));
+  for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.min(255, p[i] * k);
+  x.putImageData(d, 0, 0);
+  plainMap = canvasTex(c); plainMap.repeat.copy(base.repeat); plainMap.offset.copy(base.offset);
+  return plainMap;
+}
 let damaskMap = null;
 function wallLook(base) {
-  const W = WALLS[lib.theme.walls] || WALLS.plaster;
+  const own = lib.theme.walls === 'custom' && /^#[0-9a-f]{6}$/i.test(lib.theme.wallColor || '') ? { c: lib.theme.wallColor } : null;   // (mixed yourself)
+  const W = own || WALLS[lib.theme.walls] || WALLS[WALL_DEFAULT];
+  if (W.c) {
+    // the room's warm light and film-like contrast deepen a colour, so it goes on a little lighter and softer
+    const c = new THREE.Color(W.c), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    c.lerp(new THREE.Color(l, l, l), 0.14).multiplyScalar(1.35);
+    return { map: plainPlaster(base), day: c, night: c.clone().multiplyScalar(0.42) };
+  }
   if (!W.paper) return W;
   if (!damaskMap && base && base.image) {
     // the plaster's own texture with a two-tone damask printed over it
@@ -895,13 +956,14 @@ function throwTex(kind) {
   }
   const t = canvasTex(c); t.repeat.set(2, 2); return t;
 }
-const looksSig = () => JSON.stringify([lib.theme.walls, lib.theme.rug, lib.theme.chair, lib.theme.curtains, lib.theme.throw, seasonNow().season]);
+const looksSig = () => JSON.stringify([lib.theme.walls, lib.theme.wallColor, lib.theme.floor, lib.theme.rug, lib.theme.chair, lib.theme.curtains, lib.theme.throw, seasonNow().season]);
 let lastLooks = '', lastSeason = '';
 let chairMap0 = null, rugMap0 = null;
 function applySurfaces() {
   if (!world) return;
   const th = lib.theme, F = world.furniture;
   world.applyLook();
+  world.setFloor(th.floor);
   // the rug
   const rugDef = RUGS[th.rug] || RUGS.claret;
   if (!rugMap0) rugMap0 = world.rugMaps.damask;
@@ -1848,6 +1910,7 @@ function buildBookcase(M, { cloth, leather }) {
   }
 
   let mat = null;
+  api.paintSet = paintSet;
   function paint() { api.mat = mat = paintSet(bookMeshes); api.painted = fontReady(); }
   Object.assign(api, { meshes: bookMeshes, meshes0: bookMeshes, paint, hidden, count: list.length, order: null, page: 0, pages: 1 + BAYS.length, all, far,
     byId: new Map(bookMeshes.map((m) => [m.userData.book.id, m])) });
@@ -1917,43 +1980,49 @@ function buildBookcase(M, { cloth, leather }) {
 // A wooden library cart carrying the books you mean to read: upright on its two shelves, spines out,
 // the ones marked Up next first. In the cottage it stands against the right-hand wall between the
 // tome and the reading chair; in the bigger rooms, by the doors. Tap it for the list.
-function buildCart(M) {
-  const g = new THREE.Group(); scene.add(g);
-  const place = () => { if (dims.zF > 4) g.position.set(2.45, 0, dims.zF - 1.35); else g.position.set(2.55, 0, -0.95); g.rotation.y = -Math.PI / 2; };   // (its long side faces into the room)
+function buildCart(M, MOD, shelfBooks) {
+  const g = new THREE.Group(); g.userData.dyn = true; scene.add(g);
+  const place = () => { if (dims.zF > 4) g.position.set(2.45, 0, dims.zF - 1.35); else g.position.set(2.6, 0, -0.74); g.rotation.y = -Math.PI / 2; };   // (its long side faces into the room)
   place();
-  const L = 0.92, Dp = 0.36, wood = M.caseSide, dark = M.caseDark;
-  const SH = [0.56, 0.2];                                                  // the two shelves (tops), top first
-  // the frame: corner posts, the shelves, low rails, a push bar, and four castors
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.035, 0.86, 0.035, wood, sx * (L / 2 - 0.02), 0.1 + 0.43, sz * (Dp / 2 - 0.02), g);
-  for (const y of SH) { box(L, 0.025, Dp, dark, 0, y - 0.0125, 0, g); box(L, 0.05, 0.015, wood, 0, y + 0.03, Dp / 2 - 0.008, g); }
-  box(0.015, 0.05, Dp, wood, -L / 2 + 0.008, 0.9, 0, g); box(0.015, 0.05, Dp, wood, L / 2 - 0.008, 0.9, 0, g);
-  const bar = mesh(new THREE.CylinderGeometry(0.014, 0.014, Dp + 0.08, 10).rotateX(Math.PI / 2), M.brass, g, { cast: false }); bar.position.set(L / 2 + 0.05, 0.98, 0);
-  for (const sx of [-1, 1]) box(0.08, 0.02, 0.02, M.brass, sx * 0 + L / 2 + 0.02, 0.98, sx * (Dp / 2 + 0.02), g);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 14).rotateX(Math.PI / 2), dark, g); w.position.set(sx * (L / 2 - 0.06), 0.045, sz * (Dp / 2 - 0.03)); }
+  // the trolley itself: turned walnut with brass rails and castors, modelled in Blender (tools/cart.py)
+  const L = 0.86, Dp = 0.36, SH = [0.5605, 0.2005];                        // the two shelves (tops), top first
+  if (MOD.cart) { MOD.cart.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.userData.model = true; if (/walnut/.test(o.material.name)) { o.material.color.set('#c9a284'); o.material.roughness = 0.5; o.material.envMapIntensity = 0.7; } }); g.add(MOD.cart); }
+  else for (const y of SH) box(L, 0.025, Dp, M.caseDark, 0, y - 0.0125, 0, g);
+  // a little brass plate on the front edge of the top shelf
+  const pl = mesh(new THREE.PlaneGeometry(0.15, 0.0225), std({ map: canvasTex(plateTex('To be read', 640, 96), { repeat: false }), roughness: 0.35, metalness: 0.6 }), g, { cast: false });
+  pl.position.set(0, SH[0] - 0.034, Dp / 2 - 0.0235);
   // an invisible tap target over the whole cart
   const hit = new THREE.Mesh(new THREE.BoxGeometry(L + 0.2, 1.05, Dp + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.set(0, 0.52, 0); hit.userData.cart = true; g.add(hit);
   const books = new THREE.Group(); books.userData.dyn = true; g.add(books);
-  let tex = null, mat = null;
+  let mat = null;
+  // the books are bound like the ones on the shelves: cloth or leather, title and author in gilt
   function refill() {
-    for (const o of [...books.children]) { books.remove(o); o.geometry.dispose(); }
+    for (const o of [...books.children]) { books.remove(o); o.traverse((m) => { if (m.isMesh && m.userData.book) m.geometry.dispose(); }); }
+    if (mat) { if (mat.map) mat.map.dispose(); if (mat.roughnessMap) mat.roughnessMap.dispose(); mat.dispose(); mat = null; }
     const want = wantOrder(lib.books.filter((b) => b.status === 'want'));
     g.visible = want.length > 0;
-    if (!want.length) return;
-    if (!tex) { tex = canvasTex(spineTex({ mkCanvas, rng }), { repeat: false }); mat = std({ map: tex, roughness: 0.78 }); }
-    const SH2 = window.TomesteadShelving, list = [];
-    let row = 0, x = -L / 2 + 0.04;
+    if (!want.length || !shelfBooks.paintSet) return;       // (the first bookcase is shelved first: it has the bindery)
+    const SH2 = window.TomesteadShelving, list = [], x0 = -L / 2 + 0.05, x1 = L / 2 - 0.05;
+    let row = 0, x = x0;
     for (const b of want) {
-      const h0 = hash(b.id + '|' + b.title), t = SH2 ? SH2.thick(b) : 0.03, h = Math.min(0.32, (176 + (h0 % 66)) * 0.00118 * 1.2), d = (0.15 + (h0 % 5) * 0.011) * 1.1;
-      if (x + t > L / 2 - 0.04) { row++; x = -L / 2 + 0.04; if (row >= SH.length) break; }
-      list.push({ b, t, h, d, x: x + t / 2, y: SH[row] + h / 2 }); x += t + 0.003;
+      const h0 = hash(b.id + '|' + b.title), t = SH2 ? SH2.thick(b) : 0.03, h = Math.min(0.265, (176 + (h0 % 66)) * 0.00118 * 1.05), d = (0.15 + (h0 % 5) * 0.011) * 1.1;
+      if (x + t > x1) { row++; x = x0; if (row >= SH.length) break; }
+      list.push({ b, t, h, d, row, x, variant: h0 % 4 }); x += t + 0.0015;
     }
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length);
-    const m4 = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion();
-    // spines toward the room (the cart's +z side)
-    list.forEach((it, i) => { im.setMatrixAt(i, m4.compose(new THREE.Vector3(it.x, it.y, Dp / 2 - 0.02 - it.d / 2), q, new THREE.Vector3(it.t, it.h, it.d))); im.setColorAt(i, col.set(colorOf(it.b)[0])); });
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.userData.cart = true; books.add(im);
+    const meshes = list.map((it, i) => {
+      const m = mesh(new THREE.BoxGeometry(it.t, it.h, it.d), undefined, books);
+      const last = !list[i + 1] || list[i + 1].row !== it.row, room = x1 - it.x - it.t;
+      // the last in a row that isn't full leans back on its neighbours, as books on a trolley do
+      const a = last && i && list[i - 1].row === it.row && room > 0.09 ? 0.16 : 0;
+      const ox = it.x + it.t / 2 + (a ? (Math.sin(a) * it.h) / 2 + (Math.cos(a) - 1) * it.t / 2 : 0);
+      m.position.set(ox, SH[it.row] + (Math.cos(a) * it.h + Math.sin(a) * it.t) / 2, Dp / 2 - 0.03 - it.d / 2 - (hash(it.b.id) % 4) * 0.003);
+      m.rotation.z = a;
+      m.userData = { book: it.b, it, dyn: true };
+      return m;
+    });
+    mat = shelfBooks.paintSet(meshes);
+    for (const m of meshes) m.userData = { cart: true, dyn: true, book: null };
     renderer.shadowMap.needsUpdate = true;
   }
   refill();
@@ -2904,7 +2973,16 @@ const STATIONS = {
   tome: { p: [0.6, 1.6, 0.95], t: [2.25, 1.08, 0.1], w: 1.3, h: 1.4, max: 2.4 },
   // the reader's sky over the tome, face on
   sky: { p: [1.2, 1.72, 0.1], t: [2.98, 1.75, 0.1], w: 1.1, h: 1.36, max: 2.4 },
-  nook: { p: [2.8, 1.34, -1.25], t: [2.5, 0.95, -2.35], w: 0.8, h: 0.8, max: 1.6 },
+  nook: { p: [0.55, 1.45, -0.1], t: [2.05, 0.72, -1.8], w: 1.5, h: 1.2, max: 2.7 },
+  // Customize (app.js CZ_VIEW): each thing being changed, framed so you can see it change
+  czwalls: { p: [-0.6, 1.6, 2.6], t: [1.2, 1.45, -1.6], w: 3.6, h: 2.4, max: 5.2 },
+  czfloor: { p: [0.2, 2.1, 2.5], t: [0.1, 0, 0.0], w: 3.4, h: 2.0, max: 4.0 },
+  czrug: { p: [0, 2.3, 2.2], t: [0, 0, -0.3], w: 3.0, h: 1.9, max: 4.0 },
+  czchair: { p: [0.35, 1.45, 0.15], t: [1.85, 0.6, -1.9], w: 1.5, h: 1.25, max: 2.8 },
+  czcurtains: { p: [0.2, 1.6, -0.1], t: [-2.95, 1.6, -0.6], w: 2.5, h: 2.1, max: 4.0 },
+  czmantel: { p: [-0.6, 1.72, 1.68], t: [-2.98, 1.7, 1.68], w: 1.75, h: 1.3, max: 3.4 },
+  cznook: { p: [1.75, 1.7, -0.6], t: [1.85, 1.76, -2.69], w: 1.35, h: 1.0, max: 2.7 },
+  czdoor: { p: [-1.3, 1.65, 1.4], t: [-1.55, 1.7, 3.6], w: 1.5, h: 1.1, max: 3.2 },
   // the morning paper on the armchair (the daily question), seen from in front of the chair
   paper: { p: [1.3, 1.22, -1.18], t: [1.72, 0.34, -1.98], w: 0.52, h: 0.48, max: 1.5 },
   // (the cat on the hearth, for when it arrives)
@@ -2966,8 +3044,12 @@ async function familyPaintingImage() {
   const fam = HOST && HOST.family ? HOST.family() : null;
   let url = null;
   if (HOST && HOST.familyPainting && lib.theme && lib.theme.paintings) {
-    const k = [lib.theme.paintings.mantel, lib.theme.paintings.nook].find((v) => String(v || '').startsWith('fam:'));
-    if (k) url = HOST.familyPainting(k.slice(4));
+    // the parlour's own pick (Customize → Paintings → Family parlour) comes first
+    const own = lib.theme.paintings.parlour;
+    if (own === 'mine' && HOST.paintingPhoto) url = await HOST.paintingPhoto('parlour').catch(() => null);
+    else if (PAINTINGS.includes(own)) url = asset(`tex/paintings/${own}.webp`);
+    const k = [own, lib.theme.paintings.mantel, lib.theme.paintings.nook].find((v) => String(v || '').startsWith('fam:'));
+    if (!url && k) url = HOST.familyPainting(k.slice(4));
   }
   if (!url && fam && fam.paintings && fam.paintings.length) url = fam.paintings[0];
   if (!url) url = asset('tex/paintings/pastoral.webp');
@@ -4722,19 +4804,22 @@ function buildDisplayNow() {
 // the portrait gallery of your top authors (fetched by the app: authors.js), rebuilt when the list
 // changes or the room changes size
 let portraitTok = 0, lastAuthors = '';
-const authorsSource = (n) => (HOST && HOST.authors ? HOST.authors(n) : window.TomesteadAuthors ? window.TomesteadAuthors.gallery(lib.books, n) : Promise.resolve([]));
-const authorsSig = () => (window.TomesteadAuthors ? window.TomesteadAuthors.top(lib.books, 6).map((a) => a.name + a.count + a.avg).join('|') : '') + world.shell.tier + shown('authors');
+const authorsSource = (n) => (HOST && HOST.authors ? HOST.authors(n) : window.TomesteadAuthors ? window.TomesteadAuthors.gallery(lib.books, n, lib.theme.authorWall) : Promise.resolve([]));
+const authorsSig = () => (window.TomesteadAuthors ? window.TomesteadAuthors.top(lib.books, 6).map((a) => a.name + a.count + a.avg).join('|') : '') + JSON.stringify([lib.theme.authorWall || 0, lib.theme.authorPhoto || 0]) + world.shell.tier + shown('authors');
+// (the frames hang on the wall that lifts away in the dollhouse, so they lift away with it)
+function dropPortraits() { if (!world.portraits) return; const i = CUT.indexOf(world.portraits.group); if (i >= 0) CUT.splice(i, 1); world.portraits.dispose(); world.portraits = null; }
 function buildPortraitsNow() {
   const tok = ++portraitTok;
   lastAuthors = authorsSig();
-  if (!shown('authors')) { if (world.portraits) { world.portraits.dispose(); world.portraits = null; } delete STATIONS.authors; return (world.portraitsReady = Promise.resolve()); }
+  if (!shown('authors')) { dropPortraits(); delete STATIONS.authors; return (world.portraitsReady = Promise.resolve()); }
   return (world.portraitsReady = authorsSource(world.shell.tier === 'study' ? 4 : 6).then((list) => {
     if (tok !== portraitTok || !world) return;
-    if (world.portraits) { world.portraits.dispose(); world.portraits = null; }
+    dropPortraits();
     delete STATIONS.authors;
     if (!list || !list.length) return;
     world.portraits = buildPortraits(world.K, world.shell.tier, list);
     world.portraits.setLight(mode === 'night');
+    CUT.push(world.portraits.group); showCut(world.portraits.group, where === 'family' || !isOut);
     STATIONS.authors = world.portraits.station;
     renderer.shadowMap.needsUpdate = true; kick();
   }).catch(() => {}));
@@ -4925,7 +5010,7 @@ function sampleFamily() {
 }
 function ensureFamily() {
   const d = familyData();
-  const sig = JSON.stringify([d.shelves.map((m) => [m.uid, m.sig, m.name, m.books.length]), famPage, HOST && HOST.paintSig ? HOST.paintSig() : '', lib.books.length]);
+  const sig = JSON.stringify([d.shelves.map((m) => [m.uid, m.sig, m.name, m.books.length]), famPage, paintSig(), lib.books.length]);
   if (world.fam && sig === famSig) return world.fam;
   if (world.fam) { world.fam.dispose(); world.fam = null; }
   famSig = sig;
@@ -5367,7 +5452,8 @@ let refreshAfterIntro = false;
 function refresh() {
   if (!HOST || !world) return;
   // the library changed during the opening glide (a sync arriving): re-shelve once the camera has landed
-  if (tween && tween.intro) { refreshAfterIntro = true; return; }
+  // (not while customizing: a pick has to show at once)
+  if (tween && tween.intro && !customizing) { refreshAfterIntro = true; return; }
   syncMail();
   lib = fromHost();
   const sig = libSig();
@@ -5450,6 +5536,7 @@ function setActive(on) {
 (async () => {
   resize();
   world = await build();
+  shadowsSeeCut();     // (from the start, not only once you've been out to the dollhouse: the corner seals in shell.js are on that layer)
   lastSig = libSig(); world.sky.setBooks(lib.books);
   lastPaint = paintSig(); hangPaintings();
   lastCups = cupSig(); world.furniture.hearth.setTrophies(lib.trophies);
@@ -5539,7 +5626,7 @@ function setActive(on) {
     veil.classList.add('gone');
     setTimeout(() => veil.remove(), 1400);
     if (camQ && camQ.length === 6) { station = 'free'; }
-    else if (intro) { go('room', INTRO_SECS); if (tween) { tween.intro = true; tween.ease = easeSoft; } }
+    else if (intro && !customizing) { go('room', INTRO_SECS); if (tween) { tween.intro = true; tween.ease = easeSoft; } }
     else if (!start && !customizing) go(home(), 2.6);
     else if (famStation(start)) { crossTo(start, false); }
     else { station = start; pressStation(start); if (start === 'house') setFov(fovFor('house')); shelfTools(); }

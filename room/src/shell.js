@@ -505,6 +505,22 @@ export function buildShell(K, tier) {
     }
   }
 
+  // ---------------------------------------------------------------- keeping the sun out of the corners
+  // The walls throw their shadow from their inner faces, so along every edge where a lit wall met the
+  // ceiling or the next wall the shadow started a hair too late and a bright orange seam of sun showed
+  // (TJ, Dec 19). These sheets stand inside the thickness of the window wall, the front wall and the
+  // ceiling and run past the corners. No camera draws them (layer 2 is for shadows only).
+  {
+    const sm = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const seal = (g) => { const m = mesh(g, sm, false, { cast: true, recv: false }); m.layers.set(2); m.userData.seal = true; return m; };
+    const s = new THREE.Shape(); rect(s, ZB - 0.2, -0.1, zF + 0.2, H + 0.06);
+    s.holes = [rect(new THREE.Path(), WIN.z0, WIN.y0, WIN.z1, WIN.y1), ...UPWIN.map((w) => arch(new THREE.Path(), w.z, w.y0, w.w, w.h))];
+    seal(new THREE.ShapeGeometry(s, 40).rotateY(-Math.PI / 2).translate(-X - 0.05, 0, 0));
+    const f = gable(X + 0.2); if (FRONTWIN) f.holes = [arch(new THREE.Path(), 0, FRONTWIN.y0, FRONTWIN.w, FRONTWIN.h)];
+    seal(new THREE.ShapeGeometry(f, 40).translate(0, 0, zF + 0.05));
+    if (!DIM.vault) seal(new THREE.PlaneGeometry(X * 2 + 0.4, len + 0.4).rotateX(-Math.PI / 2).translate(0, H + 0.05, midZ));
+  }
+
   // ---------------------------------------------------------------- fused, then handed back
   K.mergeGroup(G, cut);
   for (const sub of cutaways) K.mergeGroup(sub, []);

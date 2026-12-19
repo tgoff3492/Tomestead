@@ -21,6 +21,7 @@ Models were shrunk for phones with gltf-transform (textures resized and converte
 | plant.glb | Potted Plant 02 |
 | painting.glb | Fancy Picture Frame 01 |
 | grandfather.glb | Vintage Grandfather Clock 01 |
+| cart.glb | Tomestead's own (modelled in Blender by `tools/cart.py`), with Poly Haven's Walnut Veneer |
 
 ### Shelf trinkets (`models/trinkets/`, picked in Customize → Trinkets)
 Each is also rendered to a cut-out picture with its shadow for the Classic bookcase (`../tex/trinkets/`).
@@ -95,3 +96,6 @@ are made in code for Tomestead (room/src/keeps.js).
 
 ## Knight armour pack
 `models/armour.glb` (a suit of plate), `models/banner.glb` (a lion banner) and the pieces in `models/later/` (a black knight's suit, a headless suit, a great helm, gauntlets, a shield, a cross banner, a dagger, a spur) come from the knight armour pack TJ supplied on 10 Dec 2026 (shrunk with gltf-transform: meshopt, WebP textures at 1024 px). Confirm the pack's licence covers use in the app before release.
+
+### Floors (Customize → Room → Floor)
+Herringbone Parquet, Dark Wooden Planks, Slate Floor 03, Wooden Floor 01, Wood Floor, Old Wooden Floor 03, Floor Tiles 06 and Patterned Terracotta Tiling, all from Poly Haven. `tex/floors/` holds the small swatches.

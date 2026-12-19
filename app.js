@@ -1275,7 +1275,8 @@
   let czTab = 'room';
   // Customize's swatches for the room's big surfaces and the rest (the room draws them: room/src/main.js)
   const LOOKS = {
-    walls: { plaster: { name: 'Warm plaster', sw: 'linear-gradient(135deg,#ecc995,#d9b07a)' }, sage: { name: 'Sage', sw: '#b9c7a3' }, green: { name: 'Library green', sw: '#6f8a68' }, oxblood: { name: 'Oxblood', sw: '#9c5448' }, navy: { name: 'Ink blue', sw: '#6f7e9c' }, damask: { name: 'Damask paper', sw: 'radial-gradient(circle at 50% 40%,#c9a77a 18%,transparent 19%),#eed9b6' } },
+    walls: { green: { name: 'Library green', sw: '#5b7560' }, sage: { name: 'Sage', sw: '#a9b596' }, ivory: { name: 'Ivory', sw: '#efe6d3' }, dove: { name: 'Dove grey', sw: '#b9b6ae' }, blue: { name: 'Dusk blue', sw: '#7f95a6' }, navy: { name: 'Ink blue', sw: '#3f5070' }, teal: { name: 'Peacock', sw: '#3c6a6c' }, plum: { name: 'Plum', sw: '#6b4a5e' }, rose: { name: 'Old rose', sw: '#c09a90' }, oxblood: { name: 'Oxblood', sw: '#7c3a34' }, charcoal: { name: 'Charcoal', sw: '#55524e' }, plaster: { name: 'Warm plaster', sw: 'linear-gradient(135deg,#ecc995,#d9b07a)' }, damask: { name: 'Damask paper', sw: 'radial-gradient(circle at 50% 40%,#c9a77a 18%,transparent 19%),#eed9b6' } },
+    floor: Object.fromEntries([['herringbone', 'Oak herringbone'], ['walnut', 'Walnut herringbone'], ['honey', 'Honey oak strip'], ['brown', 'Brown oak boards'], ['chestnut', 'Old chestnut boards'], ['dark', 'Dark planks'], ['chequer', 'Chequered marble'], ['terracotta', 'Terracotta tile'], ['slate', 'Slate']].map(([k, name]) => [k, { name, sw: `url(room/tex/floors/${k}.webp) center/cover` }])),
     rug: { claret: { name: 'Claret damask', sw: 'radial-gradient(circle,#2a3a6a 22%,#7b1e2b 23%)' }, navy: { name: 'Midnight', sw: 'radial-gradient(circle,#8a1f2b 22%,#1f2f5a 23%)' }, forest: { name: 'Forest', sw: 'radial-gradient(circle,#c9a04a 22%,#2f5a3a 23%)' }, gold: { name: 'Saffron', sw: 'radial-gradient(circle,#1f2f5a 22%,#c9963a 23%)' }, dove: { name: 'Dove grey', sw: 'radial-gradient(circle,#8a1f2b 22%,#b7aea2 23%)' } },
     chair: { claret: { name: 'Claret velvet', sw: '#7b1e2b' }, forest: { name: 'Forest velvet', sw: '#2f5a3a' }, navy: { name: 'Ink velvet', sw: '#26365e' }, mustard: { name: 'Mustard', sw: '#c9962e' }, blush: { name: 'Blush', sw: '#d9a2a6' }, charcoal: { name: 'Charcoal wool', sw: '#4a4644' } },
     curtains: { green: { name: 'Green velvet', sw: '#2f4a33' }, claret: { name: 'Claret velvet', sw: '#5a1622' }, navy: { name: 'Ink velvet', sw: '#1f2a4a' }, mustard: { name: 'Mustard', sw: '#8a6a22' }, linen: { name: 'Linen', sw: '#cfc2a8' } },
@@ -1287,7 +1288,7 @@
     'er-charm': { none: { name: 'None', short: 'None' }, moon: { name: 'Crescent moon', short: '☾' }, star: { name: 'Star', short: '★' }, book: { name: 'Tiny book', short: '📖' }, heart: { name: 'Heart', short: '♥' }, bow: { name: 'Bow', short: '🎀' } },
     seasons: { auto: { name: 'Follow the seasons', short: '❄ 🎄 ✨' }, off: { name: 'The same all year', short: 'Off' } },
   };
-  const LOOK_DEFAULT = { walls: 'plaster', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', 'er-show': 'auto', 'er-case': 'clear', 'er-stickers': 'stars', 'er-charm': 'moon', seasons: 'auto' };
+  const LOOK_DEFAULT = { walls: 'green', floor: 'herringbone', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', 'er-show': 'auto', 'er-case': 'clear', 'er-stickers': 'stars', 'er-charm': 'moon', seasons: 'auto' };
   function lookNow(key) {
     const t = prefs.theme;
     if (key.startsWith('er-')) { const e = t.ereader || {}; return e[key.slice(3)] || LOOK_DEFAULT[key]; }
@@ -1298,7 +1299,11 @@
     else setTheme({ [key]: v });
   }
   const LOOK_DEFAULT_ER = () => ({ show: 'auto', case: 'clear', stickers: 'stars', charm: 'moon' });
-  const CZ_VIEW = { room: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room'), paint: () => (paintFor === 'nook' ? 'nook' : paintFor === 'door' ? 'frontdoor' : 'hearth'), case: () => 'case', trinkets: () => 'case', desk: () => 'desk', light: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room') };
+  // the Room tab shows one thing at a time (walls, floor, rug…), and the camera turns to it
+  let roomFor = 'walls';
+  const ROOM_VIEW = { walls: 'czwalls', floor: 'czfloor', rug: 'czrug', chair: 'czchair', curtains: 'czcurtains', throw: 'czchair' };
+  const PAINT_VIEW = { mantel: 'czmantel', nook: 'cznook', door: 'czdoor', parlour: 'family', authors: 'authors' };
+  const CZ_VIEW = { room: () => ROOM_VIEW[roomFor] || (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room'), paint: () => PAINT_VIEW[paintFor] || 'czmantel', case: () => 'case', trinkets: () => 'case', desk: () => 'desk', light: () => (window.TomesteadRoom && window.TomesteadRoom.home ? window.TomesteadRoom.home() : 'room') };
   function czShow() { if (window.TomesteadRoom && document.documentElement.classList.contains('cz-on')) window.TomesteadRoom.show(CZ_VIEW[czTab]()); }
   function czLayout() {
     // the panel covers the right side (wide screens) or the bottom (phones); the room frames itself in the rest
@@ -1357,7 +1362,7 @@
       }
     }
     const nw = t.nightWall === 'stars' ? 'stars' : 'green';
-    $('#czNightWall').innerHTML = [['green', 'Library green', '#3b4a36', '#55684f'], ['stars', 'Star chart', '#0f1a2b', '#27375a']].map(([k, name, a, b]) => `
+    $('#czNightWall').innerHTML = [['green', 'The same walls', '#3b4a36', '#55684f'], ['stars', 'Star chart', '#0f1a2b', '#27375a']].map(([k, name, a, b]) => `
       <button type="button" class="tile" role="radio" aria-checked="${nw === k}" data-nightwall="${k}">
         <span class="tile-art" style="background: radial-gradient(circle at 50% 40%, ${b}, ${a}); ${k === 'stars' ? 'background-image: radial-gradient(1px 1px at 20% 30%, #efe3c0, transparent), radial-gradient(1px 1px at 70% 60%, #efe3c0, transparent), radial-gradient(1.2px 1.2px at 45% 75%, #efe3c0, transparent), radial-gradient(circle at 50% 40%, ' + b + ', ' + a + ');' : ''}"></span>
         <span class="tile-label">${name}</span><span class="check" aria-hidden="true">✓</span>
@@ -1382,11 +1387,28 @@
         <span class="tile-label">${v.name}</span><span class="check" aria-hidden="true">✓</span>
       </button>`).join('');
 
-    // the two paintings in the 3D room
+    // the Room tab: one thing at a time
+    document.querySelectorAll('#czRoomFor [data-roomfor]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.roomfor === roomFor)));
+    document.querySelectorAll('#customizePage [data-rf]').forEach(s => { s.hidden = s.dataset.rf !== roomFor; });
+    const own = t.walls === 'custom' && /^#[0-9a-f]{6}$/i.test(t.wallColor || '');
+    $('#czWallMix').classList.toggle('on', own);
+    if (document.activeElement !== $('#czWallColor')) $('#czWallColor').value = own ? t.wallColor : '#5b7560';
+
+    // the paintings in the 3D room: only the frames this room has
+    const tierP = Grow ? Grow.tierOf(prefs.earned || {}, t.roomSize || 'auto', books) : 'study', hasE = (k) => !Grow || Grow.has(prefs.earned || {}, k);
+    const frames = { mantel: true, nook: true, door: tierP === 'study', parlour: !!(Sync.isFamily && Sync.isFamily()), authors: true };
+    if (!frames[paintFor]) paintFor = 'mantel';
+    document.querySelectorAll('#czPaintFor [data-paintfor]').forEach(b => { b.hidden = !frames[b.dataset.paintfor]; });
+    const WAIT = { mantel: ['mantel', 5, 'This painting'], nook: ['nook', 15, 'This painting'], authors: ['authors', 10, 'The author wall'] }[paintFor];
+    const waiting = WAIT && !hasE(WAIT[0]);
+    $('#czPaintHint').hidden = !waiting;
+    if (waiting) $('#czPaintHint').textContent = `${WAIT[2]} arrives when you’ve finished ${WAIT[1]} books. What you pick now will be up when it does.`;
+    renderAuthorWall(tierP);
     const pNow = paintingFor(paintFor), pMine = pNow === 'mine';
     const fam = Sync.familyPaintings ? Sync.familyPaintings() : [], famOn = Sync.isFamily && Sync.isFamily();
     document.querySelectorAll('#czPaintFor [data-paintfor]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.paintfor === paintFor)));
-    $('#czPaint').setAttribute('aria-label', `Painting ${paintFor === 'mantel' ? 'over the fireplace' : paintFor === 'door' ? 'by the front door' : 'in the reading corner'}`);
+    $('#czPaint').setAttribute('aria-label', `Painting ${paintWhere()}`);
+    $('#czPaint').hidden = paintFor === 'authors';
     $('#czPaint').innerHTML = PAINTINGS.map(([k, name]) => `
       <button type="button" class="tile" role="radio" aria-checked="${!pMine && pNow === k}" data-paint="${k}">
         <span class="tile-art paint-art"><img src="room/tex/paintings/thumbs/${k}.webp" alt="" loading="lazy"></span>
@@ -1502,19 +1524,20 @@
   // ---------- paintings in the 3D room (room/tex/paintings/; the room draws them) ----------
   const PAINTINGS = [['golden_hills', 'Golden hills'], ['mountain_path', 'Mountain path'], ['misty_pines', 'Misty pines'], ['winter_wood', 'Winter wood'],
     ['lake_dawn', 'Lake at dawn'], ['evening_water', 'Evening water'], ['forest_cliffs', 'Forest cliffs'], ['pastoral', 'Pastoral (oil)']];
-  const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines' };
+  const PAINT_DEFAULT = { mantel: 'golden_hills', nook: 'pastoral', door: 'misty_pines', parlour: 'pastoral' };
+  const paintWhere = () => ({ mantel: 'over the fireplace', door: 'by the front door', parlour: 'in the family parlour' })[paintFor] || 'in the reading corner';
   let paintFor = 'mantel';
   const famHas = (id) => typeof id === 'string' && id.startsWith('fam:') && Sync.familyPaintings && Sync.familyPaintings().some(f => 'fam:' + f.id === id);
-  const paintingFor = (slot) => { const p = prefs.theme.paintings || {}; return p[slot] === 'mine' || famHas(p[slot]) || PAINTINGS.some(([k]) => k === p[slot]) ? p[slot] : PAINT_DEFAULT[slot]; };
+  const paintingFor = (slot) => { const p = prefs.theme.paintings || {}; return p[slot] === 'mine' || famHas(p[slot]) || PAINTINGS.some(([k]) => k === p[slot]) ? p[slot] : PAINT_DEFAULT[slot] || ''; };
   function setPainting(slot, id) {
     const p = { ...(prefs.theme.paintings || {}), [slot]: id };
     if (id === 'mine') p[slot + 'At'] = Date.now(); else delete p[slot + 'At'];
     setTheme({ paintings: p });
   }
   // a picture cropped to the frame's shape (1024 × 760), as a JPEG
-  async function frameCrop(file) {
+  async function frameCrop(file, W = 1024, H = 760) {
     const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
-    const W = 1024, H = 760, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
     const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
     c.getContext('2d').drawImage(img, (W - img.naturalWidth * s) / 2, (H - img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s);
     URL.revokeObjectURL(img.src);
@@ -1539,7 +1562,7 @@
       const id = await Sync.addFamilyPainting(name, famBlob);
       $('#famDialog').close();
       setPainting(paintFor, 'fam:' + id);
-      toast(`“${name}” is hanging ${paintFor === 'mantel' ? 'over the fireplace' : paintFor === 'door' ? 'by the front door' : 'in the reading corner'}. Your family can pick it in Customize → Paintings.`);
+      toast(`“${name}” is hanging ${paintWhere()}. Your family can pick it in Customize → Paintings.`);
     } catch (err) {
       $('#famError').textContent = navigator.onLine === false ? 'You’re offline. Connect and try again.' : 'Couldn’t share it just now. Try again in a moment.';
       $('#famError').hidden = false;
@@ -1560,8 +1583,57 @@
       const blob = await frameCrop(file);
       await Covers.putUpload('painting-' + paintFor, blob);
       setPainting(paintFor, 'mine');
-      toast(`Your picture is hanging ${paintFor === 'mantel' ? 'over the fireplace' : paintFor === 'door' ? 'by the front door' : 'in the reading corner'}. It stays on this device.`);
+      toast(`Your picture is hanging ${paintWhere()}. It stays on this device.`);
     } catch { toast('Couldn’t use that picture. Try a JPEG or PNG photo.'); }
+  }
+
+  // ---------- the author wall: who hangs in which frame, and which picture of them ----------
+  // theme.authorWall: a name per frame ('' = automatic); theme.authorPhoto: author → 'initials' | 'mine:<when>'
+  let frameFor = 0;
+  const Au = window.TomesteadAuthors;
+  const portraitKey = (name) => 'portrait-' + Au.fold(name).replace(/ /g, '-');
+  function renderAuthorWall(tier) {
+    const box = $('#czAuthors'); box.hidden = paintFor !== 'authors' || !Au; if (box.hidden) return;
+    const t = prefs.theme, n = tier === 'study' ? 4 : 6, all = Au.top(books, 60), picks = t.authorWall || [], up = Au.arranged(books, n, picks);
+    if (frameFor >= n) frameFor = 0;
+    const NAMES = n === 4 ? ['Top left', 'Top right', 'Bottom left', 'Bottom right'] : ['Top left', 'Top middle', 'Top right', 'Bottom left', 'Bottom middle', 'Bottom right'];
+    $('#czFrameFor').innerHTML = NAMES.map((x, i) => `<button type="button" role="radio" data-framefor="${i}" aria-checked="${i === frameFor}">${x}</button>`).join('');
+    const now = up[frameFor], pick = picks[frameFor] && now && Au.fold(picks[frameFor]) === Au.fold(now.name) ? now.name : '';
+    const initials = (s) => s.split(/\s+/).map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+    const tile = (name, label, art, on, small) => `<button type="button" class="tile" role="radio" aria-checked="${on}" data-authorpick="${esc(name)}"><span class="tile-art look-art cz-initials">${esc(art)}</span><span class="tile-label">${esc(label)}${small ? `<small>${esc(small)}</small>` : ''}</span><span class="check" aria-hidden="true">✓</span></button>`;
+    $('#czAuthorPick').innerHTML = all.length ? tile('', 'Automatic', '✦', !pick, 'Your most-read') + all.map(a => tile(a.name, a.name, initials(a.name), pick === a.name, `${a.count} ${a.count === 1 ? 'book' : 'books'}`)).join('') : '<p class="cz-hint">Finish a book and its author can hang here.</p>';
+    $('#czPortrait').hidden = !now;
+    if (now) {
+      const ph = (t.authorPhoto || {})[Au.fold(now.name)] || 'found';
+      $('#czPortraitHead').textContent = `The picture of ${now.name}`;
+      document.querySelectorAll('#czPortraitFor [data-portrait]').forEach(b => b.setAttribute('aria-checked', String(ph.split(':')[0] === b.dataset.portrait)));
+      $('#czPortrait').dataset.author = now.name;
+    }
+  }
+  function pickAuthor(name) {
+    const a = [...(prefs.theme.authorWall || [])]; while (a.length < 6) a.push('');
+    // (someone already picked for another frame trades places with this one)
+    const was = a.findIndex((x, i) => i !== frameFor && x && Au.fold(x) === Au.fold(name));
+    if (name && was >= 0) a[was] = a[frameFor] || '';
+    a[frameFor] = name;
+    setTheme({ authorWall: a });
+  }
+  const setPortrait = (name, v) => { const m = { ...(prefs.theme.authorPhoto || {}) }; if (v === 'found') delete m[Au.fold(name)]; else m[Au.fold(name)] = v; setTheme({ authorPhoto: m }); };
+  // a portrait of your own for an author: cropped tall, kept on this device
+  async function portraitFromFile(file) {
+    const name = $('#czPortrait').dataset.author; if (!name) return;
+    try { await Covers.putUpload(portraitKey(name), await frameCrop(file, 600, 776)); setPortrait(name, 'mine:' + Date.now()); toast(`Your picture of ${name} is up. It stays on this device.`); }
+    catch { toast('Couldn’t use that picture. Try a JPEG or PNG photo.'); }
+  }
+  async function authorGallery(n) {
+    if (!Au) return [];
+    const list = await Au.gallery(books, n, prefs.theme.authorWall), how = prefs.theme.authorPhoto || {};
+    return Promise.all(list.map(async a => {
+      const v = how[Au.fold(a.name)]; if (!v) return a;
+      if (v === 'initials') return { ...a, photo: null, credit: '' };
+      const u = await Covers.uploadURL(portraitKey(a.name)).catch(() => null);
+      return u ? { ...a, photo: u, credit: 'Your own picture' } : a;
+    }));
   }
 
   function setTheme(patch) {
@@ -3439,6 +3511,13 @@
       czTab = nb.dataset.tab; renderCustomize(); nb.focus(); czShow();
     });
     $('#czBookendFor').addEventListener('click', e => { const b = e.target.closest('[data-befor]'); if (b) { bookendFor = b.dataset.befor; renderCustomize(); } });
+    $('#czRoomFor').addEventListener('click', e => { const b = e.target.closest('[data-roomfor]'); if (b) { roomFor = b.dataset.roomfor; renderCustomize(); czShow(); } });
+    // mixing a wall colour: the wall follows the picker as it moves, and keeps it when you let go
+    $('#czWallColor').addEventListener('input', e => { Object.assign(prefs.theme, { walls: 'custom', wallColor: e.target.value }); roomRefresh(); });
+    $('#czWallColor').addEventListener('change', e => { const v = e.target.value; e.target.blur(); setTheme({ walls: 'custom', wallColor: v }); });
+    $('#czFrameFor').addEventListener('click', e => { const b = e.target.closest('[data-framefor]'); if (b) { frameFor = Number(b.dataset.framefor); renderCustomize(); } });
+    $('#czPortraitFor').addEventListener('click', e => { const b = e.target.closest('[data-portrait]'); if (!b) return; if (b.dataset.portrait === 'mine') $('#czPortraitFile').click(); else setPortrait($('#czPortrait').dataset.author, b.dataset.portrait); });
+    $('#czPortraitFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) portraitFromFile(f); e.target.value = ''; });
     $('#czPaintFor').addEventListener('click', e => { const b = e.target.closest('[data-paintfor]'); if (b) { paintFor = b.dataset.paintfor; renderCustomize(); czShow(); } });
     $('#czPaintFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) paintingFromFile(f); e.target.value = ''; });
     $('#czFamFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) familyFromFile(f); e.target.value = ''; });
@@ -3530,6 +3609,7 @@
     });
     $('#customizePage').addEventListener('click', e => {
       const t = e.target.closest('.tile'); if (!t) return;
+      if (t.dataset.authorpick !== undefined) { pickAuthor(t.dataset.authorpick); return; }
       if (t.dataset.paint) { if (t.dataset.paint === 'mine') $('#czPaintFile').click(); else if (t.dataset.paint === 'famadd') $('#czFamFile').click(); else setPainting(paintFor, t.dataset.paint); return; }
       if (t.dataset.look) { setLook(t.dataset.look, t.dataset.v); const a2 = $(`#customizePage .tile[data-look="${t.dataset.look}"][data-v="${t.dataset.v}"]`); a2 && a2.focus(); return; }
       if (t.dataset.patronTile) {
@@ -3586,7 +3666,7 @@
       setTimeout(() => { if (window.TomesteadRoom && window.TomesteadRoom.arrange) window.TomesteadRoom.arrange(true); }, 450);
     });
     $('#czReset').addEventListener('click', () => {
-      setTheme({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems], bookends: {}, paintings: {}, walls: 'plaster', rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', ereader: LOOK_DEFAULT_ER(), keepsOff: [], arrange: {} });
+      setTheme({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems], bookends: {}, paintings: {}, walls: LOOK_DEFAULT.walls, wallColor: '', floor: LOOK_DEFAULT.floor, authorWall: [], authorPhoto: {}, rug: 'claret', chair: 'claret', curtains: 'green', throw: 'auto', bookmark: 'ribbon', ereader: LOOK_DEFAULT_ER(), keepsOff: [], arrange: {} });
       toast('Back to the original look.');
     });
 
@@ -3938,7 +4018,7 @@
     paintSig: () => (Sync.familyPaintings ? Sync.familyPaintings() : []).map(f => f.id + (f.url ? '+' : '')).join(','),
     openImport: () => openImport(),
     wantBook: (p) => addWant(p),
-    authors: (n) => (window.TomesteadAuthors ? window.TomesteadAuthors.gallery(books, n) : Promise.resolve([])),
+    authors: (n) => (window.TomesteadAuthors ? authorGallery(n) : Promise.resolve([])),
     unavailable: () => { canRoom = false; document.documentElement.classList.remove('room-mode'); render(); },
     ready: (room) => {
       if (document.documentElement.classList.contains('cz-on')) { room.setActive(true); czLayout(); czShow(); }
@@ -3957,7 +4037,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261216130053';
+  const ROOM_SRC = './room/room.js?v=20261219101249';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {

@@ -60,7 +60,7 @@ export function buildFamilyRoom(K, shelves, page = 0, mine = new Set()) {
     art.scale.setScalar(k); art.position.set(-(bb.min.x + sz.x / 2) * k, fy - (bb.min.y + sz.y / 2) * k, hz + 0.01 - bb.min.z * k);
     G.add(art); cv.visible = false; canvasMat.userData.gltf = true;   // (glTF UVs: its picture mustn't be flipped)
   } else for (const [w, h, x, y] of [[fw + 0.16, 0.08, 0, fy + fh / 2 + 0.04], [fw + 0.16, 0.08, 0, fy - fh / 2 - 0.04], [0.08, fh, -fw / 2 - 0.04, fy], [0.08, fh, fw / 2 + 0.04, fy]]) box(w, h, 0.05, M.gold, x, y, hz + 0.035);
-  K.paintingImage().then((img) => { if (!img) return; canvasMat.map = K.canvasTex(img, { repeat: false }); if (canvasMat.userData.gltf) { canvasMat.map.flipY = false; canvasMat.map.needsUpdate = true; } canvasMat.color.set('#ffffff'); canvasMat.needsUpdate = true; K.kick(); });
+  K.paintingImage().then((img) => { if (!img) return; canvasMat.map = K.canvasTex(img, { repeat: false }); if (canvasMat.userData.gltf) { canvasMat.map.flipY = false; canvasMat.map.repeat.set(1 / 0.937, 1 / 0.695); canvasMat.map.offset.set(-0.032 / 0.937, -0.125 / 0.695); canvasMat.map.needsUpdate = true; } canvasMat.color.set('#ffffff'); canvasMat.needsUpdate = true; K.kick(); });
 
   // ---- a round rug, two armchairs and a footstool facing the fire
   const rug = mesh(new THREE.PlaneGeometry(2.5, 1.75).rotateX(-Math.PI / 2), K.std({ map: K.rugMap || K.canvasTex(K.roundRugTex(), { repeat: false }), roughness: 0.95 }), G, { cast: false }); rug.position.set(0, 0.004, -0.75);

@@ -70,9 +70,12 @@ export function buildPortraits(K, tier, authors) {
     face.userData = { author: a, dyn: true };
     // a brass plate with the name and dates
     const years = a.born ? `${a.born}–${a.died || ''}` : '';
-    const plate = K.mesh(new THREE.PlaneGeometry(PW, PH), K.std({ map: K.canvasTex(namePlate(K, a.name, years), { repeat: false }), roughness: 0.4, metalness: 0.55 }), P, { cast: false, recv: false });
-    plate.position.set(0, -H / 2 - 0.05 - PH / 2, 0.005);
+    const plate = K.mesh(new THREE.PlaneGeometry(PW, PH), K.std({ map: K.canvasTex(namePlate(K, a.name, years), { repeat: false }), roughness: 0.6, metalness: 0.15 }), P, { cast: false, recv: false });
+    // clear below the frame, and standing a little off the wall. (Its top edge used to run up behind the
+    // oval, so the plate looked set into it: TJ, Dec 19)
+    plate.position.set(0, -H / 2 - 0.053 - 0.022 - PH / 2, 0.012);
     plate.userData = { author: a, dyn: true };
+    const back = K.mesh(new THREE.BoxGeometry(PW - 0.004, PH - 0.004, 0.011), M.brass, P, { cast: false, recv: false }); back.position.set(0, plate.position.y, 0.0058);
     items.push(face);
     // a brass picture light above the frame: a wall plate, a swan-neck arm and a hood with a warm strip
     // of light under it (lit after dark)
@@ -123,18 +126,18 @@ export function buildPortraits(K, tier, authors) {
 // dates smaller under it; engraved dark on polished brass with a fine border, so it reads on a phone
 function namePlate(K, name, years) {
   const w = 1024, h = 256, [c, x] = K.mkCanvas(w, h);
-  const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ecd294'); gr.addColorStop(0.55, '#caa15a'); gr.addColorStop(1, '#94702f');
+  const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d9bb78'); gr.addColorStop(0.55, '#bd9550'); gr.addColorStop(1, '#8f6c30');
   x.fillStyle = gr; x.beginPath(); x.roundRect(3, 3, w - 6, h - 6, 22); x.fill();
   x.strokeStyle = 'rgba(70,45,15,.55)'; x.lineWidth = 4; x.beginPath(); x.roundRect(18, 18, w - 36, h - 36, 14); x.stroke();
   x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3; x.beginPath(); x.moveTo(30, 9); x.lineTo(w - 30, 9); x.stroke();
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#2e1d0a';
-  let fs = years ? 112 : 128;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1e1105';
+  let fs = years ? 118 : 128;
   const font = (n) => `${n}px "IM Fell English", Georgia, serif`;
   x.font = font(fs);
   while (fs > 56 && x.measureText(name).width > w - 90) { fs -= 4; x.font = font(fs); }
   x.shadowColor = 'rgba(255,240,200,.45)'; x.shadowOffsetY = 2;
   x.fillText(name, w / 2, years ? h * 0.42 : h / 2 + 4);
-  if (years) { x.font = `italic ${64}px "IM Fell English", Georgia, serif`; x.fillText(years, w / 2, h * 0.76); }
+  if (years) { x.font = `italic ${72}px "IM Fell English", Georgia, serif`; x.fillStyle = '#3a2610'; x.fillText(years, w / 2, h * 0.76); }
   x.shadowColor = 'transparent';
   return c;
 }

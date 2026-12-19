@@ -92,11 +92,20 @@
   }
 
   // the gallery: top authors with what we know about each
-  async function gallery(books, n = 6) {
-    const list = top(books, n);
+  // picks: names you've chosen for particular frames (Customize → Paintings → Author wall); the other
+  // frames fill with your top authors who aren't already up
+  function arranged(books, n, picks) {
+    const all = top(books, 999), by = new Map(all.map((a) => [fold(a.name), a])), used = new Set();
+    const out = Array.from({ length: n }, (_, i) => { const k = fold(picks && picks[i]); if (!k || !by.has(k) || used.has(k)) return null; used.add(k); return by.get(k); });
+    const rest = all.filter((a) => !used.has(fold(a.name)));
+    for (let i = 0; i < n; i++) if (!out[i]) out[i] = rest.shift() || null;
+    return out.filter(Boolean);
+  }
+  async function gallery(books, n = 6, picks = null) {
+    const list = arranged(books, n, picks);
     const infos = await Promise.all(list.map((a) => info(a.name).catch(() => ({ name: a.name }))));
     return list.map((a, i) => Object.assign({}, infos[i], a));
   }
 
-  window.TomesteadAuthors = { top, info, gallery, firstAuthor };
+  window.TomesteadAuthors = { top, info, gallery, arranged, firstAuthor, fold };
 })();
