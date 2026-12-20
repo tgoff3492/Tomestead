@@ -2247,70 +2247,6 @@
   });
 
 
-  // ---------- closing time: in the evening, one gentle "How far did you get?" ----------
-  // Only inside the app (never a notification), at most once an evening, only for a book you're
-  // reading that hasn't had its page logged today. Save logs the page; "Not tonight" just closes it.
-  const EVE_KEY = 'tomestead.evening';
-  let eveEl = null;
-  function eveningBook() {
-    const h = new Date().getHours();
-    if (h < 18 && h >= 3) return null;
-    let seen = ''; try { seen = localStorage.getItem(EVE_KEY) || ''; } catch {}
-    const evening = (h < 3 ? new Date(Date.now() - 86400000) : new Date()).toDateString();
-    if (seen === evening) return null;
-    const td = new Date().toDateString();
-    const reading = books.filter(b => statusOf(b) === 'reading' && !(b.progressAt && new Date(b.progressAt).toDateString() === td))
-      .sort((a, b) => (b.progressAt || b.updatedAt || 0) - (a.progressAt || a.updatedAt || 0));
-    return reading[0] ? { b: reading[0], evening } : null;
-  }
-  // the opening scene or the room's title card (the quote, "Tap to step inside") is still up
-  function loadingUp() {
-    if (document.documentElement.classList.contains('intro-on') || document.getElementById('intro')) return true;
-    const v = document.getElementById('rm-veil');
-    return !!(v && !v.classList.contains('gone') && v.getClientRects().length);
-  }
-  function maybeEvening() {
-    // never over the loading screen: wait until you've stepped inside, then ask
-    if (loadingUp()) { clearTimeout(maybeEvening.t); maybeEvening.t = setTimeout(maybeEvening, 1500); return; }
-    if (Sync.gated || document.visibilityState !== 'visible' || timerNow() || document.querySelector('dialog[open]') || (ritual && ritual.isOpen())) return;
-    if (onCustomize() || onYear() || (eveEl && !eveEl.hidden)) return;
-    const hit = eveningBook();
-    if (!hit) return;
-    const { b, evening } = hit, print = formatOf(b) === 'print';
-    try { localStorage.setItem(EVE_KEY, evening); } catch {}
-    if (!eveEl) {
-      eveEl = document.createElement('section');
-      eveEl.className = 'evening'; eveEl.setAttribute('role', 'dialog'); eveEl.setAttribute('aria-labelledby', 'eveQ');
-      document.body.appendChild(eveEl);
-      eveEl.addEventListener('click', (e) => {
-        const a = e.target.closest('[data-eve]'); if (!a) return;
-        if (a.dataset.eve === 'no') return closeEvening();
-      });
-      eveEl.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const bk = books.find(x => x.id === eveEl.dataset.id); if (!bk) return closeEvening();
-        const pr = formatOf(bk) === 'print';
-        let v = Math.max(0, Number(eveEl.querySelector('input').value) || 0);
-        v = pr ? Math.round(bk.pages ? Math.min(v, bk.pages) : v) : Math.min(100, v);
-        bk.progress = v; bk.progressAt = Date.now(); bk.updatedAt = Date.now();
-        logRead(bk, { p: v }); save();
-        if (calendar) calendar.refresh();
-        render(); closeEvening();
-        const done = pr ? (bk.pages && v >= bk.pages) : v >= 100;
-        if (done) openEditor(bk.id, null, null, { finish: true });
-        else toast(`Saved: ${progressText(bk)}. Sleep well.`);
-      });
-    }
-    eveEl.dataset.id = b.id;
-    eveEl.innerHTML = `<form class="eve-card">
-        <p class="eve-eyebrow">Closing time</p>
-        <h2 id="eveQ">How far did you get in <em>${esc(b.title)}</em>?</h2>
-        <div class="eve-row"><label>${print ? 'Page' : 'Percent'} <input type="number" inputmode="numeric" min="0" ${print && b.pages ? `max="${b.pages}"` : print ? '' : 'max="100"'} value="${Number(b.progress) || ''}" aria-label="${print ? 'Page you reached' : 'Percent read'}"></label>${print && b.pages ? `<span class="eve-of">of ${b.pages}</span>` : ''}</div>
-        <div class="eve-acts"><button type="button" class="btn btn-ghost" data-eve="no">Not tonight</button><button type="submit" class="btn btn-brass">Save</button></div>
-      </form>`;
-    eveEl.hidden = false;
-    requestAnimationFrame(() => eveEl.classList.add('show'));
-  }
   // a letter waiting: it comes to the mailbox, with a red dot on the room's Paper button, and in the
   // classic views a small envelope by the title
   function renderLetterChip() {
@@ -2326,8 +2262,6 @@
     }
     chip.hidden = !L || viewNow() === 'room';
   }
-  function closeEvening() { if (!eveEl) return; eveEl.classList.remove('show'); setTimeout(() => { eveEl.hidden = true; }, 350); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(maybeEvening, 1500); });
 
   // ---------- reading timer: start it when you sit down, stop it when you're done ----------
   let timerTick = null;
@@ -3011,6 +2945,10 @@
     if (!text) { $('#fbError').textContent = 'Write a line or two first.'; $('#fbError').hidden = false; $('#fbText').focus(); return; }
     const data = { kind: fbKind || 'other', text: text.slice(0, 5000), doing: $('#fbDoing').value.trim().slice(0, 300), where: whereNow().replace(' › feedbackDialog', ''), device: device(), build: BUILD, books: books.length };
     $('#feedbackDialog').close();
+    if (Sync.guest) {      // no account to send it from: a message to the support address
+      location.href = `mailto:support@dmndconsultinggroup.com?subject=${encodeURIComponent('Tomestead feedback')}&body=${encodeURIComponent(`${data.text}${data.doing ? `\n\nTrying to: ${data.doing}` : ''}\n\n(${data.device}, ${data.where})`)}`;
+      return;
+    }
     if (!Sync.enabled) {
       // no accounts on this copy of the app: hand it over to copy and send
       try { await navigator.clipboard.writeText(`[${data.kind}] ${data.text}${data.doing ? `\nTrying to: ${data.doing}` : ''}\n(${data.device}, ${data.where})`); toast('Copied. Paste it in a message to whoever shared Tomestead with you.'); }
@@ -3592,10 +3530,12 @@
     more.addEventListener('toggle', () => {
       // the room's cards sit over everything else; tuck them away while the menu is open
       document.documentElement.classList.toggle('menu-open', more.open);
+      if (more.open && Sync.guest) { $('#whoAmI').hidden = false; $('#whoAmI').textContent = 'No account. Your library is only on this device.'; $('#guestSignIn').hidden = false; }
       if (!more.open || !Sync.enabled) return;
       const who = $('#whoAmI'), em = Sync.email();
       who.hidden = !em; who.textContent = em ? `Signed in as ${em}` : '';
     });
+    $('#guestSignIn').addEventListener('click', () => Sync.leaveGuest());
     $('#claimYes').addEventListener('click', () => claimLegacy(true));
     $('#claimNo').addEventListener('click', () => claimLegacy(false));
     window.addEventListener('online', runLookupQueue);
@@ -3811,7 +3751,8 @@
     } catch { return []; }
   }
   function offerLegacy() {
-    if (!firstTimeHere || localStorage.getItem('tomestead.legacy.claimed')) return;
+    const asGuest = Sync.guestBooks && Sync.guestBooks();      // (logged here without an account: always worth offering)
+    if (!asGuest && (!firstTimeHere || localStorage.getItem('tomestead.legacy.claimed'))) return;
     const old = legacyBooks().filter(b => !books.some(x => x.id === b.id));
     if (!old.length) return;
     $('#claimText').textContent = `This device has ${old.length} ${old.length === 1 ? 'book' : 'books'} from before you signed in. Add ${old.length === 1 ? 'it' : 'them'} to your library? Your goals, trophies and look come too.`;
@@ -3819,7 +3760,8 @@
   }
   function claimLegacy(yes) {
     $('#claimDialog').close();
-    if (!yes) { toast('Okay. Those books stay off your shelf.'); return; }
+    const asGuest = Sync.guestBooks && Sync.guestBooks();
+    if (!yes) { if (asGuest) Sync.forgetGuest(); toast('Okay. Those books stay off your shelf.'); return; }
     try { localStorage.setItem('tomestead.legacy.claimed', Sync.uid); } catch {}
     let n = 0;
     for (const b of legacyBooks()) {
@@ -3831,7 +3773,10 @@
       prefs.theme = Object.assign({ ...D.DEFAULTS, trinkets: [...D.DEFAULTS.trinkets], tableItems: [...D.DEFAULTS.tableItems] }, migrateTheme(old.theme));
       D.applyTheme(prefs.theme);
     }
-    if (old.goals) for (const [y, g] of Object.entries(old.goals)) if (!(prefs.goals[y] > 0)) prefs.goals[y] = g;
+    const since = cleanSince(old.goalSince);
+    if (old.goals) for (const [y, g] of Object.entries(old.goals)) if (!(prefs.goals[y] > 0)) { prefs.goals[y] = g; if (since[y]) prefs.goalSince[y] = since[y]; }
+    if (Array.isArray(old.readMarks)) prefs.readMarks = cleanMarks([...prefs.readMarks, ...old.readMarks]);
+    if (Array.isArray(old.showcase) && !Array.isArray(prefs.showcase)) prefs.showcase = old.showcase.slice(0, SHOW_MAX);
     if (old.trophies) for (const [y, t] of Object.entries(old.trophies)) if (!prefs.trophies[y]) prefs.trophies[y] = t;
     for (const g of cleanGoals(old.customGoals)) if (!prefs.customGoals.some(x => x.id === g.id)) prefs.customGoals.push(g);
     if (Array.isArray(old.tagList)) prefs.tagList = cleanTags([...prefs.tagList, ...old.tagList]);
@@ -3842,6 +3787,7 @@
     save();
     render();
     syncCovers();
+    if (asGuest) { Sync.forgetGuest(); try { localStorage.removeItem(LEGACY_STORE); localStorage.removeItem(LEGACY_PREFS); } catch {} }   // (they're in the account now)
     toast(`Added ${n} ${n === 1 ? 'book' : 'books'} to your library.`);
   }
 
@@ -4150,6 +4096,7 @@
   function paintHousehold(view) {
     const h = Sync.household ? Sync.household() : null;
     if (!Sync.enabled || Sync.gated) {
+      // (without an account there's a way to make one under ••• → Settings and help)
       hhEl.innerHTML = `<h2 id="hhTitle">Your household</h2><p class="hh-lede">Sign in to share a family room with the people you live with.</p><div class="actions"><button class="btn btn-ink" data-hh="close">Close</button></div>`;
       return;
     }
@@ -4280,6 +4227,7 @@
     let bk = 0; try { bk = Number(localStorage.getItem('tomestead.lastBackup' + Sync.suffix)) || 0; } catch {}
     const lines = [];
     if (st && Sync.enabled) lines.push(st.waiting ? `${st.waiting} ${st.waiting === 1 ? 'change' : 'changes'} waiting to sync` : navigator.onLine === false ? 'Offline: changes are kept on this device' : st.at ? `Synced to your account ${ago(st.at)}` : 'Synced to your account');
+    if (Sync.guest) lines.push('Kept on this device only');
     lines.push(bk ? `Last backup file: ${ago(bk)}` : 'No backup file yet');
     el.textContent = lines.join(' · ');
   }
@@ -4443,7 +4391,6 @@
   renderTimer();
   if (!Sync.gated) memories.maybeShow();
   if (NATIVE.on) setTimeout(pushWidget, 2500);
-  setTimeout(maybeEvening, 6000);
   joinFromLink();
   // offline: a quiet note that everything is still being kept on this device, then a word when it's synced
   let offEl = null, wasOff = false;

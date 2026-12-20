@@ -2135,21 +2135,6 @@ html:not(.room-mode) .floor-plane { background: url(room/tex/herringbone_parquet
 html { font-size: calc(100% * var(--type-scale, 1)); }
 body { font-size: calc(17px * var(--type-scale, 1)); }
 
-/* ---------- closing time (the evening check-in) ---------- */
-.evening { position: fixed; z-index: 45; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px); transform: translate(-50%, 16px); opacity: 0;
-  width: min(380px, calc(100vw - 24px)); transition: opacity .35s ease, transform .35s ease; }
-.evening.show { opacity: 1; transform: translate(-50%, 0); }
-.evening[hidden] { display: none; }
-.eve-card { margin: 0; padding: 16px 18px 14px; border-radius: 16px; color: #f4e7c8;
-  background: linear-gradient(180deg, rgba(38,24,13,.96), rgba(22,14,8,.97)); box-shadow: 0 14px 36px rgba(0,0,0,.5), inset 0 0 0 1px rgba(230,200,134,.3); }
-.eve-eyebrow { margin: 0 0 2px; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: #e6c27a; }
-.eve-card h2 { margin: 0 0 10px; font: 400 1.18rem/1.25 var(--serif); }
-.eve-row { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
-.eve-row input { width: 6em; margin-left: 6px; font: inherit; font-size: 1.05rem; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(230,200,134,.35); background: rgba(255,248,232,.08); color: #fff4dc; }
-.eve-of { color: rgba(244,231,200,.7); }
-.eve-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.eve-acts .btn-ghost { color: #efe3c8; box-shadow: inset 0 0 0 1px rgba(239,227,200,.3); background: transparent; }
-
 /* ---------- a letter for you (letters.js) ---------- */
 .letter-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 12px 6px 10px; border: 0; border-radius: 999px; cursor: pointer;
   font: italic 400 .95rem var(--serif); color: #f4e7c8; background: rgba(25,16,10,.55); box-shadow: inset 0 0 0 1px rgba(230,200,134,.35); }
@@ -2385,3 +2370,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .cz-mix input { width: 44px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
 .cz-initials { font-family: "IM Fell English", Georgia, serif; font-size: 1.35rem !important; color: #e0b860; background: radial-gradient(circle at 50% 40%, #1f3d2e, #0c1c14); }
 #czAuthorPick .tile-label small { display: block; font-size: .7rem; opacity: .8; margin-top: 2px; font-weight: 400; }
+
+/* Looking around without an account (the iOS app): a quiet last line under the sign-in options */
+.gate-guest { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(42,30,22,.14); font-size: .92rem; }
+.more .menu [hidden] { display: none !important; }   /* (the menu's own button styles used to win, so Sign out, Delete and Reports showed for everyone) */
+#whoAmI { white-space: normal; overflow: visible; }
+.st-short .streak-link::before { content: none; }   /* (the room line already has its dot) */

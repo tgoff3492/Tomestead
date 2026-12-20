@@ -25,6 +25,8 @@
 		7538046DACE042A48E1D3EA3 /* ReadingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5A8BBE461C43578A011E35 /* ReadingActivity.swift */; };
 		290FC5752BD24E83AA09F316 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98C12A6FB5644CAB88D1A116 /* WidgetKit.framework */; };
 		EE425C9B2B2D44FEAF244522 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EFDB4397387F4341953ECB31 /* SwiftUI.framework */; };
+		A1B2C3D4E5F60718293A4B01 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */; };
+		A1B2C3D4E5F60718293A4B03 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -49,6 +51,8 @@
 		C342D0C8821D43A2BD01C0D4 /* TomesteadWidgets.entitlements */ = {isa = PBXFileReference; name = "TomesteadWidgets.entitlements"; path = "TomesteadWidgets.entitlements"; sourceTree = "<group>"; lastKnownFileType = text.plist.entitlements; includeInIndex = 0; };
 		98C12A6FB5644CAB88D1A116 /* WidgetKit.framework */ = {isa = PBXFileReference; name = "WidgetKit.framework"; path = "System/Library/Frameworks/WidgetKit.framework"; sourceTree = SDKROOT; lastKnownFileType = wrapper.framework; includeInIndex = 0; };
 		EFDB4397387F4341953ECB31 /* SwiftUI.framework */ = {isa = PBXFileReference; name = "SwiftUI.framework"; path = "System/Library/Frameworks/SwiftUI.framework"; sourceTree = SDKROOT; lastKnownFileType = wrapper.framework; includeInIndex = 0; };
+		A1B2C3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -107,6 +111,7 @@
 				F7F151F7F9C74E2F935B7F65 /* TomesteadViewController.swift */,
 				BF5A8BBE461C43578A011E35 /* ReadingActivity.swift */,
 				99A1EE78B1DE455C91E1D25A /* App.entitlements */,
+				A1B2C3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -117,6 +122,7 @@
 				62E32D4745A64E978E025C01 /* TomesteadWidgets.swift */,
 				6EB2A2A19BBE48F0B139D91F /* Info.plist */,
 				C342D0C8821D43A2BD01C0D4 /* TomesteadWidgets.entitlements */,
+				A1B2C3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */,
 			);
 			name = TomesteadWidgets;
 			path = TomesteadWidgets;
@@ -213,6 +219,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				A1B2C3D4E5F60718293A4B01 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -220,6 +227,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E5F60718293A4B03 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -17,7 +17,11 @@ t('while gated, everything but the sign-in screen is hidden', () => {
   assert.ok(/html\.auth-gate body > :not\(#gate\)[^{]*html\.gate-on body > :not\(#gate\)\s*\{\s*display:\s*none !important;/.test(css));
 });
 t('sync.js lifts the gate when accounts are off or someone is signed in', () => {
-  assert.ok(sync.includes("classList.toggle('auth-gate', enabled && !uid)"));
+  assert.ok(sync.includes("classList.toggle('auth-gate', enabled && !uid && !guest)"));
+});
+t('looking around without an account is offered only inside the iOS app', () => {
+  assert.ok(/const guest = enabled && !uid && !!NATIVE\.on && ls\.get\(GUEST_KEY\) === '1'/.test(sync));
+  assert.ok(/guestLink = \(\) => \(NATIVE\.on \?/.test(sync));
 });
 t('the app behind the sign-in card is inert while it is up, and wakes when it goes', () => {
   const show = sync.slice(sync.indexOf('function show('), sync.indexOf('function hide('));

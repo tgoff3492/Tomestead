@@ -23,9 +23,17 @@
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
   const uid = enabled ? ls.get(UID_KEY) : null;
+  // Looking around without an account (the iOS app only; App Review asks for it, guideline 5.1.1): the
+  // app runs as it does with accounts switched off, everything on this device. Signing in later offers
+  // to bring those books along (app.js offerLegacy).
+  const GUEST_KEY = 'tomestead.guest', GUEST_USED = 'tomestead.guest.used';
+  const guest = enabled && !uid && !!NATIVE.on && ls.get(GUEST_KEY) === '1';
+  function goGuest() { ls.set(GUEST_KEY, '1'); ls.set(GUEST_USED, '1'); try { sessionStorage.removeItem('tomestead.intro'); } catch {} location.reload(); }
+  function leaveGuest() { ls.del(GUEST_KEY); location.reload(); }   // back to the sign-in card; the books stay put
+  const guestLink = () => (NATIVE.on ? '<p class="gate-links gate-guest"><button type="button" class="linkish" data-g="guest">Look around without an account</button></p>' : '');
   // nobody signed in on this device yet: hold the opening scene until they are
   // (index.html already set this in <head>, so nothing of the app shows first; take it back off if accounts are off or someone is signed in)
-  document.documentElement.classList.toggle('auth-gate', enabled && !uid);
+  document.documentElement.classList.toggle('auth-gate', enabled && !uid && !guest);
 
   // ---------- fingerprints ----------
   const plain = (o) => JSON.parse(JSON.stringify(o ?? null));   // what Firestore can store (no undefined)
@@ -110,7 +118,7 @@
           ${create ? '<button type="button" class="linkish" data-g="mode-signin">I already have an account</button>'
             : reset ? '<button type="button" class="linkish" data-g="mode-signin">Back to sign in</button>'
             : '<button type="button" class="linkish" data-g="mode-create">New here? Create an account</button><button type="button" class="linkish" data-g="mode-reset">Forgot password?</button>'}
-        </p>`;
+        </p>${reset ? '' : guestLink()}`;
     } else if (view === 'verify') {
       body.innerHTML = `
         <h2 class="gate-h">Check your email</h2>
@@ -125,7 +133,7 @@
     } else if (view === 'offline') {
       body.innerHTML = `
         <p class="gate-msg">${esc(opts.text || 'Connect to the internet to sign in.')}</p>
-        <div class="actions center"><button type="button" class="btn btn-ink" data-g="reload">Try again</button></div>`;
+        <div class="actions center"><button type="button" class="btn btn-ink" data-g="reload">Try again</button></div>${guestLink()}`;
     }
     const first = body.querySelector('.form-error') ? body.querySelector('#gEmail, #gPass') : body.querySelector('[data-g="google"], #gEmail, [data-g="verified"]');
     if (first && opts.focus !== false) setTimeout(() => first.focus(), 30);
@@ -186,7 +194,7 @@
 
   async function start(h) {
     hooks = h;
-    if (!enabled) return;
+    if (!enabled || guest) return;
     if (!uid) show('wait', { text: 'Opening the front door…' });
     try {
       await load();
@@ -285,7 +293,10 @@
 
   async function onGateClick(e) {
     const b = e.target.closest('[data-g]');
-    if (!b || !fb) return;
+    if (!b) return;
+    if (b.dataset.g === 'guest') return goGuest();
+    if (b.dataset.g === 'reload') return location.reload();
+    if (!fb) return;
     const { A, auth } = fb;
     const act = b.dataset.g;
     if (act.startsWith('mode-')) {
@@ -293,7 +304,6 @@
       mode = act.slice(5);
       return show('signin', { email });
     }
-    if (act === 'reload') return location.reload();
     busy(true);
     try {
       if (act === 'apple') {
@@ -1022,7 +1032,7 @@
   let errorsSent = 0;
   const errorsSeen = new Set();
   function reportError(data) {
-    if (!enabled || errorsSent >= 8 || errorsSeen.has(data.msg)) return;
+    if (!enabled || guest || errorsSent >= 8 || errorsSeen.has(data.msg)) return;
     errorsSeen.add(data.msg); errorsSent++;
     if (ready) sendNote('errors', data).catch(() => {});
     else keepNotes([...pendingNotes(), { kind: 'errors', data }]);
@@ -1032,10 +1042,13 @@
     feedback,
     reportError,
     pendingFeedback: () => pendingNotes().filter(n => n.kind === 'feedback').length,
-    enabled,
+    enabled: enabled && !guest,
+    guest, leaveGuest,
+    guestBooks: () => ls.get(GUEST_USED) === '1',
+    forgetGuest: () => { ls.del(GUEST_USED); ls.del(GUEST_KEY); },
     uid,
     suffix: uid ? ':' + uid : '',
-    gated: enabled && !uid,
+    gated: enabled && !uid && !guest,
     start,
     push: () => { if (ready) schedule(); },
     isReady: () => ready,
