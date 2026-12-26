@@ -1308,7 +1308,7 @@
   function czShow() { if (window.TomesteadRoom && document.documentElement.classList.contains('cz-on')) window.TomesteadRoom.show(CZ_VIEW[czTab]()); }
   function czLayout() {
     // the panel covers the right side (wide screens) or the bottom (phones); the room frames itself in the rest
-    const el = $('#customizePage'), wide = innerWidth >= 900;
+    const el = $('#customizePage'), wide = innerWidth >= 900 && innerWidth > innerHeight;
     const r = wide ? el.offsetWidth : 0, b = wide ? 0 : el.offsetHeight;
     if (window.TomesteadRoom) window.TomesteadRoom.customize(true, r, b);
   }
@@ -3992,7 +3992,7 @@
   // The room's code is one big file (~2 MB). On a weak phone signal, or for the minute GitHub Pages
   // is publishing a new version, fetching it can fail. Try a few times before giving up, and then
   // show the classic shelf only for now (not for good): the next open, or a tap on Room, tries again.
-  const ROOM_SRC = './room/room.js?v=20261219113716';
+  const ROOM_SRC = './room/room.js?v=20261226123601';
   function loadRoom(attempt) {
     // a failed import can be remembered for its exact address, so each retry asks with a fresh one
     import(attempt ? `${ROOM_SRC}&try=${attempt}` : ROOM_SRC).catch((err) => {

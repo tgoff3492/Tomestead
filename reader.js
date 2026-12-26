@@ -39,7 +39,7 @@ window.TomesteadReader = function (api) {
       Hb = Math.min(Wb / 0.68, vh * 0.72);
       Wb = Hb * 0.68;
     } else {
-      Hb = Math.min(vh * 0.78, 660, (vw * 0.92 / 2) / 0.68);
+      Hb = Math.min(vh * 0.78, 820, (vw * 0.92 / 2) / 0.68);
       Wb = Hb * 0.68;
     }
     const pan = Math.round(vh * 0.4);

@@ -3132,6 +3132,9 @@ function pressStation(name) {
 let inset = { r: 0, b: 0 }, customizing = false;
 const viewW = () => Math.max(1, innerWidth - inset.r), viewH = () => Math.max(1, innerHeight - inset.b);
 function portrait() { return viewW() / viewH() < 1; }
+// (an iPad's places bar and cards stand a little taller: room.css)
+const padMQ = matchMedia('(pointer: coarse) and (min-width: 700px) and (min-height: 600px)');
+const footX = () => (padMQ.matches ? 34 : 0);
 let shelfSpan = null, shelfY = null;
 function framing(name) {
   const s = STATIONS[name];
@@ -3154,7 +3157,7 @@ function framing(name) {
 function houseFraming(s, t, dir, vt, hf) {
   const H = viewH();
   const top = customizing ? 0.03 : Math.min(0.35, topInset() / H);
-  const reserve = customizing ? 12 : 84 + (nowBook() && portrait() && HOST ? 170 : 0);
+  const reserve = customizing ? 12 : 84 + footX() + (nowBook() && portrait() && HOST ? 170 : 0);
   const bot = Math.max(top + 0.35, (H - reserve) / H), band = bot - top, mid = (top + bot) / 2;
   const d = Math.max(s.w / 2 / Math.tan(hf / 2), s.h / 2 / vt / band);
   const vh = 2 * d * vt;
@@ -3177,7 +3180,7 @@ function topInset() {
 }
 function shelfFraming(dir) {
   const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), ht = vt * camera.aspect;
-  const H = viewH(), top = customizing ? 0.04 : Math.min(0.3, topInset() / H), bot = Math.max(top + 0.4, (H - (customizing ? 16 : world && world.books.pages > 1 ? 178 : 132)) / H);
+  const H = viewH(), top = customizing ? 0.04 : Math.min(0.3, topInset() / H), bot = Math.max(top + 0.4, (H - (customizing ? 16 : world && world.books.pages > 1 ? 178 + footX() : 132 + footX())) / H);
   const band = bot - top, mid = (top + bot) / 2;
   const [x0, x1] = shelfSpan, [y0, y1] = shelfY;
   const dV = (y1 - y0 + 0.08) / band / 2 / vt;
@@ -3201,7 +3204,7 @@ function shelfFraming(dir) {
 function bayFraming(s) {
   if (!s) return framing('room');
   const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), ht = vt * camera.aspect;
-  const H = viewH(), top = Math.min(0.3, topInset() / H), bot = Math.max(top + 0.4, (H - 178) / H);
+  const H = viewH(), top = Math.min(0.3, topInset() / H), bot = Math.max(top + 0.4, (H - 178 - footX()) / H);
   const band = bot - top, mid = (top + bot) / 2;
   const y0 = s.ys[s.ys.length - 1] - 0.03, y1 = s.y1 + 0.03;          // (the brass plate on top too)
   const dV = (y1 - y0) / band / 2 / vt, dW = (s.a1 - s.a0 + 0.16) / 2 / ht;
@@ -3237,7 +3240,7 @@ function shelfPan() {
   // up and down: from where the books were framed, far enough to bring the highest and lowest pieces in
   let ylo = null, yhi = null;
   if (db && shelfY && shelfBaseY !== null) {
-    const H = viewH(), top = Math.min(0.3, topInset() / H), bot = Math.max(top + 0.4, (H - 132) / H);
+    const H = viewH(), top = Math.min(0.3, topInset() / H), bot = Math.max(top + 0.4, (H - 132 - footX()) / H);
     const room = (bot - top) * vh;                                 // the clear band's height at the shelf
     const up = Math.max(0, db.max.y + 0.04 - shelfY[1]), down = Math.max(0, shelfY[0] - (db.min.y - 0.04));
     const span = Math.max(db.max.y + 0.04, shelfY[1]) - Math.min(db.min.y - 0.04, shelfY[0]);
@@ -4300,7 +4303,7 @@ function readingView(o) {
   const vw = innerWidth, vh = innerHeight, narrow = vw < 720;
   let Wb, Hb;
   if (narrow) { Wb = Math.min(vw * 0.9, 440); Hb = Math.min(Wb / 0.68, vh * 0.72); Wb = Hb * 0.68; }
-  else { Hb = Math.min(vh * 0.78, 660, (vw * 0.92 / 2) / 0.68); Wb = Hb * 0.68; }
+  else { Hb = Math.min(vh * 0.78, 820, (vw * 0.92 / 2) / 0.68); Wb = Hb * 0.68; }
   const sx = narrow ? vw * 0.05 + Wb / 2 : vw / 2, sy = vh * (narrow ? 0.45 : 0.47);
   const { h, d } = o.it, pd = d - 0.005, ph = h - 0.006, zp = d / 2 - pd / 2 - 0.0005;
   const R = o.carry.root; R.updateMatrixWorld(true);
@@ -4356,7 +4359,7 @@ function readPose(it) {
   const c = camBasis(), vw = innerWidth, vh = innerHeight, narrow = vw < 720;
   let Wb, Hb;
   if (narrow) { Wb = Math.min(vw * 0.9, 440); Hb = Math.min(Wb / 0.68, vh * 0.72); Wb = Hb * 0.68; }
-  else { Hb = Math.min(vh * 0.78, 660, (vw * 0.92 / 2) / 0.68); Wb = Hb * 0.68; }
+  else { Hb = Math.min(vh * 0.78, 820, (vw * 0.92 / 2) / 0.68); Wb = Hb * 0.68; }
   const sx = narrow ? vw * 0.05 + Wb / 2 : vw / 2, sy = vh * (narrow ? 0.45 : 0.47);
   const { h, d } = it, pd = d - 0.005, ph = h - 0.006, zp = d / 2 - pd / 2 - 0.0005;
   const D = Math.max(ph / Hb, pd / (Wb * 1.08)) * vh / (2 * c.vt);
@@ -5224,6 +5227,7 @@ function overlays() {
   placeButtons();
   const calmNow = !!tween || customizing || settled || !!outBook || !world;
   const atHouse = (station === 'house' || station === 'family') && !calmNow;
+  let labels = [];                                                    // (where the pins' labels ended up)
   pinBox.hidden = !atHouse || (station === 'family' && !$('card').hidden && portrait());
   if (atHouse) {
     paintPins();
@@ -5246,6 +5250,7 @@ function overlays() {
       }
       placed.push({ l: p.x - p.w / 2 - 4, r: p.x + p.w / 2 + 4, t: p.y - 13 - p.h - p.lift, b: p.y - 13 - p.lift });
     }
+    labels = placed;
     for (const p of at) {
       p.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
       p.lab.style.transform = p.lift ? `translateY(${-Math.round(p.lift)}px)` : '';
@@ -5265,7 +5270,14 @@ function overlays() {
         : `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 9l9-6 9 6-9 6-9-6zM3 9v6l9 6 9-6V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>${label}`;
       swap.setAttribute('aria-label', inHouse ? 'Step inside the room' : 'See the whole room, like a dollhouse');
     }
-    swap.style.top = `${Math.round(topInset() + 2)}px`;
+    const top = Math.round(topInset() + 2), sw = swap.offsetWidth, sh = swap.offsetHeight, W = innerWidth;
+    swap.style.top = `${top}px`;
+    // on a small screen the button could sit on a pin (it hid Shelf): then it moves down, above the Reading now card
+    const l = W - 14 - sw, hit = labels.some((q) => l < q.r && W - 14 > q.l && top < q.b && top + sh > q.t);
+    if (hit) {
+      const under = !nowEl.hidden ? nowEl : document.querySelector('.rm .stations');
+      if (under) swap.style.top = `${Math.round(under.getBoundingClientRect().top - sh - 10)}px`;
+    }
   }
   const inviteOn = !!HOST && !lib.books.length && !calmNow && where !== 'family' && (station === 'shelf' || (station === 'room' && $('card').hidden));
   inviteEl.hidden = !inviteOn;

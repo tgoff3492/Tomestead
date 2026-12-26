@@ -1826,7 +1826,7 @@ html.cz-on .cz-head h2 { font-size: 1.45rem; color: var(--paper); text-shadow: n
 html.cz-on .cz-panel { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 10px calc(10px + env(safe-area-inset-bottom)); padding: 2px 16px 14px; border-radius: 10px; }
 html.cz-on .cz-section { padding-top: 12px; }
 html.cz-on .tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
   html.cz-on #customizePage { top: auto; left: 0; width: auto; height: 54vh; border-left: 0; border-top: 1px solid rgba(230,200,134,.22);
     border-radius: 16px 16px 0 0; box-shadow: 0 -14px 34px rgba(0,0,0,.45); }
   html.cz-on .cz-head { padding: 10px 14px 6px; }
@@ -1835,7 +1835,7 @@ html.cz-on .tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr))
   html.cz-on .cz-tabs { margin-bottom: 8px; }
 }
 html.cz-on #customizePage { pointer-events: auto; }
-@media (max-width: 899px) { .cz-tabs button { padding: 7px 10px; font-size: .86rem; } }
+@media (max-width: 899px), (max-aspect-ratio: 1/1) { .cz-tabs button { padding: 7px 10px; font-size: .86rem; } }
 
 /* ---------- reading mode (ritual.js): settle in with a book ---------- */
 .tc-settle { border: 0; background: none; color: var(--brass-lt); padding: 0 6px 0 8px; cursor: pointer; display: grid; place-items: center; border-left: 1px solid rgba(239,227,200,.18); }
@@ -2132,8 +2132,8 @@ html:not(.room-mode)[data-light="day"] .bookcase::after {
 html:not(.room-mode) .floor-plane { background: url(room/tex/herringbone_parquet_diff.webp) repeat 0 0 / 300px 300px; filter: brightness(.8) sepia(.15); }
 
 /* ---------- the phone's text size (Settings → Text Size), passed in by the iPhone app ---------- */
-html { font-size: calc(100% * var(--type-scale, 1)); }
-body { font-size: calc(17px * var(--type-scale, 1)); }
+html { font-size: calc(100% * min(var(--type-scale, 1) * var(--ui, 1), 1.5)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { font-size: calc(17px * min(var(--type-scale, 1) * var(--ui, 1), 1.5)); }
 
 /* ---------- a letter for you (letters.js) ---------- */
 .letter-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 12px 6px 10px; border: 0; border-radius: 999px; cursor: pointer;
@@ -2191,11 +2191,11 @@ body { font-size: calc(17px * var(--type-scale, 1)); }
 @media (min-aspect-ratio: 10/16) { .wr-stage { border-radius: 22px; } }
 .wr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .wr-bars { position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 10px); display: flex; gap: 4px; z-index: 2; }
-@media (min-aspect-ratio: 10/16) { .wr-bars { top: 12px; } }
+@media (min-aspect-ratio: 10/16) { .wr-bars { top: max(12px, calc(env(safe-area-inset-top) + 6px)); } }
 .wr-bars span { flex: 1; height: 3px; border-radius: 2px; background: rgba(246,234,208,.28); overflow: hidden; }
 .wr-bars i { display: block; height: 100%; width: 0; background: #f6ead0; }
 .wr-top { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 20px); z-index: 3; display: flex; gap: 4px; }
-@media (min-aspect-ratio: 10/16) { .wr-top { top: 22px; } }
+@media (min-aspect-ratio: 10/16) { .wr-top { top: max(22px, calc(env(safe-area-inset-top) + 16px)); } }
 .wr-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.25); color: #f6ead0; font: 400 1.7rem/1 var(--sans); display: grid; place-items: center; cursor: pointer; }
 .wr-btn svg { width: 22px; height: 22px; }
 .wr-btn:focus-visible { outline: 2px solid #e6c27a; outline-offset: 2px; }
@@ -2376,3 +2376,40 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .more .menu [hidden] { display: none !important; }   /* (the menu's own button styles used to win, so Sign out, Delete and Reports showed for everyone) */
 #whoAmI { white-space: normal; overflow: visible; }
 .st-short .streak-link::before { content: none; }   /* (the room line already has its dot) */
+
+/* the button under the trinkets keeps clear of the last row of tiles */
+.cz-hint:has(> #czArrange) { margin-top: 14px; }
+
+/* ---------- iPad: the same app, drawn for a bigger screen (build 26) ----------
+   --ui enlarges the lettering (with the reader's own text size on top); the rest gives the controls,
+   dialogs and Customize the room that a tablet has. Phones and desktop browsers never match. */
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 600px) {
+  :root { --ui: 1.12; }
+  .pills button { padding: 6px 14px; }
+  .icon-pill { height: 38px; min-width: 38px; padding: 0 11px; }
+  .search input { height: 38px; width: min(300px, 40vw); }
+  .more .menu { min-width: 340px; }
+  .controls { gap: 12px; }
+  .spans button { min-height: 38px; }
+  /* the paper dialogs: wider, and clear of the clock and the home bar */
+  dialog.paper { width: min(660px, calc(100vw - 64px)); max-height: calc(100dvh - 2 * env(safe-area-inset-top) - 24px); }
+  dialog.paper.narrow { width: min(520px, calc(100vw - 64px)); }
+  dialog.paper.cal-dialog { width: min(560px, calc(100vw - 64px)); }
+  dialog.paper.sc-dialog, dialog.asktome { width: min(640px, calc(100vw - 64px)); }
+  dialog.household { width: min(540px, calc(100vw - 64px)); }
+  /* over the room: the header runs the full width, with the goals under the title */
+  html.room-mode .topbar { max-width: none; }
+  html.room-mode .topbar .brand h1 { font-size: 2.1rem; }
+  html.room-mode .room-goals:not([hidden]) { margin: 0 0 8px 20px; }
+  /* Customize */
+  html.cz-on .tiles { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 12px; }
+  .cz-tabs button { font-size: .9rem; padding: 10px 14px; }
+  .tile .tile-art { height: 84px; }
+}
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  html.cz-on #customizePage { width: 460px; }
+  .pc-preview { width: min(190px, 30vw); }        /* (Share stays in view without scrolling) */
+  .cz-tabs button { font-size: .82rem; padding: 10px 11px; }
+}
+/* the 13-inch iPad */
+@media (pointer: coarse) and (min-width: 1000px) and (min-height: 1000px) { :root { --ui: 1.2; } }
